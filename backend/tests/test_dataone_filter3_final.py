@@ -306,9 +306,15 @@ def test_the_hand_decisions_file_is_readable_and_has_the_filter_2_layout():
     filter2 = pd.read_csv(BACKEND / "pipeline" / "dataone" / "filter2_hand_decisions.csv", nrows=0)
     assert list(hand.columns) == [("final_class" if c == "kept" else c) for c in filter2.columns]
     # 16 failures of the full run, plus sha256:ba74b97d... (2026-11-24, check G) and 2 records
-    # of the global sample (2026-11-24, check B).
-    assert len(hand) == 19 and hand["record_id"].is_unique
+    # of the global sample (2026-11-24, check B), then 9 USGS sage-grouse and sagebrush layers built
+    # only from US data (2026-11-30).
+    assert len(hand) == 28 and hand["record_id"].is_unique
     assert set(hand["final_class"]) <= set(lunaris_final.FRONTEND_GROUP)
+    sage = hand.iloc[19:]
+    assert (sage["final_class"] == "elsewhere").all() and (sage["decided_on"] == "2026-11-30").all()
+    assert (sage["decided_by"] == "Claude's reading, approved by Lucia, 2026-11-30").all()
+    assert not set(hand["record_id"]) & {"98f8b808-1cb9-4495-9d35-4b181d49b16b", "fbf5be22-fe07-4d6b-a456-9682b5fad990",
+                                         "d4b09238-a4ce-4517-85c8-6c6e781c12b5"}
 
 
 def test_the_written_table_has_one_row_per_record():

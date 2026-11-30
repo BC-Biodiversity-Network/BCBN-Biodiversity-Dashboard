@@ -1,34 +1,34 @@
-source,name,note
-ARCTIC,NSF Arctic Data Center,
-BCODMO,Biological and Chemical Oceanography Data Management Office (BCO-DMO),
-BOREALIS,Borealis,
-DRYAD,Dryad,
-DVNO,DataverseNO,
-EDI,Environmental Data Initiative (EDI),
-ESA,Ecological Society of America Data Registry,name not checked against DataONE's node list
-ESS_DIVE,ESS-DIVE (U.S. Department of Energy),
-FEMC,Forest Ecosystem Monitoring Cooperative (FEMC),
-FIGSHARE_CARY,Cary Institute of Ecosystem Studies (figshare),name not checked against DataONE's node list
-GOA,Gulf of Alaska Data Portal,
-GRIIDC,Gulf of Mexico Research Initiative Information and Data Cooperative (GRIIDC),
-HAKAI_IYS,International Year of the Salmon Data Portal (Hakai Institute),name not checked against DataONE's node list
-HD,Harvard Dataverse,
-HYDROSHARE,HydroShare,
-IEDA_EARTHCHEM,EarthChem Library (IEDA),
-ISRIC,ISRIC - World Soil Information,
-KNB,KNB (Knowledge Network for Biocomplexity),
-LTER,LTER Network (Long Term Ecological Research),
-METAGRIL,METAGRIL,name not known; the node code is shown
-MGDS,Marine Geoscience Data System (MGDS),
-NCEI,NOAA National Centers for Environmental Information (NCEI),
-NSIDC,National Snow and Ice Data Center (NSIDC),
-OBIS,Ocean Biodiversity Information System (OBIS),name not checked against DataONE's node list
-OBIS_SEAMAP,OBIS-SEAMAP,
-ORNLDAAC,ORNL DAAC (Oak Ridge National Laboratory),
-PANGAEA,PANGAEA,
-PISCO,Partnership for Interdisciplinary Studies of Coastal Oceans (PISCO),
-R2R,Rolling Deck to Repository (R2R),
-RW,Research Workspace,
-TDAR,tDAR (the Digital Archaeological Record),
-TFRI,Taiwan Forestry Research Institute,name not checked against DataONE's node list
-USGS_SDC,USGS Science Data Catalog,
+source,name,name_source
+ARCTIC,Arctic Data Center,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+BCODMO,Biological and Chemical Oceanography Data Management Office (BCO-DMO),"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+BOREALIS,Borealis,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+DRYAD,Dryad Digital Repository,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+DVNO,DataverseNO,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+EDI,Environmental Data Initiative,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+ESA,ESA Data Registry,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+ESS_DIVE,ESS-DIVE,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+FEMC,Forest Ecosystem Monitoring Cooperative Member Node,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+FIGSHARE_CARY,Cary Institute of Ecosystem Studies (powered by Figshare),"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+GOA,Gulf of Alaska Data Portal,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+GRIIDC,GRIIDC,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+HAKAI_IYS,International Year of the Salmon Catalogue,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+HD,Harvard Dataverse,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+HYDROSHARE,Hydroshare,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+IEDA_EARTHCHEM,EarthChem Library,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+ISRIC,ISRIC – World Soil Information,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+KNB,KNB Data Repository,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+LTER,U.S. LTER Network,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+METAGRIL,metaGRIL,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+MGDS,Marine Geoscience Data System,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+NCEI,NOAA NCEI Environmental Data Archive,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+NSIDC,National Snow and Ice Data Center (NSIDC),"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+OBIS,OBIS,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+OBIS_SEAMAP,OBIS-SEAMAP,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+ORNLDAAC,ORNL DAAC,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+PANGAEA,PANGAEA,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+PISCO,PISCO MN,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+R2R,Rolling Deck to Repository (R2R),"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+RW,Research Workspace,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+TDAR,The Digital Archaeological Record,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+TFRI,TFRI Data Catalog,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"
+USGS_SDC,USGS Science Data Catalog,"DataONE member node list (https://cn.dataone.org/cn/v2/node), 2026-11-30"

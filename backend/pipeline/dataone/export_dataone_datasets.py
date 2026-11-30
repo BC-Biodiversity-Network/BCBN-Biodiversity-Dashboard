@@ -40,9 +40,12 @@ The columns
                        (the authors), and the place names (namedLocation,
                        then placeKey, then site, each value once; site
                        values that are only boilerplate, as in the filter
-                       3 prompt, left out), with the broken accents repaired
-                       (text_repair.py). A record the repair cannot fully
-                       fix keeps all its text as harvested
+                       3 prompt, left out), cleaned by markup_clean.py:
+                       HTML entities decoded, broken accents repaired
+                       (text_repair.py), then HTML tags, a language tag at
+                       the end ("@en"), escaped quotes and Markdown taken
+                       out. A record the repair cannot fully fix is not
+                       repaired at all, but its markup is still cleaned
   publisher            empty: DataONE's index has no publisher field
   issued               pubDate's day (YYYY-MM-DD) when there is one, else ""
                        (never dateUploaded or dateModified)
@@ -78,6 +81,10 @@ The columns
                        the same text exactly as harvested (places: every
                        namedLocation, placeKey and site value, each once)
   text_repaired        True when the page text was repaired by us
+  markup_cleaned       True when markup_clean.py changed the page text
+                       (entities, tags, a language tag, escaped quotes,
+                       Markdown, non-breaking spaces or extra line breaks);
+                       for counting only, not for the page
   added_to_dataone     for a Dryad record with no pubDate that is a first
                        version (obsoletes nothing) uploaded on or after
                        2020-07-01: dateUploaded's day, the day it was added
@@ -119,7 +126,7 @@ sys.path.insert(0, os.path.join(BACKEND, "pipeline", "lunaris", "llm"))
 import copy_groups as cg  # noqa: E402
 import dataone_licences as lic  # noqa: E402
 import export_lunaris_datasets as lunaris_export  # noqa: E402
-import text_repair  # noqa: E402
+import markup_clean  # noqa: E402
 from bc_filter_rules import load_bc_shape  # noqa: E402
 from build_filter2_union import HAND_CSV, RERUN_DIRS, RUN_DIRS, find_trial, read_hand_decisions  # noqa: E402
 from classify_multibox_records import BOXES, HARVEST, VERSIONS  # noqa: E402
@@ -161,7 +168,7 @@ NEW_FIELDS = [
     ("catalogue", pa.string()),
     ("title_harvested", pa.string()), ("abstract_harvested", pa.string()),
     ("subjects_harvested", pa.list_(pa.string())), ("creators_harvested", pa.list_(pa.string())),
-    ("places_harvested", pa.list_(pa.string())), ("text_repaired", pa.bool_()),
+    ("places_harvested", pa.list_(pa.string())), ("text_repaired", pa.bool_()), ("markup_cleaned", pa.bool_()),
     ("added_to_dataone", pa.string()),
     ("licences_harvested", pa.list_(HARVESTED_LICENCE)), ("licence_class", pa.string()),
     ("licence_rule", pa.string()), ("access_restricted", pa.bool_()), ("access_restricted_source", pa.string()),
@@ -407,29 +414,59 @@ def run_steps(final, hand, match, shown_of):
     return counts, records, copies, groups, cg.how_grouped(records, groups)
 
 
+def cleaned_grouping_changes(records):
+    """
+    Return (only_now, only_if_cleaned): the copy groups of two or more
+    records that the grouping on the current (harvested) text makes but the
+    grouping on cleaned text would not, and the other way round, each as a
+    sorted list of sorted id lists. Cleaned text is the title, abstract and
+    authors passed through markup_clean.clean_value one value at a time.
+    Only reported: the export keeps grouping on the current text (copy_groups.py
+    is not changed).
+    """
+    def clean(value):
+        """Return one harvested value cleaned (a list value by item), None and NaN as they are."""
+        if isinstance(value, str):
+            return markup_clean.clean_value(value)[0]
+        if value is None or (isinstance(value, float) and value != value):
+            return value
+        return [markup_clean.clean_value(str(v))[0] for v in value]
+
+    cleaned = records.copy()
+    for column in ("title", "abstract", "origin"):
+        cleaned[column] = cleaned[column].map(clean)
+
+    def partition(groups):
+        """Return the groups of two or more records as a set of frozensets of ids."""
+        found = {}
+        for record_id, group in groups.items():
+            found.setdefault(group, set()).add(record_id)
+        return {frozenset(ids) for ids in found.values() if len(ids) > 1}
+
+    now, if_cleaned = partition(cg.assign_groups(records)), partition(cg.assign_groups(cg.prepare(cleaned)))
+    return sorted(sorted(g) for g in now - if_cleaned), sorted(sorted(g) for g in if_cleaned - now)
+
+
 # --- One shown record ------------------------------------------------------------------
 
 def repaired_text(row):
     """
-    Return (page text, harvested text, repaired, could not fix) for one
-    record: each a dict of title, abstract, subjects, creators and places.
-    The page text is the harvested text with broken accents repaired; when
-    any value cannot be fully fixed, the whole record keeps its text as
-    harvested (repaired False).
+    Return (page text, harvested text, repaired, could not fix, markup
+    kinds) for one record: the texts are dicts of title, abstract,
+    subjects, creators and places. The page text is the harvested text
+    cleaned by markup_clean.clean_record: HTML entities decoded, broken
+    accents repaired, then HTML tags, language tags, escaped quotes and
+    Markdown taken out. When any value cannot be fully repaired, no value of
+    the record is repaired (repaired False), but its markup is still
+    cleaned. markup kinds is the set of markup_clean.KINDS that changed the
+    page text (empty when nothing did).
     """
     harvested = {"title": text_or_none(row["title"]), "abstract": text_or_none(row["abstract"]),
                  "subjects": cg.as_list(row["keywords"]), "creators": cg.as_list(row["origin"]),
                  "places": place_values(row, drop_boilerplate=False)}
     page = dict(harvested, places=place_values(row, drop_boilerplate=True))
-    repaired, changed, failed = {}, False, False
-    for field, value in page.items():
-        values = value if isinstance(value, list) else [value]
-        fixed, one_changed, one_failed = text_repair.repair_values(values)
-        repaired[field] = fixed if isinstance(value, list) else fixed[0]
-        changed, failed = changed or one_changed, failed or one_failed
-    if failed or not changed:
-        return page, harvested, False, failed
-    return repaired, harvested, True, False
+    cleaned, kinds, repaired, failed = markup_clean.clean_record(page)
+    return cleaned, harvested, repaired, failed, kinds
 
 
 def added_to_dataone(row):
@@ -525,16 +562,17 @@ def build_rows(records, groups, how, context):
     if missing:
         raise SystemExit(f"ERROR: no readable name in {NAMES_CSV} for: {', '.join(missing)}")
     records = records.assign(group=records["record_id"].map(groups))
-    rows, notes = [], {"not_fixed": [], "mixed_frontend": []}
+    rows, notes = [], {"not_fixed": [], "mixed_frontend": [], "markup_kinds": {}}
     for group_id, members in records.groupby("group", sort=True):
         order = cg.shown_order(members)
         row = order.iloc[0]
         record_id = row["record_id"]
         if members["frontend_group"].nunique() > 1:
             notes["mixed_frontend"].append(group_id)
-        page, harvested, repaired, failed = repaired_text(row)
+        page, harvested, repaired, failed, kinds = repaired_text(row)
         if failed:
             notes["not_fixed"].append(record_id)
+        notes["markup_kinds"][record_id] = kinds
         link, link_type = link_of(row["doi"], record_id)
         values = lic.index_values(row) + context["originals"].get(record_id, [])
         out = {
@@ -553,7 +591,7 @@ def build_rows(records, groups, how, context):
             "catalogue": CATALOGUE,
             "title_harvested": harvested["title"], "abstract_harvested": harvested["abstract"],
             "subjects_harvested": harvested["subjects"], "creators_harvested": harvested["creators"],
-            "places_harvested": harvested["places"], "text_repaired": repaired,
+            "places_harvested": harvested["places"], "text_repaired": repaired, "markup_cleaned": bool(kinds),
             "added_to_dataone": added_to_dataone(row),
             **licence_columns(values),
             "copy_rule": how[group_id],
@@ -577,7 +615,15 @@ def print_report(counts, rows, copies, notes, dropped):
     print("\nGROUPS: by copy_rule", frame.loc[frame["copy_count"] > 1, "copy_rule"].value_counts().to_dict(),
           "; sizes", frame["copy_count"].value_counts().sort_index().to_dict())
     print(f"  groups whose records are in different front end groups: {len(notes['mixed_frontend'])}")
-    print(f"  records whose text could not be fully fixed (kept as harvested): {len(notes['not_fixed'])}")
+    print(f"  records whose text could not be fully repaired (not repaired; markup still cleaned): "
+          f"{len(notes['not_fixed'])}")
+    groups = frame.set_index("id")["frontend_group"]
+    kinds = pd.DataFrame([{"id": i, "kind": k} for i, ks in notes["markup_kinds"].items() for k in sorted(ks)])
+    print("\nMARKUP CLEANED (rows, by what changed):")
+    if len(kinds):
+        kinds["frontend_group"] = kinds["id"].map(groups)
+        print(pd.crosstab(kinds["kind"], kinds["frontend_group"], margins=True, margins_name="total").to_string())
+    print("  rows with markup_cleaned:", frame.loc[frame["markup_cleaned"], "frontend_group"].value_counts().to_dict())
     print("\nROWS per frontend_group and final_class:")
     print(pd.crosstab(frame["final_class"], frame["frontend_group"], margins=True, margins_name="total").to_string())
     for column in ("location_type", "link_type", "licence_class", "text_repaired", "access_restricted", "mappable"):
@@ -614,6 +660,13 @@ def main():
     hand = read_hand_decisions(HAND_CSV)
     match = read_match(final["record_id"])
     counts, records, copies, groups, how = run_steps(final, hand, match, read_lunaris_shown())
+    only_now, only_if_cleaned = cleaned_grouping_changes(records)
+    titles = records.set_index("record_id")["title"]
+    print(f"copy groups on cleaned text instead of the current text (reported only, grouping not changed): "
+          f"{len(only_now)} groups would no longer be made, {len(only_if_cleaned)} new ones would be")
+    for label, changed in (("no longer made", only_now), ("new", only_if_cleaned)):
+        for ids in changed:
+            print(f"  {label}: {ids} | {str(titles[ids[0]])[:90]}")
     dropped = sorted(set(final["record_id"]) - set(records["record_id"]) - {c["dataone_id"] for c in copies})
     names = read_repository_names()
     for row in copies:

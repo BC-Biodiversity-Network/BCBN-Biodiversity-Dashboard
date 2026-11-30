@@ -84,20 +84,31 @@ def record(record_id, **fields):
     return row
 
 
-def test_a_record_that_cannot_be_fully_fixed_keeps_all_its_text_as_harvested():
-    good = record("r1", title=broken("Café data"), abstract="Ends with etc" + broken("�"))
-    page, harvested, repaired, failed = ex.repaired_text(good)
+def test_a_record_that_cannot_be_fully_fixed_is_not_repaired_but_its_markup_is_cleaned():
+    good = record("r1", title=broken("Café data"), abstract="<p>Ends with etc" + broken("�") + "</p>")
+    page, harvested, repaired, failed, kinds = ex.repaired_text(good)
     assert failed and not repaired and page["title"] == broken("Café data") == harvested["title"]
+    assert page["abstract"] == "Ends with etc" + broken("�") and kinds == {"tag"}
     fine = record("r2", title=broken("Café data"), origin=[broken("Sébastien Lavergne")])
-    page, harvested, repaired, failed = ex.repaired_text(fine)
-    assert repaired and not failed and page["title"] == "Café data"
+    page, harvested, repaired, failed, kinds = ex.repaired_text(fine)
+    assert repaired and not failed and page["title"] == "Café data" and kinds == set()
     assert page["creators"] == ["Sébastien Lavergne"] and harvested["creators"] == [broken("Sébastien Lavergne")]
+
+
+def test_markup_is_cleaned_on_the_page_only():
+    row = record("r3", title="Tree-ring measurements from sample ARROW-121@en", origin=["Fritz Hans Schweingruber@en"],
+                 abstract="<p>Nudibranch (mostly&nbsp;<em>Glaucus</em>&nbsp;spp.)</p>")
+    page, harvested, repaired, failed, kinds = ex.repaired_text(row)
+    assert page["title"] == "Tree-ring measurements from sample ARROW-121"
+    assert page["creators"] == ["Fritz Hans Schweingruber"] and page["abstract"] == "Nudibranch (mostly Glaucus spp.)"
+    assert harvested["title"].endswith("@en") and harvested["abstract"].startswith("<p>")
+    assert kinds == {"language_tag", "tag", "entity", "no_break_space"} and not repaired
 
 
 def test_place_names_come_from_three_fields_and_drop_site_boilerplate_only_on_the_page():
     row = record("r1", namedLocation=["Fraser River"], placeKey=["British Columbia", "Fraser River"],
                  site=["Site information unavailable", "Hope"])
-    page, harvested, _repaired, _failed = ex.repaired_text(row)
+    page, harvested, _repaired, _failed, _kinds = ex.repaired_text(row)
     assert harvested["places"] == ["Fraser River", "British Columbia", "Site information unavailable", "Hope"]
     assert page["places"] == ["Fraser River", "British Columbia", "Hope"]
 
@@ -229,6 +240,17 @@ def test_the_steps_count_the_records_left_after_each():
     assert all(c["lunaris_id"] == "oai:borealisdata.ca:1" and c["lunaris_on_site"] == "shown_copy" for c in copies)
     assert groups["lod:z"] == groups["sha256:b2"] == "doi:10.5063/BBB2" and how["doi:10.5063/BBB2"] == "doi+title_abstract"
     assert how[groups["lod:x"]] == "title_abstract" and how[groups["doi:10.5063/AAA1"]] == "doi"
+
+
+def test_grouping_on_cleaned_text_is_compared_and_only_reported():
+    # Two records whose titles differ only by "@en" would be joined if cleaned text were compared.
+    records = cg.prepare(pd.DataFrame([
+        record("lod:a", title="Seabird counts on Triangle Island@en", abstract=LONG_ABSTRACT),
+        record("lod:b", title="Seabird counts on Triangle Island", abstract=LONG_ABSTRACT),
+        record("lod:c", title="Kelp <em>Macrocystis</em> survey at Barkley Sound", abstract=LONG_ABSTRACT),
+        record("lod:d", title="Kelp <em>Macrocystis</em> survey at Barkley Sound", abstract=LONG_ABSTRACT)]))
+    only_now, only_if_cleaned = ex.cleaned_grouping_changes(records)
+    assert only_now == [] and only_if_cleaned == [["lod:a", "lod:b"]]
 
 
 def test_a_lunaris_route_record_without_a_doi_or_uuid_match_stops():

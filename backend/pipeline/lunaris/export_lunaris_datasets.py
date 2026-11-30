@@ -1,7 +1,7 @@
 """
 export_lunaris_datasets.py
 
-Writes backend/data/api/lunaris_datasets.parquet, the Lunaris datasets the
+Writes backend/data/lunaris_export/lunaris_datasets.parquet, the Lunaris datasets the
 website's Datasets tab shows: one row per copy group whose best front end
 group is bc_data or pending (the "dropped" groups are left out). Reads the
 filter 3 union table, the 2026-10-20 harvest (parsed and raw XML), the pass
@@ -104,7 +104,8 @@ DEFAULT_RUNS = ["data/lunaris_bc_filter/fir_runs/needs_llm_qwen3.6-35b-a3b_nofa"
 DEFAULT_ANSWERS_4B = "data/lunaris_llm_runs/harvest_2026_10_20/trial_qwen3.5-4b-fir_v6_harvest_2026_10_20.csv"
 DEFAULT_ANSWERS_35B = ("data/lunaris_llm_runs/fir_harvest_2026_10_20_qwen3.6-35b-a3b_nofa/"
                        "trial_qwen3.6-35b-a3b-fir-nofa_v6_harvest_2026_10_20_qwen3.6-35b-a3b_nofa.csv")
-DEFAULT_OUT = "data/api/lunaris_datasets.parquet"
+# Not in data/api/: build_api_datasets.py merges it with DataONE into the file the API reads (2026-11-30).
+DEFAULT_OUT = "data/lunaris_export/lunaris_datasets.parquet"
 NAMES_CSV = os.path.join(HERE, "lunaris_catalogue_names.csv")
 
 # Front end groups, best first; only groups whose best is one of the first

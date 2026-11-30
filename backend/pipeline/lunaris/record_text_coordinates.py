@@ -94,7 +94,7 @@ sys.path.insert(0, HERE)
 from bc_filter_rules import load_bc_shape  # noqa: E402
 from place_lookup_rules import in_map_scope  # noqa: E402
 
-DEFAULT_DATASETS = "data/api/lunaris_datasets.parquet"
+DEFAULT_DATASETS = "data/lunaris_export/lunaris_datasets.parquet"
 
 # How far apart (in characters) a latitude and a longitude may be and still
 # make one point.

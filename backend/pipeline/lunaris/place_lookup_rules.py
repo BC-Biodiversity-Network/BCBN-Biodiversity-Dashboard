@@ -90,7 +90,7 @@ from geonames_lookup import (GeoNamesLookup, best_row_per_place, feature_codes_o
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOO_BROAD_CSV = os.path.join(HERE, "place_rules_too_broad.csv")
-DEFAULT_DATASETS = "data/api/lunaris_datasets.parquet"
+DEFAULT_DATASETS = "data/lunaris_export/lunaris_datasets.parquet"
 DEFAULT_OUT = "data/lunaris_place_lookup/stage1"
 
 # A name with more candidates than MAX_LISTED shows the model every

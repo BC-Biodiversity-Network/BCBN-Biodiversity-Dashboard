@@ -142,7 +142,7 @@ def main():
     parser.add_argument("--stage3", required=True, help="stage 3's folder (hand_check.csv and names.csv)")
     parser.add_argument("--run", required=True, help="the run folder (answers.jsonl), read only")
     parser.add_argument("--input", required=True, help="the input folder (items.jsonl.gz)")
-    parser.add_argument("--datasets", default="data/api/lunaris_datasets.parquet")
+    parser.add_argument("--datasets", default="data/lunaris_export/lunaris_datasets.parquet")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
     if os.path.exists(args.out):

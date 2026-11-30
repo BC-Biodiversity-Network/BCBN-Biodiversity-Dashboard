@@ -2,7 +2,7 @@
 export_dataone_datasets.py
 
 Writes the DataONE datasets table for the website, with copy groups, in
-the form of the Lunaris table (backend/data/api/lunaris_datasets.parquet,
+the form of the Lunaris table (backend/data/lunaris_export/lunaris_datasets.parquet,
 made by pipeline/lunaris/export_lunaris_datasets.py), so the API and the
 Datasets page can later read both tables the same way. It does not touch
 the API or the front end. It reads only files already on this machine,
@@ -145,7 +145,7 @@ MATCH = os.path.join(HARVEST, "dataone_lunaris_match.parquet")
 MULTIBOX = os.path.join(HARVEST, "dataone_multibox_groups.parquet")
 ORIGINALS = os.path.join(HARVEST, "originals")
 FILTER3_RUN = os.path.join(BACKEND, "data", "dataone", "filter3_runs", "dataone_needs_llm_qwen3.6-35b-a3b_nofa")
-LUNARIS = os.path.join(BACKEND, "data", "api", "lunaris_datasets.parquet")
+LUNARIS = os.path.join(BACKEND, "data", "lunaris_export", "lunaris_datasets.parquet")
 NAMES_CSV = os.path.join(HERE, "dataone_repository_names.csv")
 BC_BOUNDARY = os.path.join(BACKEND, "..", "frontend", "src", "geo", "bc_boundary_gbif.wkt")
 OUT_DIR = os.path.join(BACKEND, "data", "dataone", "export")

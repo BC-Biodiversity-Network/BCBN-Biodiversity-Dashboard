@@ -69,7 +69,7 @@ BACKEND = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, BACKEND)
 from api.search import SEARCH_INDEX_SQL, SEARCH_NORM_MACRO  # noqa: E402
 
-DEFAULT_DATASETS = "data/api/lunaris_datasets.parquet"
+DEFAULT_DATASETS = "data/lunaris_export/lunaris_datasets.parquet"
 DEFAULT_SPECIES = "data/api/species_card_gbif.parquet"
 DEFAULT_BCSEE = "data/api/bcsee_status_by_gbif_species.parquet"
 DEFAULT_OUT = "data/lunaris_species_match/dataset_species_matches.parquet"

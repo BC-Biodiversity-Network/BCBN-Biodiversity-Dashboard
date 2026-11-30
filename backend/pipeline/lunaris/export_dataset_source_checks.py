@@ -71,7 +71,7 @@ RESULTS = "/Users/lucia/Desktop/BCBN/Results/lunaris_source_check_2026-11"
 DEFAULT_TABLE = os.path.join(RESULTS, "source_check_table.csv")
 DEFAULT_NOT_CHECKED = os.path.join(RESULTS, "not_checked.csv")
 DEFAULT_HAND = os.path.join(RESULTS, "hand_check_2026-11-02.csv")
-DEFAULT_DATASETS = "data/api/lunaris_datasets.parquet"
+DEFAULT_DATASETS = "data/lunaris_export/lunaris_datasets.parquet"
 DEFAULT_OUT = "data/api/dataset_source_checks.parquet"
 CHECKED_ON = "2026-11-02"
 

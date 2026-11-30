@@ -2,7 +2,8 @@
 export_dataset_species_links.py
 
 Writes the links between Lunaris datasets and species that the API reads
-(dataset_species_links.parquet in data/api), from the match table of
+(dataset_species_links.parquet in data/lunaris_export; build_api_datasets.py merges it
+with the DataONE links into the file the API reads), from the match table of
 match_dataset_species.py.
 
 One row per dataset and organism name (after splitting, as the matcher
@@ -52,7 +53,7 @@ sys.path.insert(0, HERE)
 import match_dataset_species as ms  # noqa: E402
 
 DEFAULT_MATCHES = ms.DEFAULT_OUT
-DEFAULT_OUT = "data/api/dataset_species_links.parquet"
+DEFAULT_OUT = "data/lunaris_export/dataset_species_links.parquet"
 
 # The statuses that link a name to a species: the exact matches, and the
 # confirmed rows of the hand-checked list ("manual").

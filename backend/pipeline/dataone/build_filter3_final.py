@@ -8,13 +8,14 @@ anything; every input is only read.
 
 What goes in:
   data/dataone/filter3/filter3_rules.parquet  (build_filter3_rules.py) the
-      route of each of the 78,737 kept records: lunaris (6,883), rule
-      (1,336) or llm (70,518)
+      route of each record filter 2 keeps (as many as kept_count reads
+      from the filter 2 result; 78,736 on 2026-11-30): lunaris, rule or llm
   data/dataone/filter3_runs/dataone_needs_llm_qwen3.6-35b-a3b_nofa/  the
       full LLM run (job 5559473), copied back from Fir: run.json and the
       merged pass1/answers.jsonl and pass2/answers.jsonl. It holds 70,521
-      records: the llm route, and 3 records filter 2 left out by hand after
-      the run (2026-11-24), which are left out here (check_run)
+      records: the llm route, and the records filter 2 left out by hand after
+      the run (3 on 2026-11-24, the Omicron record on 2026-11-27), which are
+      left out here (check_run)
   data/dataone/filter3_input/dataone_needs_llm/  the run's input records,
       to work the boxes' shares in BC out again
   data/dataone/filter2_results/filter2_union.parquet  filter 2's answers,
@@ -45,7 +46,8 @@ How each record gets its class, in this order (the last that applies wins):
   2. Either copy says yes (Lucia, 2026-11-24). Of the records matched to
      Lunaris by DOI or UUID but with title similarity under 0.9 (they went
      through filter 2 themselves), 7 got another filter 2 answer than
-     their Lunaris copy. A record is kept if either side said yes:
+     their Lunaris copy (6 since the Omicron hand decision of 2026-11-27,
+     EXPECTED_DISAGREEMENTS). A record is kept if either side said yes:
        - DataONE no, Lunaris yes: the record is added as kept, with the
          Lunaris filter 3 class of its copy, route "lunaris_either_yes"
          and decided_by EITHER_YES_DECIDED_BY;
@@ -111,7 +113,7 @@ import build_filter3_final as lunaris_final  # noqa: E402  (pipeline/lunaris; th
 import geo_prompt_variants  # noqa: E402
 from bc_filter_rules import load_bc_shape  # noqa: E402
 from build_filter3_rules import (LABELS, LUNARIS_FILTER3, MATCH, OUT as RULES, OUT_DIR, UNION,  # noqa: E402
-                                 lunaris_classes, lunaris_route)
+                                 kept_count, lunaris_classes, lunaris_route)
 from build_label_set import VIEW  # noqa: E402
 from classify_multibox_records import BC_BOUNDARY, VERSIONS, check_ignored  # noqa: E402
 from filter3_checks import score  # noqa: E402
@@ -134,9 +136,12 @@ OUT = os.path.join(OUT_DIR, "filter3_final.parquet")
 RESULTS = os.path.expanduser("~/Desktop/BCBN/Results/dataone_filter3_final_2026-11-24")
 NOV23_SCORES = os.path.expanduser("~/Desktop/BCBN/Results/dataone_filter3_test_2026-11-23/filter3_test_scores.csv")
 
-# The records filter 2 keeps: 78,740, less the 3 it left out by hand on 2026-11-24.
-EXPECTED_KEPT = 78_737
-EXPECTED_DISAGREEMENTS = 7
+# How many records filter 2 keeps is not written here: build_filter3_rules.kept_count
+# reads it from the filter 2 result, and filter3_rules.parquet must hold exactly that many.
+# The Lunaris disagreements of filter 2 (low_similarity_disagreements): 7 until 2026-11-27,
+# when the Omicron record (sha256:fe7dbd96..., DataONE yes, Lunaris no) got a filter 2 hand
+# decision "no", so its answer now agrees with Lunaris.
+EXPECTED_DISAGREEMENTS = 6
 VARIANT = "dataone"
 # The words that go with a record added by the either-yes rule (Lucia, 2026-11-24).
 EITHER_YES_DECIDED_BY = "rule: kept if either copy says yes, approved by Lucia, 2026-11-24"
@@ -647,8 +652,12 @@ def main():
         stop(f"{os.path.relpath(OUT, BACKEND)} is already there; add --replace to write over it")
 
     rules = read_routes()
-    if len(rules) != EXPECTED_KEPT:
-        stop(f"filter3_rules.parquet holds {len(rules):,} records, not {EXPECTED_KEPT:,}")
+    # The rules table must hold every record filter 2 keeps now; if not, it was built from an
+    # older filter 2 result and build_filter3_rules.py must be run again first.
+    expected = kept_count()
+    if len(rules) != expected:
+        stop(f"filter3_rules.parquet holds {len(rules):,} records, but filter 2 keeps {expected:,}; "
+             "run build_filter3_rules.py again first")
     pass1, pass2, about = lunaris_final.read_run(RUN)
     llm_ids = list(rules.index[rules["route"] == "llm"])
     dropped_by_filter2 = check_run(about, pass1, pass2, llm_ids, rules.index)

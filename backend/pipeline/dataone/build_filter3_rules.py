@@ -7,8 +7,11 @@ geography LLM, with Lucia's decisions of 2026-11-23. Nothing here asks a
 model anything; every input is only read.
 
 Which records: every record with keep_union true in
-data/dataone/filter2_results/filter2_union.parquet (78,737; 78,740 until
-3 more filter 2 hand decisions of 2026-11-24).
+data/dataone/filter2_results/filter2_union.parquet. How many that is is
+not written into this script: kept_count() reads it from the filter 2
+result, and the table must hold exactly that many records (78,736 on
+2026-11-30, after the 11 filter 2 hand decisions; 78,740 before the 3 of
+2026-11-24 and 78,737 before the Omicron one of 2026-11-27).
 
 How each is routed:
   lunaris  a record that reuses the Lunaris filter 2 result (reuse_lunaris)
@@ -80,8 +83,6 @@ LABELS = [("first label set", os.path.join(RESULTS, "dataone_label_set_2026-11-1
           ("BC set, strict 50", os.path.join(RESULTS, "dataone_bc_label_set_2026-11-23_strict",
                                              "claude_bc_labels_strict50.csv"), "bc_class")]
 
-# The records filter 2 keeps: 78,740, less the 3 it left out by hand on 2026-11-24.
-EXPECTED_KEPT = 78_737
 # Groups that go to the LLM whatever the rules say (decision a).
 ALWAYS_LLM = ("west_gt_east", "sign_check", "send_to_llm")
 ROUTES = ["rule", "lunaris", "llm"]
@@ -212,8 +213,23 @@ def build_table(kept, rules):
     return table
 
 
-def check_complete(table, kept_ids, expected=EXPECTED_KEPT):
-    """Stop unless the table holds every kept record exactly once, and the expected number of them."""
+def kept_count(union_path=UNION):
+    """
+    Return how many records filter 2 keeps: the records with keep_union
+    true in the filter 2 result (filter2_union.parquet), each id once. This
+    is the number every filter 3 table must hold, so it is read from the
+    filter 2 result each time instead of being written into the scripts.
+    """
+    union = pd.read_parquet(union_path, columns=["id", "keep_union"])
+    return int(union.loc[union["keep_union"].fillna(False).astype(bool), "id"].nunique())
+
+
+def check_complete(table, kept_ids, expected):
+    """
+    Stop unless the table holds every kept record exactly once, and as many
+    records as filter 2 keeps (expected, from kept_count), so the counts of
+    the two steps agree.
+    """
     if table["id"].duplicated().any():
         stop(f"{int(table['id'].duplicated().sum())} records appear twice in the table")
     missing = set(kept_ids) - set(table["id"])
@@ -221,7 +237,7 @@ def check_complete(table, kept_ids, expected=EXPECTED_KEPT):
     if missing or extra:
         stop(f"{len(missing)} kept records are missing from the table and {len(extra)} are not kept records")
     if len(table) != expected:
-        stop(f"{len(table):,} kept records, not {expected:,}")
+        stop(f"{len(table):,} records in the table, but filter 2 keeps {expected:,}")
     if not table["route"].isin(ROUTES).all():
         stop("a record has no route")
 
@@ -297,7 +313,8 @@ def main():
         stop(f"{os.path.relpath(OUT, BACKEND)} is already there; add --replace to write over it")
     kept = read_kept()
     table = build_table(kept, load_rules(args.bc_boundary))
-    check_complete(table, kept["id"])
+    # The number filter 2 keeps, read from its result, so the two steps must agree.
+    check_complete(table, kept["id"], kept_count())
     report(table, read_labels())
     os.makedirs(OUT_DIR, exist_ok=True)
     table.to_parquet(OUT + ".tmp", index=False)

@@ -72,6 +72,15 @@ def test_every_kept_record_must_appear_once():
         f3.check_complete(table, ["a", "b"], expected=3)
 
 
+def test_the_kept_count_is_read_from_the_filter_2_result(tmp_path):
+    # keep_union true counts; false and unknown (a record both models failed on) do not.
+    union = pd.DataFrame({"id": ["a", "b", "c", "d"],
+                          "keep_union": pd.array([True, True, False, None], dtype="boolean")})
+    path = tmp_path / "filter2_union.parquet"
+    union.to_parquet(path, index=False)
+    assert f3.kept_count(str(path)) == 2
+
+
 # --- The Lunaris rules on DataONE records ------------------------------------
 
 def test_the_lunaris_rules_read_dataone_records(rules):
@@ -100,7 +109,8 @@ def test_the_written_table_follows_the_decisions():
     if not OUTPUT.exists():
         pytest.skip("filter3_rules.parquet is not on this machine")
     table = pd.read_parquet(OUTPUT)
-    assert len(table) == f3.EXPECTED_KEPT and table["id"].is_unique
+    # As many records as filter 2 keeps now (read from its result, not written into the script).
+    assert len(table) == f3.kept_count() and table["id"].is_unique
     rule = table[table["route"] == "rule"]
     assert set(rule["final_class"]) <= {"bc_only", "elsewhere"}
     assert (rule["final_class"] == rule["rule_class"].map(f3.RULE_TO_CLASS)).all()

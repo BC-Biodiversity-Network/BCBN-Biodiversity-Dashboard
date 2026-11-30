@@ -52,9 +52,15 @@ The columns
   source, source_name  the member repository (datasource without
                        "urn:node:") and its readable name
                        (dataone_repository_names.csv)
-  link, link_type      https://doi.org/<DOI> ("doi") when the record has a
-                       DOI (in its id, else its seriesId), else its DataONE
-                       page https://search.dataone.org/view/<id> ("url")
+  link, link_type      by source_links.record_link (Lucia's rules of
+                       2026-11-30): https://doi.org/<DOI> ("doi") for a DOI in
+                       the id or seriesId, or for a tDAR id that writes its
+                       DOI with ":" (the link only; the copy groups never
+                       use it); else a web page at the original source
+                       picked from webUrl, seriesId and id, exactly as stored
+                       ("url", as for Lunaris); else the DataONE page
+                       https://search.dataone.org/view/<id> ("dataone_page").
+                       The links in other_copies follow the same rules
   licences             the licence values as harvested, as {name, uri}: a
                        licenseUrl value as uri, any other value as name;
                        values that are only a placeholder (copyright,
@@ -112,7 +118,6 @@ Run, from backend/:
 import argparse
 import os
 import sys
-from urllib.parse import quote
 
 import pandas as pd
 import pyarrow as pa
@@ -127,6 +132,7 @@ import copy_groups as cg  # noqa: E402
 import dataone_licences as lic  # noqa: E402
 import export_lunaris_datasets as lunaris_export  # noqa: E402
 import markup_clean  # noqa: E402
+import source_links  # noqa: E402
 from bc_filter_rules import load_bc_shape  # noqa: E402
 from build_filter2_union import HAND_CSV, RERUN_DIRS, RUN_DIRS, find_trial, read_hand_decisions  # noqa: E402
 from classify_multibox_records import BOXES, HARVEST, VERSIONS  # noqa: E402
@@ -149,7 +155,6 @@ OUT_COPIES = os.path.join(OUT_DIR, "dataone_lunaris_copies.parquet")
 SHOWN = ["bc_data", "pending"]
 GROUPS = ["bc_data", "pending", "dropped"]
 CATALOGUE = "DataONE"
-VIEW = "https://search.dataone.org/view/"
 NODE_PREFIX = "urn:node:"
 # Lunaris routes of filter 3: records that took the Lunaris answer.
 LUNARIS_ROUTES = {"lunaris", "lunaris_either_yes"}
@@ -160,8 +165,9 @@ STRONG_MATCH = {"doi", "uuid"}
 DRYAD = "DRYAD"
 DRYAD_BULK_LOAD_END = "2020-07-01"
 
+# webUrl is read only for the links (source_links.py), never for the copy groups.
 HARVEST_COLUMNS = ["id", "seriesId", "title", "abstract", "keywords", "origin", "pubDate", "dateUploaded",
-                   "obsoletes", "namedLocation", "placeKey", "site", *lic.INDEX_FIELDS, "version_status"]
+                   "obsoletes", "namedLocation", "placeKey", "site", "webUrl", *lic.INDEX_FIELDS, "version_status"]
 
 HARVESTED_LICENCE = pa.struct([("field", pa.string()), ("value", pa.string())])
 NEW_FIELDS = [
@@ -189,14 +195,20 @@ COPIES_SCHEMA = pa.schema([
 
 def dataone_page(record_id):
     """Return a record's DataONE page: https://search.dataone.org/view/ and the URL-encoded id."""
-    return VIEW + quote(record_id, safe="")
+    return source_links.dataone_page(record_id)
 
 
-def link_of(doi, record_id):
-    """Return (link, link_type): https://doi.org/<DOI> ("doi") when the record has a DOI, else its DataONE page ("url")."""
-    if doi:
-        return "https://doi.org/" + doi, "doi"
-    return dataone_page(record_id), "url"
+def link_of(record):
+    """
+    Return (link, link_type) for one record of the prepared table (a dict
+    with record_id, datasource, doi, seriesId and webUrl), by
+    source_links.record_link: a DOI link, a page at the original source, or
+    the DataONE page.
+    """
+    link, link_type, _rule = source_links.record_link(
+        {"id": record["record_id"], "datasource": record["datasource"], "doi": record["doi"],
+         "seriesId": record["seriesId"], "webUrl": record["webUrl"]})
+    return link, link_type
 
 
 def day_of(value):
@@ -573,7 +585,7 @@ def build_rows(records, groups, how, context):
         if failed:
             notes["not_fixed"].append(record_id)
         notes["markup_kinds"][record_id] = kinds
-        link, link_type = link_of(row["doi"], record_id)
+        link, link_type = link_of(row)
         values = lic.index_values(row) + context["originals"].get(record_id, [])
         out = {
             "id": record_id, "title": page["title"], "abstract": page["abstract"], "subjects": page["subjects"],
@@ -586,7 +598,7 @@ def build_rows(records, groups, how, context):
             **organism_columns(record_id, context["organisms"]),
             "copy_count": len(members),
             "other_copies": [{"id": o["record_id"], "source": o["datasource"], "source_name": names[o["datasource"]],
-                              "link": link_of(o["doi"], o["record_id"])[0]}
+                              "link": link_of(o)[0]}
                              for o in order.iloc[1:].sort_values("record_id").to_dict("records")],
             "catalogue": CATALOGUE,
             "title_harvested": harvested["title"], "abstract_harvested": harvested["abstract"],

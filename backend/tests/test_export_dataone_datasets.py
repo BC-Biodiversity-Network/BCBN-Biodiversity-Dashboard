@@ -18,6 +18,7 @@ The last tests check the real output when it is on this machine."""
 
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 import pandas as pd
 import pytest
@@ -26,6 +27,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 for folder in ("pipeline/lunaris/llm", "pipeline/lunaris", "pipeline/dataone"):
     sys.path.insert(0, str(BACKEND / folder))
 import copy_groups as cg  # noqa: E402
+import source_links as sl  # noqa: E402
 import dataone_licences as lic  # noqa: E402
 import export_dataone_datasets as ex  # noqa: E402
 import text_repair  # noqa: E402
@@ -79,7 +81,7 @@ def record(record_id, **fields):
            "abstract": LONG_ABSTRACT + " " + record_id, "keywords": None, "origin": ["A. Author"],
            "pubDate": None, "dateUploaded": "2020-01-01T00:00:00Z", "obsoletes": None,
            "namedLocation": None, "placeKey": None, "site": None,
-           "licenseName": None, "licenseDescription": None, "licenseUrl": None}
+           "licenseName": None, "licenseDescription": None, "licenseUrl": None, "webUrl": None}
     row.update(fields)
     return row
 
@@ -271,12 +273,57 @@ def test_added_to_dataone_only_for_first_dryad_versions_uploaded_after_the_bulk_
     assert ex.day_of("2007-01-25T20:00:47Z") == "2007-01-25" and ex.day_of(None) == ""
 
 
-def test_the_link_is_the_doi_or_else_the_dataone_page():
-    assert ex.link_of("10.5061/dryad.h18931znp", "sha256:x") == ("https://doi.org/10.5061/dryad.h18931znp", "doi")
-    assert ex.link_of("", "scimeta_930.xml") == ("https://search.dataone.org/view/scimeta_930.xml", "url")
-    assert ex.link_of("", "a/b:c")[0] == "https://search.dataone.org/view/a%2Fb%3Ac"
-    assert cg.main_doi("sha256:x", "doi:10.5063/F1ABC") == "10.5063/F1ABC"
+def link(record_id, datasource="KNB", seriesId=None, webUrl=None):
+    """Return (link, link_type) of a made-up record, as the export gives it (prepare, then link_of)."""
+    row = prepared({"record_id": record_id, "datasource": datasource, "seriesId": seriesId, "webUrl": webUrl}).iloc[0]
+    return ex.link_of(row.to_dict())
+
+
+def test_rule_1_a_doi_in_the_id_or_series_id_links_to_doi_org():
+    assert link("doi:10.5063/F1ABC") == ("https://doi.org/10.5063/F1ABC", "doi")
+    assert link("sha256:x", seriesId="doi:10.5063/F1ABC", webUrl=["https://obis.org/dataset/1"]) == \
+        ("https://doi.org/10.5063/F1ABC", "doi")
     assert cg.main_doi("10.24431_rw1k59m_20210915T201228Z", None) == "10.24431/rw1k59m"
+
+
+def test_rule_2_a_tdar_doi_written_with_a_colon_is_fixed_for_the_link_only():
+    tdar_id = "doi:10.6067:XCV80V8FSZ_meta$v=1475610000352"
+    assert sl.tdar_doi(tdar_id, "TDAR") == "10.6067/XCV80V8FSZ"
+    assert link(tdar_id, datasource="TDAR") == ("https://doi.org/10.6067/XCV80V8FSZ", "doi")
+    assert sl.tdar_doi(tdar_id, "KNB") == ""                     # only tDAR records
+    assert sl.tdar_doi("doi:10.6067/XCV80V8FSZ", "TDAR") == ""   # nothing to fix
+    # The copy groups never see it: the id has no DOI for the DOI rule.
+    assert prepared({"record_id": tdar_id, "datasource": "TDAR"}).iloc[0]["dois"] == []
+
+
+def test_rule_3_a_page_at_the_source_is_used_exactly_as_stored():
+    assert link("sha256:o", "OBIS", seriesId="https://obis.org/dataset/9d629feb") == \
+        ("https://obis.org/dataset/9d629feb", "url")
+    # The repository's own page beats a file and a page elsewhere; http stays http.
+    assert link("scimeta_575.xml", "ORNLDAAC", webUrl=["http://daac.ornl.gov/mercury_harvest/575.xml",
+                                                       "http://example.org/about",
+                                                       "http://daac.ornl.gov/cgi-bin/dsviewer.pl?ds_id=575"]) == \
+        ("http://daac.ornl.gov/cgi-bin/dsviewer.pl?ds_id=575", "url")
+    # Another site's page when there is no own one; a site home page is never picked.
+    assert link("x1", "USGS_SDC", webUrl=["http://sagemap.wr.usgs.gov", "http://dx.doi.org/10.5067/MODIS/MOD13A1.006"]) == \
+        ("http://dx.doi.org/10.5067/MODIS/MOD13A1.006", "url")
+
+
+def test_rule_4_a_metadata_file_a_service_or_nothing_gives_the_dataone_page():
+    pasta = "https://pasta.lternet.edu/package/metadata/eml/edi/1014/1"
+    assert link(pasta, "EDI") == ("https://search.dataone.org/view/" + quote(pasta, safe=""), "dataone_page")
+    assert link("sha256:i", "ISRIC", seriesId="https://data.isric.org/geonetwork/srv/api/records/324bd0cd")[1] == \
+        "dataone_page"
+    assert link("farshid25.17.2") == ("https://search.dataone.org/view/farshid25.17.2", "dataone_page")
+    assert link("a/b:c")[0] == "https://search.dataone.org/view/a%2Fb%3Ac"
+    assert link("x2", "USGS_SDC", webUrl=["http://www.itis.gov"])[1] == "dataone_page"   # a home page only
+
+
+def test_a_doi_only_in_web_url_never_joins_copy_groups():
+    records = prepared({"record_id": "x:1", "webUrl": ["https://doi.org/10.5066/F7RR1WDJ"]},
+                       {"record_id": "x:2", "webUrl": ["https://doi.org/10.5066/F7RR1WDJ"]})
+    assert list(records["dois"]) == [[], []] and list(records["doi"]) == ["", ""]
+    assert group_sets(cg.assign_groups(records)) == {frozenset({"x:1"}), frozenset({"x:2"})}
 
 
 def test_placeholder_only_licences_count_as_no_licence():

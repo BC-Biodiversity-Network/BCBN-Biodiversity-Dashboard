@@ -157,24 +157,26 @@ def test_the_datasets_file(client):
                          "removed from titles and abstracts, extra spaces from titles, abstracts and subjects; "
                          "one description per record) and DataONE dataset records from our harvest of 2026-11-18 "
                          "(BCBN removed formatting marks and repaired garbled characters; the original text is "
-                         "kept in our data); catalogue says which; licence: from the record, or for Lunaris "
+                         "kept in our data); harvested_via says which; catalogue is the repository; licence: "
+                         "from the record, or for Lunaris "
                          "records from the original catalogue where the record has none or was wrong, checked "
                          "against each original catalogue by BCBN in November 2026 (HTML tags removed); each row "
                          "links to the original catalogue, or for a DataONE record with no other page to its "
                          "DataONE page")
     assert "rights" not in header[2]
     assert len(header) == 4
-    assert columns == ["title", "abstract", "subjects", "creators", "published", "catalogue", "source_name", "doi",
-                       "link", "licence"]
+    assert columns == ["title", "abstract", "subjects", "creators", "published", "catalogue", "doi", "link",
+                       "licence", "harvested_via"]
     assert rows[0] == {"title": "Bald Eagle nest survey",
                        "abstract": "Nest locations of Haliaeetus leucocephalus on the coast.",
                        "subjects": "Birds | Raptors",
                        "creators": "SBOT Requests;  Blackburn, Ian ; SBOT Requests",
-                       "published": "2020-05-01", "catalogue": "Lunaris", "source_name": "BC Data Catalogue",
+                       "published": "2020-05-01", "catalogue": "BC Data Catalogue",
                        "doi": "",
                        "link": "https://catalogue.data.gov.bc.ca/dataset/eagle-nests",
                        "licence": "Open Government Licence - British Columbia "
-                                  "(https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc)"}
+                                  "(https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc)",
+                       "harvested_via": "Lunaris"}
     salmon = next(row for row in rows if row["title"].startswith("Salmon"))
     assert (salmon["doi"], salmon["link"], salmon["subjects"]) == ("10.1/salmon", "https://doi.org/10.1/salmon", "")
     plots = next(row for row in rows if row["title"] == "Forest plots")
@@ -196,19 +198,21 @@ def test_the_harvest_dates_come_from_datasets_info():
 
 
 def test_dataone_rows_have_their_catalogue_repository_and_links(client):
-    """A DataONE row says DataONE and its repository; its link is its DOI, its source page, or its
+    """A DataONE row says DataONE in harvested_via and its repository in catalogue; its link is its DOI, its source page, or its
     DataONE page (the link column holds any web link, the doi column only a DOI); no date when it has none,
     even with added_to_dataone; its own licence (the source check never covers it)."""
     _, _, _, rows = download(client, "/api/export/datasets", frontend_group="pending", sort="title")
     by_title = {row["title"]: row for row in rows}
     willow = by_title["Willow leaf traits"]
-    assert (willow["catalogue"], willow["source_name"], willow["doi"], willow["published"]) == (
+    assert (willow["harvested_via"], willow["catalogue"], willow["doi"], willow["published"]) == (
         "DataONE", "Dryad Digital Repository", "10.5061/dryad.willow", "")
+    assert "source_name" not in willow
     assert willow["licence"] == "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication"
     stream = by_title["Stream invertebrates of the Fraser basin"]
     assert stream["link"].startswith("https://search.dataone.org/view/https%3A%2F%2Fpasta") and stream["doi"] == ""
     assert by_title["Kelp canopy surveys in Barkley Sound"]["link"] == "http://lod.bco-dmo.org/id/dataset/1"
-    assert by_title["Golden eagle tracking worldwide"]["catalogue"] == "Lunaris"
+    golden = by_title["Golden eagle tracking worldwide"]
+    assert (golden["harvested_via"], golden["catalogue"]) == ("Lunaris", "Dryad")
 
 
 def test_the_rank_file(client):
@@ -485,17 +489,19 @@ TRICKY_CELLS = {
 
 
 def test_the_datasets_file_has_exactly_the_10_columns_chosen(client):
-    """Exactly title, abstract, subjects, creators, published, doi and link
-    (Lucia, 2026-11-10), catalogue and source_name (2026-11-30), then
-    licence (asked for at the steering committee on 2026-11-13), and
+    """Exactly title, abstract, subjects, creators, published, catalogue
+    (the repository), doi and link (Lucia, 2026-11-10), licence (asked for
+    at the steering committee on 2026-11-13), then harvested_via (Lunaris
+    or DataONE; Lucia, 2026-11-30, last so the first 9 keep their names and
+    places from before DataONE), and
     nothing else, so none of the record's other fields (publisher, places,
     boxes, points, the raw rights list, its id, the harvested text) and
     none of our own (class, organisms, looked-up places, checked access,
     added to DataONE) is a column."""
     _, header, columns, _ = download(client, "/api/export/datasets")
     assert columns == DATASET_COLUMNS == ["title", "abstract", "subjects", "creators", "published", "catalogue",
-                                          "source_name", "doi", "link", "licence"]
-    for left_out in ("publisher", "places", "boxes", "points", "rights", "lunaris_id", "final_class",
+                                          "doi", "link", "licence", "harvested_via"]
+    for left_out in ("source_name", "publisher", "places", "boxes", "points", "rights", "lunaris_id", "final_class",
                      "frontend_group", "organisms", "looked_up_places", "location_type", "mappable", "access",
                      "licences", "checked_licences", "copy_count", "title_harvested", "added_to_dataone",
                      "access_restricted", "text_repaired"):

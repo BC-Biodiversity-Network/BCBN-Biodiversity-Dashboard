@@ -115,8 +115,15 @@ def test_place_names_come_from_three_fields_and_drop_site_boilerplate_only_on_th
     assert page["places"] == ["Fraser River", "British Columbia", "Hope"]
 
 
-# --- Copy groups ------------------------------------------------------------------------
 
+def test_keywords_that_are_only_punctuation_are_left_out_of_the_page_only():
+    """A lone "|" (or any keyword with no letter or digit) is dropped from subjects, never from
+    subjects_harvested; keywords with words in them stay, punctuation and all."""
+    row = record("r4", keywords=["|", "BIOMASS|FIELD INVESTIGATION", " -- ", "intertidal zone | flore côtière", "ø"])
+    page, harvested, _repaired, _failed, _kinds = ex.repaired_text(row)
+    assert page["subjects"] == ["BIOMASS|FIELD INVESTIGATION", "intertidal zone | flore côtière", "ø"]
+    assert harvested["subjects"] == ["|", "BIOMASS|FIELD INVESTIGATION", " -- ", "intertidal zone | flore côtière", "ø"]
+    assert ex.keywords_with_words(None) is None and ex.keywords_with_words([]) == []
 def prepared(*rows):
     """Return made-up records as copy_groups.prepare() leaves them."""
     return cg.prepare(pd.DataFrame([record(r["record_id"], **{k: v for k, v in r.items() if k != "record_id"})
@@ -340,7 +347,33 @@ def test_a_real_licence_drops_the_placeholders_from_the_shown_licences():
     assert columns["licences"] == [{"name": None, "uri": "https://creativecommons.org/licenses/by/4.0/"}]
 
 
-def test_restricted_access_is_our_reading_and_never_set_on_an_unsure_record():
+
+def test_a_licence_given_as_name_and_as_url_is_kept_once():
+    """The same value in licenseName and licenseUrl is one licence: as uri when it is a web link,
+    else as name; licences_harvested keeps both."""
+    link = "https://creativecommons.org/licenses/by/4.0/legalcode"
+    columns = ex.licence_columns([("licenseName", link), ("licenseUrl", link)])
+    assert columns["licences"] == [{"name": None, "uri": link}]
+    assert columns["licences_harvested"] == [{"field": "licenseName", "value": link},
+                                             {"field": "licenseUrl", "value": link}]
+    text = "This work is licensed under a  Creative Commons Attribution (CC-BY) 4.0 License"
+    assert ex.licence_columns([("licenseName", text), ("licenseUrl", text)])["licences"] == [
+        {"name": text, "uri": None}]
+
+
+def test_only_values_given_both_ways_are_kept_once():
+    """Different values, a value repeated only as a name, and values that differ by a space are
+    all kept as they are, in their order."""
+    shown = [("licenseName", "CC BY 4.0"), ("licenseUrl", "https://creativecommons.org/licenses/by/4.0/"),
+             ("licenseDescription", "CC BY 4.0"), ("licenseName", "CC0 "), ("licenseUrl", "CC0")]
+    assert ex.licence_entries(shown) == [
+        {"name": "CC BY 4.0", "uri": None}, {"name": None, "uri": "https://creativecommons.org/licenses/by/4.0/"},
+        {"name": "CC BY 4.0", "uri": None}, {"name": "CC0 ", "uri": None}, {"name": None, "uri": "CC0"}]
+    # A value given both ways is written once, at its first place, even when it also repeats.
+    both = [("licenseUrl", "https://x.org/l"), ("licenseName", "Other"), ("licenseName", "https://x.org/l"),
+            ("eml/dataset/licensed/url", "https://x.org/l")]
+    assert ex.licence_entries(both) == [{"name": None, "uri": "https://x.org/l"}, {"name": "Other", "uri": None}]
+    assert ex.licence_entries([]) == []
     restricted = ex.licence_columns([("licenseDescription", "Data are available on request from the authors.")])
     assert restricted["access_restricted"] and restricted["access_restricted_source"] == "our_reading"
     unsure = ex.licence_columns([("licenseDescription", "Similar to CC BY 4.0; available on request.")])

@@ -45,7 +45,11 @@ The columns
                        (text_repair.py), then HTML tags, a language tag at
                        the end ("@en"), escaped quotes and Markdown taken
                        out. A record the repair cannot fully fix is not
-                       repaired at all, but its markup is still cleaned
+                       repaired at all, but its markup is still cleaned.
+                       A keyword with no letter or digit (only punctuation,
+                       such as a lone "|") is left out of subjects (Lucia,
+                       2026-11-30; none on the 2026-11-18 harvest);
+                       subjects_harvested keeps every keyword
   publisher            empty: DataONE's index has no publisher field
   issued               pubDate's day (YYYY-MM-DD) when there is one, else ""
                        (never dateUploaded or dateModified)
@@ -64,7 +68,14 @@ The columns
   licences             the licence values as harvested, as {name, uri}: a
                        licenseUrl value as uri, any other value as name;
                        values that are only a placeholder (copyright,
-                       restricted, ...) are left out (dataone_licences.py)
+                       restricted, ...) are left out (dataone_licences.py).
+                       A value given both as a name and as a licenseUrl
+                       (1,089 records on 2026-11-30, nearly all licenseName
+                       and licenseUrl) is kept once (Lucia, 2026-11-30): as
+                       uri when it is a web address the page links (http or
+                       https), else as name, where the page shows its full
+                       text; every other value is kept as it is.
+                       licences_harvested keeps every value
   final_class, frontend_group   from filter 3, for the shown record
   location_type, location_source, boxes, points, looked_up_places, the
   box_ flags, box_shared_by, mappable
@@ -117,6 +128,7 @@ Run, from backend/:
 
 import argparse
 import os
+import re
 import sys
 
 import pandas as pd
@@ -478,7 +490,23 @@ def repaired_text(row):
                  "places": place_values(row, drop_boilerplate=False)}
     page = dict(harvested, places=place_values(row, drop_boilerplate=True))
     cleaned, kinds, repaired, failed = markup_clean.clean_record(page)
+    # Keywords that are only punctuation say nothing on the page; the
+    # harvested list keeps them.
+    cleaned["subjects"] = keywords_with_words(cleaned["subjects"])
     return cleaned, harvested, repaired, failed, kinds
+
+
+def keywords_with_words(keywords):
+    """
+    Return the keywords that have at least one letter or digit, in their
+    order, leaving out any keyword that is only punctuation or spaces (such
+    as a lone "|"). A keyword with words and punctuation, such as
+    "BIOMASS|FIELD INVESTIGATION", is kept as it is. None stays None.
+    """
+    if keywords is None:
+        return None
+    # str.isalnum is true for letters and digits of any script ("é", "ø", "中").
+    return [keyword for keyword in keywords if any(character.isalnum() for character in keyword)]
 
 
 def added_to_dataone(row):
@@ -504,12 +532,44 @@ def licence_columns(values):
     shown = [(f, v) for f, v in values if lic.map_value(v)[0] != "placeholder"]
     restricted = bool(flag) and cls != "unsure"
     return {
-        "licences": [{"name": None, "uri": v} if f == "licenseUrl" else {"name": v, "uri": None} for f, v in shown],
+        "licences": licence_entries(shown),
         "licences_harvested": [{"field": f, "value": v} for f, v in values],
         "licence_class": "none" if cls == "placeholder" else cls,
         "licence_rule": rule + (" (counted as no licence)" if cls == "placeholder" else ""),
         "access_restricted": restricted, "access_restricted_source": "our_reading" if restricted else "",
     }
+
+
+# An address the page makes a link: http or https, with no space or quote
+# (isWebLink in frontend/src/datasetText.js, which trims the value first).
+WEB_LINK = re.compile(r"^https?://[^\s'\"<>]+$", re.IGNORECASE)
+
+
+def licence_entries(shown):
+    """
+    Return the licences of one record as {name, uri}, from its shown values,
+    a list of (field, value) with the placeholders already left out: a
+    licenseUrl value as uri, any other value as name. A value given both as
+    a name and as a licenseUrl (the same text exactly) is kept once, where
+    it first appears: as uri when the page would link it (WEB_LINK), else
+    as name, so the page shows its whole text. Every other value is kept as
+    it is, in its order, even when it repeats.
+    """
+    as_name = {value for field, value in shown if field != "licenseUrl"}
+    as_uri = {value for field, value in shown if field == "licenseUrl"}
+    twice = as_name & as_uri
+    entries, kept = [], set()
+    for field, value in shown:
+        if value in twice:
+            # A value given both ways is written at its first place only.
+            if value in kept:
+                continue
+            kept.add(value)
+            link = bool(WEB_LINK.match(value.strip()))
+            entries.append({"name": None, "uri": value} if link else {"name": value, "uri": None})
+        else:
+            entries.append({"name": None, "uri": value} if field == "licenseUrl" else {"name": value, "uri": None})
+    return entries
 
 
 def as_box(box):

@@ -23,19 +23,19 @@ shows (asked for by Evan on 2026-11-10). Nothing else BCBN computes (years,
 first and last records, and so on) goes in a file.
 
     Datasets (10 columns): title, abstract, subjects, creators, published,
-        catalogue, source_name, doi, link, licence. title, abstract and
+        catalogue, doi, link, licence, harvested_via. title, abstract and
         subjects as the page shows them: for Lunaris as harvested (public,
         and Lunaris shows them too; Evan, 2026-11-10; the harvest took out
         HTML tags and extra spaces), for DataONE with BCBN's clean-up of
         formatting marks and garbled characters (markup_clean.py; the
         original text stays in our data); the subjects joined with " | "
         (see joined_values); creators joined with "; "; the issued date as
-        stored (never DataONE's added_to_dataone), the catalogue ("Lunaris"
-        or "DataONE"), the repository name the page shows (source_name),
-        the DOI when the record's link is a DOI (never another kind of id),
-        and the link the page uses: the original catalogue's page, or for a
-        DataONE record with no other page its DataONE page (Lucia's choice
-        of columns, 2026-11-10; catalogue and source_name 2026-11-30). Then the licence the dataset's detail page shows, by
+        stored (never DataONE's added_to_dataone), the catalogue: the
+        repository name the page shows (source_name), as this column has
+        always held, the DOI when the record's link is a DOI (never another
+        kind of id), and the link the page uses: the original catalogue's
+        page, or for a DataONE record with no other page its DataONE page
+        (Lucia's choice of columns, 2026-11-10). Then the licence the dataset's detail page shows, by
         the page's own rule (dataset_licences.py): the record's own
         licences, or when it has none, the ones BCBN found when checking the
         original catalogue in November 2026 (also for the few datasets on
@@ -139,8 +139,12 @@ AREA_LINK_ONCE_LINES = [
 ]
 
 # The columns of each file.
-DATASET_COLUMNS = ["title", "abstract", "subjects", "creators", "published", "catalogue", "source_name", "doi",
-                   "link", "licence"]
+# The Datasets file keeps its first 9 columns, by name and place, as they
+# were before DataONE (catalogue still holds the repository name), so a
+# reader of the old file is not affected; harvested_via (Lunaris or
+# DataONE) comes last (Lucia, 2026-11-30).
+DATASET_COLUMNS = ["title", "abstract", "subjects", "creators", "published", "catalogue", "doi", "link", "licence",
+                   "harvested_via"]
 SPECIES_COLUMNS = ["specieskey", "scientific_name", "english_name", "bcsee_status", "records"]
 HEXAGON_COLUMNS = SPECIES_COLUMNS + ["gbif_link"]
 AREA_COLUMNS = SPECIES_COLUMNS + ["taxon_key", "gbif_link"]
@@ -176,7 +180,8 @@ def datasets_source_line(info):
     return (f"Source: Lunaris dataset records from our harvest of {lunaris} (HTML tags removed from titles and "
             "abstracts, extra spaces from titles, abstracts and subjects; one description per record) and DataONE "
             f"dataset records from our harvest of {dataone} (BCBN removed formatting marks and repaired garbled "
-            "characters; the original text is kept in our data); catalogue says which; licence: from the record, "
+            "characters; the original text is kept in our data); harvested_via says which; catalogue is the "
+            "repository; licence: from the record, "
             "or for Lunaris records from the original catalogue where the record has none or was wrong, "
             "checked against each original catalogue by BCBN in November 2026 (HTML tags removed); "
             "each row links to the original catalogue, or for a DataONE record with no other page to its "
@@ -333,14 +338,17 @@ def joined_values(values):
 
 def dataset_row(title, abstract, subjects, creators, issued, catalogue, source_name, link, link_type, licences,
                 checked_licences, record_licence_set_aside=False):
-    """Return one dataset's row: the 10 columns (see the top of this file),
-    from the values DATASET_SQL_COLUMNS reads after the id. Text is written
-    as stored, never shortened; the licence is the one the detail page
-    shows (dataset_licences.shown_licences), record_licence_set_aside being
-    true for a dataset on the hand-decided list."""
-    return [title, abstract, joined_values(subjects), "; ".join(creators or []), issued, catalogue, source_name,
+    """Return one dataset's row: the 10 columns of DATASET_COLUMNS (see the
+    top of this file), from the values DATASET_SQL_COLUMNS reads after the
+    id. catalogue is the data's catalogue ("Lunaris" or "DataONE"), written
+    in the harvested_via column; source_name, the repository, is written in
+    the catalogue column, as before DataONE. Text is written as stored,
+    never shortened; the licence is the one the detail page shows
+    (dataset_licences.shown_licences), record_licence_set_aside being true
+    for a dataset on the hand-decided list."""
+    return [title, abstract, joined_values(subjects), "; ".join(creators or []), issued, source_name,
             dataset_doi(link, link_type), link if WEB_LINK.match(link or "") else None,
-            joined_values(shown_licences(licences, checked_licences, record_licence_set_aside))]
+            joined_values(shown_licences(licences, checked_licences, record_licence_set_aside)), catalogue]
 
 
 def datasets_search_line(data, request):

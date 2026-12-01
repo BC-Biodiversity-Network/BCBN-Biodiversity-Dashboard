@@ -198,7 +198,9 @@ def cut_by_the_page(mine, theirs):
     short. A licence with only a URI has no full text on the page, only its
     name shortened to 90 characters with "...", followed by the link when
     the URI is a web address; the CSV keeps the whole URI. Only DataONE
-    records have such long URI-only licences (90 records on 2026-11-30)."""
+    records have such long URI-only licences: 90 records on 2026-11-30,
+    59 once a licence given both as a name and as a URL was kept once (as
+    a name when it is not a web address), all of them long web addresses."""
     # Take the link off the page's text when the CSV's text is that link.
     label = theirs.removesuffix(f" ({mine})")
     # What is left must be the start of the CSV's text, cut with "...".

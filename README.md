@@ -1286,8 +1286,8 @@ changed yet). The old files are kept in `backend/data/api/` as
   `borealisdata.ca`, named "Borealis (other or unnamed collections)"
   since DataONE does not say which Borealis collection a record is in
   (Lunaris's 26 named Borealis collections keep their own options). Every
-  other source is its own option, under its `source_name`. The mapping is
-  a proposal from 2026-11-30, waiting for Lucia's review. The API refuses
+  other source is its own option, under its `source_name`. Lucia
+  approved the mapping on 2026-11-30. The API refuses
   to start if one repository would get two names.
 - **Start-up checks.** Besides the columns, the API refuses to start if a
   `catalogue` is not `Lunaris` or `DataONE`, a `link_type` is not one it
@@ -1296,6 +1296,14 @@ changed yet). The old files are kept in `backend/data/api/` as
   does not give both harvest dates as YYYY-MM-DD.
 - **Species.** The species card's dataset count and the `species=` filter
   count DataONE datasets as well, through the merged links.
+- **Keywords and licences** (`pipeline/dataone/export_dataone_datasets.py`,
+  2026-11-30). A keyword that is only punctuation is left out of
+  `subjects` (none on the 2026-11-18 harvest). A licence value a record
+  gives both as a name and as a `licenseUrl` is kept once (1,175 values
+  in 1,089 records): as a URI when it is a web address, else as a name.
+  `subjects_harvested` and `licences_harvested` keep every value. The
+  files from before these two rules are kept with the suffix
+  `_before_fixes_2026-11-30`.
 
 `GET /api/export/datasets` gives the same list as a CSV file (see "The CSV
 downloads" below).
@@ -1316,7 +1324,7 @@ work out goes in.
 
 | Endpoint | Options | Columns |
 | --- | --- | --- |
-| `GET /api/export/datasets` | as `/api/datasets`: `q`, `sort`, `catalogue`, `final_class`, `frontend_group`, `year_from`, `year_to`, `organism`, `access`, `mappable`, `species` | `title`, `abstract`, `subjects`, `creators`, `published`, `catalogue`, `doi`, `link`, `licence` |
+| `GET /api/export/datasets` | as `/api/datasets`: `q`, `sort`, `catalogue`, `final_class`, `frontend_group`, `year_from`, `year_to`, `organism`, `access`, `mappable`, `species` | `title`, `abstract`, `subjects`, `creators`, `published`, `catalogue`, `doi`, `link`, `licence`, `harvested_via` |
 | `GET /api/export/ranks/{rank}` | as `/api/ranks/{rank}`: the rank's path (`kingdom` to `genus`), `q`, `status`, `sort`, `year_from`, `year_to` | `specieskey`, `scientific_name`, `english_name`, `bcsee_status`, `records` |
 | `GET /api/export/hexes/{cell}` | as `/api/hexes/{cell}`: `q`, `status`, `sort`, `year_from`, `year_to`, `rank` with its path; `species=` gives 400 | the same 5 and `gbif_link` |
 | `GET /api/export/area` | as `/api/area` (see "The area search" below): the area (`area=`, or an old request's box), `res`, `q`, `status`, `sort`, `year_from`, `year_to`, `rank` with its path; `species=` gives 400 | the same 5, `taxon_key` and `gbif_link` (the species inside the area's shapes; see "A detailed area" below) |
@@ -1329,18 +1337,22 @@ work out goes in.
   now), and gets the list's 400 or 404 answer for a bad request.
 - **Columns.** The Datasets file has exactly 10 columns, in this order:
   `title`, `abstract`, `subjects`, `creators`, `published`, `catalogue`
-  (`Lunaris` or `DataONE`, since 2026-11-30), `source_name` (the
-  repository; until 2026-11-30 this was what `catalogue` held), `doi`,
-  `link` (Lucia's choice, 2026-11-10), then `licence` (steering
-  committee, 2026-11-13). `title`,
+  (the repository name the page shows, as before DataONE), `doi`, `link`
+  (Lucia's choice, 2026-11-10), `licence` (steering committee,
+  2026-11-13), then `harvested_via` (`Lunaris` or `DataONE`; Lucia,
+  2026-11-30). The first 9 keep their names, places and meaning from
+  before DataONE, so a script that reads the file by column name or by
+  place still works. `title`,
   `abstract`, `subjects` and `creators` are as harvested (for DataONE,
   after BCBN's clean-up). Creators are
   joined with `; `; subjects with ` | `. No Lunaris subject holds ` | `,
-  but one DataONE subject does (an OBIS record), and 35 ORNL DAAC records
-  have a bare `|` as a subject; a ` | ` inside a value is written as
-  ` / ` so the cell can still be split (a proposal from 2026-11-30,
-  waiting for Lucia's decision); `;` would not do, as 36 records have a
-  subject with one in it). Text is never shortened: on the 2026-11-10 data the
+  but one DataONE subject does (`intertidal zone | flore côtière`, an
+  OBIS record); a ` | ` inside a value is written as ` / ` so the cell
+  can still be split (Lucia, 2026-11-30). 35 ORNL DAAC records have
+  subjects joined by a bare `|` with no spaces (such as
+  `BIOMASS|QUADRAT SAMPLING FRAME|FIELD INVESTIGATION`); they are written
+  as they are, and still split on ` | `. `;` would not do, as 36 records
+  have a subject with one in it. Text is never shortened: on the 2026-11-10 data the
   longest abstract is 15,967 characters and the longest subjects cell
   21,851, under Excel's 32,767. "As harvested" means as our 2026-10-20
   harvest stored it: it took HTML tags out of 762 abstracts and 14 titles,
@@ -1352,8 +1364,8 @@ work out goes in.
   titles and abstracts, extra spaces from titles, abstracts and subjects;
   one description per record) and DataONE dataset records from our harvest
   of 2026-11-18 (BCBN removed formatting marks and repaired garbled
-  characters; the original text is kept in our data); catalogue says which;
-  licence: from the record, or for Lunaris records from the original
+  characters; the original text is kept in our data); harvested_via says
+  which; catalogue is the repository; licence: from the record, or for Lunaris records from the original
   catalogue where the record has none or was wrong, checked against each
   original catalogue by BCBN in November 2026 (HTML tags removed); each row
   links to the original catalogue, or for a DataONE record with no other
@@ -1367,7 +1379,8 @@ work out goes in.
   in `backend/data/api`, on every shown dataset: all 3,578 on
   2026-11-17, all 7,018 with DataONE on 2026-11-30; the one difference is
   that the page cuts a licence given only as a long URI to 90 characters,
-  where the CSV keeps it whole, which happens in 90 DataONE records). The record's own rights entries come first; only
+  where the CSV keeps it whole, which happens in 59 DataONE records, all
+  long web addresses; the page still links the whole address). The record's own rights entries come first; only
   when it has no licence does the page (and the file) use the licences
   the November 2026 source check found (`dataset_source_checks.parquet`;
   112 records on 2026-11-16, 3,452 use their own, 14 have none and the

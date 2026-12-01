@@ -268,13 +268,14 @@ def test_access_filter_and_counts(client):
     The source check's access where there is one (any value but open is
     restricted), else the record's: salmon (restricted in the record) was
     found open, golden (open in the record) government only; a dataset with
-    neither is in neither.
+    neither (forest-plots, made up: every real Lunaris dataset has one) has
+    no access information, as every DataONE dataset.
     """
     assert ids(client.get("/api/datasets", params={"access": "open"})) == [SALMON, EAGLE_NESTS]
     response = client.get("/api/datasets", params={**BOTH, "access": "restricted"})
     assert ids(response) == [GOLDEN]
-    assert counts(response, "access") == {"open": 3, "restricted": 1}
-    assert counts(client.get("/api/datasets"), "access") == {"open": 2, "restricted": 0}
+    assert counts(response, "access") == {"open": 3, "restricted": 1, "none": 5}
+    assert counts(client.get("/api/datasets"), "access") == {"open": 2, "restricted": 0, "none": 1}
 
 
 def test_only_datasets_the_map_can_draw(client):
@@ -466,12 +467,23 @@ def test_the_query_form_needs_an_id_and_gives_404_for_an_unknown_one(client):
     assert response.status_code == 404 and "https://example.org//nothing" in response.json()["detail"]
 
 
-def test_dataone_datasets_have_no_access_and_the_access_filter_leaves_them_out(client):
-    """A DataONE dataset is neither open nor restricted (access_restricted in the file is not used)."""
+def test_dataone_datasets_count_under_no_access_information(client):
+    """A DataONE dataset is neither open nor restricted (access_restricted in the file is not used): it is
+    under none, "No access information" on the page (Lucia, 2026-11-30)."""
     for access in ("open", "restricted"):
         assert not set(ids(client.get("/api/datasets", params={**BOTH, "access": access}))) & {KELP, STREAM, OCEAN,
                                                                                             WILLOW}
-    assert counts(client.get("/api/datasets", params=BOTH), "access") == {"open": 3, "restricted": 1}
+    assert ids(client.get("/api/datasets", params={**BOTH, "access": "none"})) == [KELP, OCEAN, STREAM, FOREST, WILLOW]
+    assert counts(client.get("/api/datasets", params=BOTH), "access") == {"open": 3, "restricted": 1, "none": 5}
+
+
+def test_ticking_every_access_option_gives_every_dataset_and_none_ticked_filters_nothing(client):
+    """With no access value the filter does nothing; with all three it keeps every dataset."""
+    everything = client.get("/api/datasets", params=BOTH).json()["total"]
+    all_three = client.get("/api/datasets", params={**BOTH, "access": ["open", "restricted", "none"]}).json()
+    assert everything == all_three["total"] == 9
+    assert client.get("/api/datasets", params={**BOTH, "access": "none"}).json()["filters"]["access"] == ["none"]
+    assert client.get("/api/datasets", params={"access": "unknown"}).status_code == 400
 
 
 def test_dataone_access_values_are_one_function_to_fill(settings, monkeypatch):

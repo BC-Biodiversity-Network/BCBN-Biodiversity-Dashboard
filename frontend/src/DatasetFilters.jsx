@@ -13,8 +13,9 @@ const SORT_LABELS = {
 
 // The access a dataset can have, in words, in the API's order: the original
 // catalogue's where BCBN checked it (every value but open counts as
-// restricted), else the record's.
-const ACCESS_LABELS = { open: 'Open access', restricted: 'Restricted access' }
+// restricted), else the record's; none for a dataset with no access
+// information, which is every DataONE dataset (Lucia, 2026-11-30).
+const ACCESS_LABELS = { open: 'Open access', restricted: 'Restricted access', none: 'No access information' }
 
 // One section of the Filters panel, with its heading.
 function FilterSection({ title, children }) {
@@ -209,7 +210,7 @@ function FilterPanel({ state, options, onApply, onClose }) {
           Where BCBN checked the original catalogue (as of 3 November 2026), the filter uses what that catalogue says.
         </p>
         <p className="datasets-filter-note">
-          DataONE datasets don't include access information, so they aren't in this filter.
+          DataONE datasets don't include access information; they are listed under No access information.
         </p>
       </FilterSection>
 

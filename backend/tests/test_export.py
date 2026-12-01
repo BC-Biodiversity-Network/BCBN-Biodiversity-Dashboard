@@ -23,8 +23,8 @@ from fastapi.testclient import TestClient
 
 import api.cells
 import api.ranks
-from api.export import (BOM, DATASET_COLUMNS, LIST_SEPARATOR, datasets_source_line, download_date, export_date,
-                        file_name, joined_values, km2_text, one_line)
+from api.export import (BOM, DATASET_COLUMNS, LIST_SEPARATOR, copy_text, datasets_source_line, download_date,
+                        export_date, file_name, joined_values, km2_text, one_line, published_value)
 from api.gbif_links import gbif_cell_search_url, to_fixed
 from api.main import create_app
 from api.settings import Settings
@@ -162,11 +162,14 @@ def test_the_datasets_file(client):
                          "records from the original catalogue where the record has none or was wrong, checked "
                          "against each original catalogue by BCBN in November 2026 (HTML tags removed); each row "
                          "links to the original catalogue, or for a DataONE record with no other page to its "
-                         "DataONE page")
+                         "DataONE page; published: the record's publication date, or for a DataONE record without "
+                         'one "added to DataONE" and the day it was added to DataONE, which is not a publication '
+                         "date; also_listed_in: the dataset's other copies, each as repository (via catalogue): "
+                         'link, joined with " | "')
     assert "rights" not in header[2]
     assert len(header) == 4
     assert columns == ["title", "abstract", "subjects", "creators", "published", "catalogue", "doi", "link",
-                       "licence", "harvested_via"]
+                       "licence", "harvested_via", "also_listed_in"]
     assert rows[0] == {"title": "Bald Eagle nest survey",
                        "abstract": "Nest locations of Haliaeetus leucocephalus on the coast.",
                        "subjects": "Birds | Raptors",
@@ -176,7 +179,9 @@ def test_the_datasets_file(client):
                        "link": "https://catalogue.data.gov.bc.ca/dataset/eagle-nests",
                        "licence": "Open Government Licence - British Columbia "
                                   "(https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc)",
-                       "harvested_via": "Lunaris"}
+                       "harvested_via": "Lunaris",
+                       "also_listed_in": "Open Government Portal (Government of Canada) (via Lunaris): "
+                                         "https://open.canada.ca/data/en/dataset/eagle-copy"}
     salmon = next(row for row in rows if row["title"].startswith("Salmon"))
     assert (salmon["doi"], salmon["link"], salmon["subjects"]) == ("10.1/salmon", "https://doi.org/10.1/salmon", "")
     plots = next(row for row in rows if row["title"] == "Forest plots")
@@ -205,7 +210,7 @@ def test_dataone_rows_have_their_catalogue_repository_and_links(client):
     by_title = {row["title"]: row for row in rows}
     willow = by_title["Willow leaf traits"]
     assert (willow["harvested_via"], willow["catalogue"], willow["doi"], willow["published"]) == (
-        "DataONE", "Dryad Digital Repository", "10.5061/dryad.willow", "")
+        "DataONE", "Dryad Digital Repository", "10.5061/dryad.willow", "added to DataONE 2021-03-02")
     assert "source_name" not in willow
     assert willow["licence"] == "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication"
     stream = by_title["Stream invertebrates of the Fraser basin"]
@@ -213,6 +218,31 @@ def test_dataone_rows_have_their_catalogue_repository_and_links(client):
     assert by_title["Kelp canopy surveys in Barkley Sound"]["link"] == "http://lod.bco-dmo.org/id/dataset/1"
     golden = by_title["Golden eagle tracking worldwide"]
     assert (golden["harvested_via"], golden["catalogue"]) == ("Lunaris", "Dryad")
+
+
+
+def test_published_says_added_to_dataone_only_for_a_record_without_a_publication_date():
+    """The words come first, so the cell is never read as a date; a published date is never replaced."""
+    assert published_value("", "2021-03-02") == "added to DataONE 2021-03-02"
+    assert published_value("2019-05-01", "2021-03-02") == "2019-05-01"
+    assert published_value("2019", "") == "2019" and published_value("", "") == ""
+    assert published_value(None, None) is None
+
+
+def test_also_listed_in_gives_the_other_copies_as_the_page_does(client):
+    """Each copy as repository (via catalogue): link, Lunaris and DataONE copies alike, several joined
+    with " | "; empty for a dataset with none."""
+    _, _, _, rows = download(client, "/api/export/datasets", frontend_group=["bc_data", "pending"], sort="title")
+    by_title = {row["title"]: row for row in rows}
+    assert by_title["Salmon counts in Hakai Pass"]["also_listed_in"] == (
+        "Borealis (via DataONE): https://search.dataone.org/view/sha256%3Asalmon-copy")
+    assert by_title["Kelp canopy surveys in Barkley Sound"]["also_listed_in"] == (
+        "Biological and Chemical Oceanography Data Management Office (BCO-DMO) (via DataONE): "
+        "https://search.dataone.org/view/lod%3Akelp-old")
+    assert by_title["Forest plots"]["also_listed_in"] == ""
+    two = [{"source_name": "Dryad", "catalogue": "Lunaris", "link": "https://doi.org/10.5061/x"},
+           {"source_name": "Dryad", "catalogue": "DataONE", "link": "", "link_type": "dataone_page"}]
+    assert " | ".join(copy_text(copy) for copy in two) == "Dryad (via Lunaris): https://doi.org/10.5061/x | Dryad (via DataONE)"
 
 
 def test_the_rank_file(client):
@@ -488,19 +518,20 @@ TRICKY_CELLS = {
 }
 
 
-def test_the_datasets_file_has_exactly_the_10_columns_chosen(client):
+def test_the_datasets_file_has_exactly_the_11_columns_chosen(client):
     """Exactly title, abstract, subjects, creators, published, catalogue
     (the repository), doi and link (Lucia, 2026-11-10), licence (asked for
     at the steering committee on 2026-11-13), then harvested_via (Lunaris
-    or DataONE; Lucia, 2026-11-30, last so the first 9 keep their names and
-    places from before DataONE), and
+    or DataONE) and also_listed_in (Lucia, 2026-11-30, at the end so the
+    first 9 keep their names and places from before DataONE, and the first
+    10 from before also_listed_in), and
     nothing else, so none of the record's other fields (publisher, places,
     boxes, points, the raw rights list, its id, the harvested text) and
     none of our own (class, organisms, looked-up places, checked access,
     added to DataONE) is a column."""
     _, header, columns, _ = download(client, "/api/export/datasets")
     assert columns == DATASET_COLUMNS == ["title", "abstract", "subjects", "creators", "published", "catalogue",
-                                          "doi", "link", "licence", "harvested_via"]
+                                          "doi", "link", "licence", "harvested_via", "also_listed_in"]
     for left_out in ("source_name", "publisher", "places", "boxes", "points", "rights", "lunaris_id", "final_class",
                      "frontend_group", "organisms", "looked_up_places", "location_type", "mappable", "access",
                      "licences", "checked_licences", "copy_count", "title_harvested", "added_to_dataone",

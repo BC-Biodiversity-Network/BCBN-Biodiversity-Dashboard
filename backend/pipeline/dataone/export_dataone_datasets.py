@@ -46,6 +46,12 @@ The columns
                        the end ("@en"), escaped quotes and Markdown taken
                        out. A record the repair cannot fully fix is not
                        repaired at all, but its markup is still cleaned.
+                       In the title and each keyword, line breaks and runs
+                       of spaces become one space and the ends are trimmed,
+                       as the Lunaris export does (Lucia, 2026-11-30: 19
+                       titles and 87 keywords in 68 records on the
+                       2026-11-18 harvest); title_harvested and
+                       subjects_harvested keep the text as it was.
                        A keyword of several terms joined by "|" with no
                        space ("BIOMASS|QUADRAT SAMPLING FRAME|FIELD
                        INVESTIGATION", 35 ORNL DAAC records) is split into
@@ -497,11 +503,28 @@ def repaired_text(row):
                  "places": place_values(row, drop_boilerplate=False)}
     page = dict(harvested, places=place_values(row, drop_boilerplate=True))
     cleaned, kinds, repaired, failed = markup_clean.clean_record(page)
+    # Line breaks and runs of spaces in the title and the keywords become one
+    # space, as in the Lunaris export.
+    cleaned["title"] = single_spaced(cleaned["title"])
+    cleaned["subjects"] = None if cleaned["subjects"] is None else [single_spaced(k) for k in cleaned["subjects"]]
     # Keywords joined by a bare "|" become separate keywords, and keywords
     # that are only punctuation say nothing on the page; the harvested list
     # keeps every keyword as it was.
     cleaned["subjects"] = keywords_with_words(split_joined_keywords(cleaned["subjects"]))
     return cleaned, harvested, repaired, failed, kinds
+
+
+def single_spaced(text):
+    """
+    Return text with every run of white space (line breaks, tabs, repeated
+    spaces, non-breaking spaces) made one space and the ends trimmed, as
+    the Lunaris export writes titles; for example "Snow, \\n   Chionoecetes"
+    gives "Snow, Chionoecetes". None stays None.
+    """
+    if text is None:
+        return None
+    # str.split() with no argument splits on any run of white space.
+    return " ".join(text.split())
 
 
 def is_joined_keyword(keyword):

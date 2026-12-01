@@ -655,11 +655,29 @@ describe('the Datasets page with DataONE datasets', () => {
     expect(urls).toContain(`/api/dataset?id=${encodeURIComponent(id)}`)
   })
 
-  it('puts a note under the access filter saying DataONE datasets are not in it', async () => {
-    stubList()
-    await showPage('?view=datasets')
+  it('offers No access information as a third access option, with a note saying DataONE datasets are under it', async () => {
+    const answer = structuredClone(LIST)
+    answer.options.access = [{ value: 'open', count: 1950 }, { value: 'restricted', count: 358 },
+      { value: 'none', count: 984 }]
+    vi.stubGlobal('fetch', vi.fn(async (url) => ({
+      ok: true, status: 200, json: async () => (url === '/api/meta' ? META : answer),
+    })))
+    const navigate = await showPage('?view=datasets')
     openFilters()
-    expect(screen.getByText("DataONE datasets don't include access information, so they aren't in this filter."))
-      .toBeTruthy()
+    const panel = screen.getByRole('form', { name: 'Filters' })
+    const labels = [...panel.querySelectorAll('.datasets-filter-option span')].map((span) => span.textContent)
+    expect(labels.slice(-4, -1)).toEqual(['Open access', 'Restricted access', 'No access information'])
+    expect(screen.getByText("DataONE datasets don't include access information; they are listed under No access "
+      + 'information.')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('No access information'))
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(navigate).toHaveBeenLastCalledWith('?view=datasets&access=none')
+  })
+
+  it('reads access=none from the page address and asks the API for it', async () => {
+    const urls = stubList()
+    await showPage('?view=datasets&access=none&access=open')
+    expect(urls[0]).toContain('access=none')
+    expect(urls[0]).toContain('access=open')
   })
 })

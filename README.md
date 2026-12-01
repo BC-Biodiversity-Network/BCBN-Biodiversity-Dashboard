@@ -1218,8 +1218,10 @@ start of the abstract (`abstract_preview`).
   ties are broken by id, so paging is stable.
 - **Filters:**
   - `catalogue` (a source id), `final_class`, `frontend_group` and
-    `access` (`open` or `restricted`, from the record's access right) can
-    each be given more than once. `frontend_group` defaults to `bc_data`.
+    `access` (`open` or `restricted`, from the record's access right or
+    the source check, or `none` for a dataset with no access information,
+    which is every DataONE dataset) can each be given more than once; with
+    all three access values every dataset is kept. `frontend_group` defaults to `bc_data`.
   - `year_from` and `year_to` give a range of the issued year (when the
     record was published, not when the data were collected), either end
     open; datasets with no issued date are left out only when one is
@@ -1271,9 +1273,11 @@ with DataONE" below). The old files are kept in `backend/data/api/` as
   `markup_cleaned`, `copy_rule`, `access_restricted` and
   `access_restricted_source` stay in the data file but are never returned
   (`HIDDEN_DATASET_COLUMNS` in `datasets.py`).
-- **Access.** Lunaris datasets keep their access value as before. DataONE
-  datasets have none: they are neither open nor restricted, and the access
-  filter leaves them out (DataONE's `access_restricted` is not used yet).
+- **Access.** Lunaris datasets keep their access value as before (every
+  one has open or restricted). DataONE datasets have none: they are
+  neither open nor restricted, and the access filter counts them under its
+  third value, `none`, "No access information" on the page (Lucia,
+  2026-11-30; DataONE's `access_restricted` is not used yet).
   To give them values later, return `{dataset id: "open" or "restricted"}`
   from `dataone_access_values()` in `backend/api/datasets.py` (for example
   read from a CSV); nothing else needs to change.
@@ -1313,7 +1317,13 @@ with DataONE" below). The old files are kept in `backend/data/api/` as
   their terms, trimmed, without empty ones, and in such a record each
   keyword is kept once (342 keywords became 364); a `|` with a space next
   to it stays inside its keyword. The files from before this are kept
-  with the suffix `_before_frontend_2026-11-30`.
+  with the suffix `_before_frontend_2026-11-30`. Line breaks and runs of
+  spaces in the title and each keyword are made one space and the ends
+  trimmed, as in the Lunaris export (19 titles and 87 keywords in 68
+  records; `title_harvested` and `subjects_harvested` keep the text as it
+  was; the copy groups do not change, as they compare the harvested
+  text). The files from before this are kept with the suffix
+  `_before_titles_2026-11-30`.
 
 ### The Datasets page with DataONE
 
@@ -1336,9 +1346,10 @@ The front-end step of 2026-11-30 (decisions by Lucia, 2026-11-30):
   text. The original text is kept in our data." (not for
   `markup_cleaned`). A DataONE record with boxes that do not touch BC
   says how many and the box around them (`boxes_not_listed`).
-- **Access.** DataONE dataset pages have no Access row, and a note under
-  the access filter says "DataONE datasets don't include access
-  information, so they aren't in this filter."
+- **Access.** DataONE dataset pages have no Access row. The access filter
+  has a third option, "No access information", for the DataONE datasets,
+  and a note under it says "DataONE datasets don't include access
+  information; they are listed under No access information."
 - **Licences.** A licence given only as a URI is shown whole (it wraps),
   never cut at 90 characters.
 - **Wording.** The intro, the footer (both catalogues, each with its
@@ -1370,7 +1381,7 @@ work out goes in.
 
 | Endpoint | Options | Columns |
 | --- | --- | --- |
-| `GET /api/export/datasets` | as `/api/datasets`: `q`, `sort`, `catalogue`, `final_class`, `frontend_group`, `year_from`, `year_to`, `organism`, `access`, `mappable`, `species` | `title`, `abstract`, `subjects`, `creators`, `published`, `catalogue`, `doi`, `link`, `licence`, `harvested_via` |
+| `GET /api/export/datasets` | as `/api/datasets`: `q`, `sort`, `catalogue`, `final_class`, `frontend_group`, `year_from`, `year_to`, `organism`, `access`, `mappable`, `species` | `title`, `abstract`, `subjects`, `creators`, `published`, `catalogue`, `doi`, `link`, `licence`, `harvested_via`, `also_listed_in` |
 | `GET /api/export/ranks/{rank}` | as `/api/ranks/{rank}`: the rank's path (`kingdom` to `genus`), `q`, `status`, `sort`, `year_from`, `year_to` | `specieskey`, `scientific_name`, `english_name`, `bcsee_status`, `records` |
 | `GET /api/export/hexes/{cell}` | as `/api/hexes/{cell}`: `q`, `status`, `sort`, `year_from`, `year_to`, `rank` with its path; `species=` gives 400 | the same 5 and `gbif_link` |
 | `GET /api/export/area` | as `/api/area` (see "The area search" below): the area (`area=`, or an old request's box), `res`, `q`, `status`, `sort`, `year_from`, `year_to`, `rank` with its path; `species=` gives 400 | the same 5, `taxon_key` and `gbif_link` (the species inside the area's shapes; see "A detailed area" below) |
@@ -1381,14 +1392,19 @@ work out goes in.
   `rank_card` and `cell_species` with no page limit), so a download always
   matches its list, leaves out the species `sensitive.py` hides (none for
   now), and gets the list's 400 or 404 answer for a bad request.
-- **Columns.** The Datasets file has exactly 10 columns, in this order:
+- **Columns.** The Datasets file has exactly 11 columns, in this order:
   `title`, `abstract`, `subjects`, `creators`, `published`, `catalogue`
   (the repository name the page shows, as before DataONE), `doi`, `link`
   (Lucia's choice, 2026-11-10), `licence` (steering committee,
-  2026-11-13), then `harvested_via` (`Lunaris` or `DataONE`; Lucia,
-  2026-11-30). The first 9 keep their names, places and meaning from
-  before DataONE, so a script that reads the file by column name or by
-  place still works. `title`,
+  2026-11-13), then `harvested_via` (`Lunaris` or `DataONE`) and
+  `also_listed_in` (Lucia, 2026-11-30). The first 9 keep their names,
+  places and meaning from before DataONE, so a script that reads the file
+  by column name or by place still works; new columns only go at the end.
+  `also_listed_in` lists the dataset's other copies, Lunaris and DataONE
+  ones alike, as "Also listed in" on its page names them, with the link
+  written out, for example `Borealis (via DataONE):
+  https://search.dataone.org/view/sha256%3A...`, several joined with
+  ` | `, empty when there are none (`copy_text` in `export.py`). `title`,
   `abstract`, `subjects` and `creators` are as harvested (for DataONE,
   after BCBN's clean-up). Creators are
   joined with `; `; subjects with ` | `. No Lunaris subject holds ` | `,
@@ -1415,7 +1431,11 @@ work out goes in.
   catalogue where the record has none or was wrong, checked against each
   original catalogue by BCBN in November 2026 (HTML tags removed); each row
   links to the original catalogue, or for a DataONE record with no other
-  page to its DataONE page`.
+  page to its DataONE page; published: the record's publication date, or
+  for a DataONE record without one "added to DataONE" and the day it was
+  added to DataONE, which is not a publication date; also_listed_in: the
+  dataset's other copies, each as repository (via catalogue): link, joined
+  with " | "`.
   `licence` is what the Licence row of the dataset's detail page shows, by
   the page's own rule (`backend/api/dataset_licences.py` follows
   `readLicence` and `shownLicences` in `frontend/src/datasetText.js`, which
@@ -1480,7 +1500,11 @@ work out goes in.
   titles); there is no language field, only `xml:lang` on some texts.
   The BC class, organisms, looked-up places, hand decisions and checked
   access are never exported (checked licences only as the page shows
-  them, in `licence`). `published` is the issued date as stored; `catalogue` the
+  them, in `licence`). `published` is the issued date as stored, or, for a DataONE
+  record with none but an `added_to_dataone` day (475 Dryad records),
+  `added to DataONE YYYY-MM-DD`, the words first so that no program
+  reading dates can take it for a publication date (Lucia, 2026-11-30;
+  `published_value` in `export.py`); `catalogue` the
   catalogue name the Datasets page shows; `doi` the DOI when the record's
   identifier is one (from the `https://doi.org/` link), else empty, never
   another kind of id; `link` the link to the original catalogue the page

@@ -53,14 +53,16 @@ Filters, each also in the counts:
   organism  a name that must start a word of one of the organism names
             stored for the dataset (both filter 2 runs), written the
             search way; several words must follow each other in one name.
-  access    open or restricted. A Lunaris dataset: what the original
-            catalogue said when BCBN checked it (dataset_source_checks.parquet,
-            November 2026; every value but open counts as restricted), else
-            the record's own access right (info:eu-repo/semantics/openAccess
-            or restrictedAccess). A DataONE dataset: none for now (DataONE
-            gives no access field like Lunaris's), so it is in neither and
-            the filter leaves it out; see dataone_access_values for adding
-            some later.
+  access    open, restricted or none (no access information). A Lunaris
+            dataset: what the original catalogue said when BCBN checked it
+            (dataset_source_checks.parquet, November 2026; every value but
+            open counts as restricted), else the record's own access right
+            (info:eu-repo/semantics/openAccess or restrictedAccess); every
+            Lunaris dataset had one on 2026-11-30. A DataONE dataset: none
+            (DataONE gives no access field like Lunaris's), so it counts
+            under none (Lucia, 2026-11-30); see dataone_access_values for
+            adding open or restricted values later. Ticking all three gives
+            every dataset.
   mappable  true for only the datasets the map can draw something for
             (the export's mappable column).
   species   a species key: only the datasets with a name linked to that
@@ -116,7 +118,12 @@ ACCESS_URIS = {
     "open": "info:eu-repo/semantics/openAccess",
     "restricted": "info:eu-repo/semantics/restrictedAccess",
 }
-ACCESS_VALUES = list(ACCESS_URIS)
+# The access values a record can have (from its rights, the source check or
+# dataone_access_values), and the filter's values: those, then NO_ACCESS for
+# a dataset with none (every DataONE dataset for now).
+RECORD_ACCESS_VALUES = list(ACCESS_URIS)
+NO_ACCESS = "none"
+ACCESS_VALUES = RECORD_ACCESS_VALUES + [NO_ACCESS]
 # The source check's access values that count as open for the filter.
 CHECKED_OPEN = ", ".join(sql_text(value) for value, is_open in SOURCE_ACCESS_OPEN.items() if is_open)
 
@@ -142,7 +149,8 @@ def dataone_access_values():
     Lunaris's, and whether to add any (for example from a small
     hand-checked list) is still being decided with Evan. To add some later,
     return them here, for example read from a CSV next to this file; each
-    value must be one of ACCESS_VALUES. prepare_datasets puts them in the
+    value must be one of RECORD_ACCESS_VALUES (a dataset left out counts as
+    NO_ACCESS). prepare_datasets puts them in the
     dataone_access table that DATASET_INDEX_SQL reads, so nothing else needs
     to change (the Access filter and its counts then include them).
     """
@@ -154,7 +162,8 @@ def dataone_access_values():
 # way; the year of the issued date (never added_to_dataone); the access (a
 # Lunaris dataset: what the source check found, as open or restricted, else
 # the record's access right; a DataONE dataset: its value in the
-# dataone_access table, none for now); the licences the source check found,
+# dataone_access table; NO_ACCESS when there is none, which is every DataONE
+# dataset for now); the licences the source check found,
 # for the list (Lunaris datasets only); and the repository of the Catalogue
 # filter (dataset_repositories). For the title
 # sort, also what the title starts with, once any "[", "(" or quote marks
@@ -177,8 +186,8 @@ DATASET_INDEX_SQL = f"""
            CASE WHEN d.catalogue = '{LUNARIS_CATALOGUE}'
                 THEN CASE WHEN c.access IS NOT NULL
                           THEN CASE WHEN c.access IN ({CHECKED_OPEN}) THEN 'open' ELSE 'restricted' END
-                          ELSE coalesce(a.access, '') END
-                ELSE coalesce(x.access, '') END AS access,
+                          ELSE coalesce(a.access, '{NO_ACCESS}') END
+                ELSE coalesce(x.access, '{NO_ACCESS}') END AS access,
            c.licences AS checked_licences,
            r.repository
     FROM (
@@ -295,10 +304,10 @@ def build_repositories(con, rows):
 
 def build_dataone_access(con, values):
     """Make the dataone_access table DATASET_INDEX_SQL reads, from {dataset id: access} (dataone_access_values).
-    Raises DataFilesError for a value that is not one of ACCESS_VALUES."""
-    wrong = sorted(dataset_id for dataset_id, access in values.items() if access not in ACCESS_VALUES)
+    Raises DataFilesError for a value that is not one of RECORD_ACCESS_VALUES (open or restricted)."""
+    wrong = sorted(dataset_id for dataset_id, access in values.items() if access not in RECORD_ACCESS_VALUES)
     if wrong:
-        raise DataFilesError(f"The API cannot start; DataONE access values must be one of {', '.join(ACCESS_VALUES)}: "
+        raise DataFilesError(f"The API cannot start; DataONE access values must be one of {', '.join(RECORD_ACCESS_VALUES)}: "
                              + ", ".join(wrong[:10]))
     con.execute("CREATE TABLE dataone_access (id VARCHAR, access VARCHAR)")
     if values:

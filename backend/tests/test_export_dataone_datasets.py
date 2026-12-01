@@ -117,6 +117,20 @@ def test_place_names_come_from_three_fields_and_drop_site_boilerplate_only_on_th
 
 
 
+def test_line_breaks_and_repeated_spaces_in_titles_and_keywords_become_one_space_on_the_page_only():
+    """As in the Lunaris export: the title and each keyword are single-spaced and trimmed; the harvested
+    title and keywords keep their line breaks and spaces."""
+    title = "Hematodinium in the NE Pacific Snow, \n            Chionoecetes opilio  "
+    keywords = ["LC1a - First  type of land cover", " kelp\n", "Boreal forest"]
+    row = record("r6", title=title, keywords=keywords)
+    page, harvested, _repaired, _failed, _kinds = ex.repaired_text(row)
+    assert page["title"] == "Hematodinium in the NE Pacific Snow, Chionoecetes opilio"
+    assert page["subjects"] == ["LC1a - First type of land cover", "kelp", "Boreal forest"]
+    assert harvested["title"] == title and harvested["subjects"] == keywords
+    assert ex.single_spaced("MODIS/COMBINED MCD15A3  Leaf Area Index") == "MODIS/COMBINED MCD15A3 Leaf Area Index"
+    assert ex.single_spaced(None) is None and ex.single_spaced("") == ""
+
+
 def test_keywords_joined_by_a_bare_pipe_are_split_on_the_page_only():
     """ORNL DAAC's "A|B|C" keywords become separate keywords, trimmed, without empty parts or repeats;
     a "|" with spaces stays inside its keyword; subjects_harvested is unchanged."""

@@ -61,7 +61,7 @@ def test_the_species_filter_combines_with_the_others(client):
     assert ids_of(body) == []
     # Salmon's record says restricted, but the source check found it open.
     counts = {option["value"]: option["count"] for option in body["options"]["access"]}
-    assert counts == {"open": 2, "restricted": 0}
+    assert counts == {"open": 2, "restricted": 0, "none": 0}
     assert client.get("/api/datasets", params={"species": "AAAA", "mappable": "true", **BOTH}).json()[
         "options"]["location"] == [{"value": "mappable", "count": 2}]
 

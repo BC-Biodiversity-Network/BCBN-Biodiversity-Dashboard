@@ -500,6 +500,14 @@ def create_views(con, data_dir):
             f"SELECT * FROM read_parquet({sql_text(data_dir / file_name)})")
 
 
+def dataset_harvests(datasets_info):
+    """Return each dataset catalogue's harvest date, {"Lunaris": "2026-10-20",
+    "DataONE": "2026-11-18"}, from datasets_info.json (as read_datasets_info
+    gives it), for /api/meta: the Datasets page's footer names both dates
+    from here, so no date is written into the front end."""
+    return {catalogue: info["harvest_date"] for catalogue, info in datasets_info.items()}
+
+
 def build_meta(con, download_info, sensitive_max_res, includes_without_status):
     """Work out the figures /api/meta returns. They only change when the
     data files change, so this runs once when the API starts.
@@ -684,6 +692,7 @@ def open_data(settings):
         includes_without_status = bcsee_includes_species_without_status(con)
         meta = build_meta(con, download_info, settings.sensitive_max_res,
                           includes_without_status)
+        meta["dataset_harvests"] = dataset_harvests(datasets_info)
         merged_keys = read_merged_keys(con)
     except BaseException:
         con.close()

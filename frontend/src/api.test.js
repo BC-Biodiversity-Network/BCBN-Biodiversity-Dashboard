@@ -215,10 +215,18 @@ describe('the dataset requests', () => {
     expect(urls[1]).toBe('/api/datasets?page=1&page_size=20&frontend_group=bc_data')
   })
 
-  it('keeps the slashes of an id, which the API reads as part of it', async () => {
+  it('asks for one dataset by its id in the query string, so any id works behind a proxy', async () => {
     const urls = recordUrls()
     await fetchDataset('oai:datadryad.org:doi:10.5061/dryad.x y')
-    expect(urls[0]).toBe('/api/datasets/oai%3Adatadryad.org%3Adoi%3A10.5061/dryad.x%20y')
+    await fetchDataset('https://pasta.lternet.edu/package/metadata/eml/edi/1014/1')
+    await fetchDataset('{0B421D34-F76B-4E5B-9FDF-679E8C57C5A3}')
+    expect(urls).toEqual([
+      '/api/dataset?id=oai%3Adatadryad.org%3Adoi%3A10.5061%2Fdryad.x+y',
+      '/api/dataset?id=https%3A%2F%2Fpasta.lternet.edu%2Fpackage%2Fmetadata%2Feml%2Fedi%2F1014%2F1',
+      '/api/dataset?id=%7B0B421D34-F76B-4E5B-9FDF-679E8C57C5A3%7D',
+    ])
+    // No "//" is left in the address for a proxy to merge.
+    expect(urls.every((url) => !url.includes('//'))).toBe(true)
   })
 })
 

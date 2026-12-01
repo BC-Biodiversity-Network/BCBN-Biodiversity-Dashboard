@@ -116,14 +116,39 @@ def test_place_names_come_from_three_fields_and_drop_site_boilerplate_only_on_th
 
 
 
+
+def test_keywords_joined_by_a_bare_pipe_are_split_on_the_page_only():
+    """ORNL DAAC's "A|B|C" keywords become separate keywords, trimmed, without empty parts or repeats;
+    a "|" with spaces stays inside its keyword; subjects_harvested is unchanged."""
+    keywords = ["BIOMASS|QUADRAT SAMPLING FRAME|FIELD INVESTIGATION", "BIOMASS|SOIL CORING DEVICE|FIELD INVESTIGATION",
+                "DECIDUOUS VEGETATION||FIELD INVESTIGATION", "LEAF AREA|METER ", "Boreal forest"]
+    row = record("r5", keywords=keywords)
+    page, harvested, _repaired, _failed, _kinds = ex.repaired_text(row)
+    assert page["subjects"] == ["BIOMASS", "QUADRAT SAMPLING FRAME", "FIELD INVESTIGATION", "SOIL CORING DEVICE",
+                                "DECIDUOUS VEGETATION", "LEAF AREA", "METER", "Boreal forest"]
+    assert harvested["subjects"] == keywords
+
+
+def test_a_record_with_no_joined_keyword_keeps_its_keywords_exactly():
+    """A spaced "|" is not a join, and a record without a joined keyword keeps its repeats and spaces."""
+    keywords = ["intertidal zone | flore côtière", "kelp", "kelp", " Kelp "]
+    assert ex.split_joined_keywords(keywords) == keywords
+    assert not ex.is_joined_keyword("a | b") and not ex.is_joined_keyword("a |b") and ex.is_joined_keyword("a|b")
+    assert ex.split_joined_keywords(None) is None and ex.split_joined_keywords([]) == []
+
+
 def test_keywords_that_are_only_punctuation_are_left_out_of_the_page_only():
     """A lone "|" (or any keyword with no letter or digit) is dropped from subjects, never from
     subjects_harvested; keywords with words in them stay, punctuation and all."""
-    row = record("r4", keywords=["|", "BIOMASS|FIELD INVESTIGATION", " -- ", "intertidal zone | flore côtière", "ø"])
+    row = record("r4", keywords=["|", "Soils & roots", " -- ", "intertidal zone | flore côtière", "ø"])
     page, harvested, _repaired, _failed, _kinds = ex.repaired_text(row)
-    assert page["subjects"] == ["BIOMASS|FIELD INVESTIGATION", "intertidal zone | flore côtière", "ø"]
-    assert harvested["subjects"] == ["|", "BIOMASS|FIELD INVESTIGATION", " -- ", "intertidal zone | flore côtière", "ø"]
+    assert page["subjects"] == ["Soils & roots", "intertidal zone | flore côtière", "ø"]
+    assert harvested["subjects"] == ["|", "Soils & roots", " -- ", "intertidal zone | flore côtière", "ø"]
     assert ex.keywords_with_words(None) is None and ex.keywords_with_words([]) == []
+
+
+# --- Copy groups ------------------------------------------------------------------------
+
 def prepared(*rows):
     """Return made-up records as copy_groups.prepare() leaves them."""
     return cg.prepare(pd.DataFrame([record(r["record_id"], **{k: v for k, v in r.items() if k != "record_id"})
@@ -374,6 +399,9 @@ def test_only_values_given_both_ways_are_kept_once():
             ("eml/dataset/licensed/url", "https://x.org/l")]
     assert ex.licence_entries(both) == [{"name": None, "uri": "https://x.org/l"}, {"name": "Other", "uri": None}]
     assert ex.licence_entries([]) == []
+
+
+def test_restricted_access_is_our_reading_and_never_set_on_an_unsure_record():
     restricted = ex.licence_columns([("licenseDescription", "Data are available on request from the authors.")])
     assert restricted["access_restricted"] and restricted["access_restricted_source"] == "our_reading"
     unsure = ex.licence_columns([("licenseDescription", "Similar to CC BY 4.0; available on request.")])

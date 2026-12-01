@@ -235,7 +235,7 @@ function datasetsQuery(state, params = new URLSearchParams()) {
   return params
 }
 
-// Fetches one page of Lunaris datasets (/api/datasets) for the Datasets
+// Fetches one page of datasets, Lunaris and DataONE (/api/datasets), for the Datasets
 // page's state (see datasetsQuery): the page number first, then the search
 // and filters. Returns the API's answer: { total, pages, sort, results,
 // options, ... }.
@@ -251,12 +251,14 @@ export function datasetsExportUrl(state) {
   return apiAddress('/export/datasets', datasetsQuery(state))
 }
 
-// Fetches one Lunaris dataset with every field (/api/datasets/{id}). The id
-// of another copy gives the copy shown, with requested_copy set. Ids can hold
-// slashes (Dryad DOIs), which the API reads as part of the id, so each part
-// of the id is encoded on its own and the slashes are kept.
+// Fetches one dataset, Lunaris or DataONE, with every field
+// (/api/dataset?id=). The id of another copy gives the copy shown, with
+// requested_copy set. The id goes in the query string, encoded whole, so
+// any id works, also behind a proxy: Dryad DOIs with slashes, DataONE URL
+// ids with "//" (which a proxy may merge into one "/" in a path), and ids
+// in braces.
 export function fetchDataset(id, { signal } = {}) {
-  return fetchJson(`/datasets/${id.split('/').map(encodeURIComponent).join('/')}`, signal)
+  return fetchJson(`/dataset?${new URLSearchParams({ id })}`, signal)
 }
 
 // Fetches the overview map (records and species per hexagon) at one

@@ -558,9 +558,9 @@ describe('records and merged keys', () => {
 })
 
 describe('the datasets that mention the species', () => {
-  it('links "N BC research datasets from Lunaris mention this species" to the Datasets page filtered to it, after the BCSEE part', async () => {
+  it('links "N BC research datasets from Lunaris and DataONE mention this species" to the Datasets page filtered to it, after the BCSEE part', async () => {
     const { panel } = await showCard(makeCard({ mentioned_in_datasets: { count: 50, frontend_group: ['bc_data'] } }))
-    const link = screen.getByRole('link', { name: '50 BC research datasets from Lunaris mention this species' })
+    const link = screen.getByRole('link', { name: '50 BC research datasets from Lunaris and DataONE mention this species' })
     expect(link.getAttribute('href')).toBe('?view=datasets&species=59PMB')
     const sections = [...panel.querySelectorAll('section, .card-datasets-line')].map((el) => el.className)
     expect(sections.slice(0, 2)).toEqual(['card-section', 'card-datasets-line'])
@@ -573,14 +573,14 @@ describe('the datasets that mention the species', () => {
     const onLoaded = vi.fn()
     render(<SpeciesCard requestedKey="59PMB" meta={META} onClose={() => {}} onLoaded={onLoaded}
       onOpenDatasets={onOpenDatasets} />)
-    fireEvent.click(await screen.findByRole('link', { name: '1 BC research dataset from Lunaris mentions this species' }))
+    fireEvent.click(await screen.findByRole('link', { name: '1 BC research dataset from Lunaris and DataONE mentions this species' }))
     expect(onOpenDatasets).toHaveBeenCalledWith('59PMB')
     expect(onLoaded).toHaveBeenCalledWith(card)
   })
 
-  it('says "No BC research datasets from Lunaris mention this species", with no link, when none do', async () => {
+  it('says "No BC research datasets from Lunaris and DataONE mention this species", with no link, when none do', async () => {
     await showCard(makeCard({ mentioned_in_datasets: { count: 0, frontend_group: ['bc_data'] } }))
-    expect(screen.getByText('No BC research datasets from Lunaris mention this species')).toBeTruthy()
+    expect(screen.getByText('No BC research datasets from Lunaris and DataONE mention this species')).toBeTruthy()
     expect(screen.queryByRole('link', { name: /mention/ })).toBeNull()
   })
 

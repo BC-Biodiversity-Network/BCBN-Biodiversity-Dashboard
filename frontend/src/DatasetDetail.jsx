@@ -1,8 +1,9 @@
 import { Fragment, useState } from 'react'
 
 import {
-  capitalised, checkedAccessLabel, coordinateFields, creatorsLabel, harvestedDegrees, identifierLabel, isWebLink,
-  issuedLabel, looksLikeHtml, plainText, readLicences, shownCoordinates, shownDegrees, shownLicences,
+  DATAONE, TEXT_REPAIRED_NOTE, addedToDataoneLabel, capitalised, checkedAccessLabel, coordinateFields,
+  creatorsLabel, datasetLinkText, harvestedDegrees, identifierLabel, isWebLink, issuedLabel, looksLikeHtml,
+  plainText, readLicences, repositoryLabel, shownCoordinates, shownDegrees, shownLicences,
 } from './datasetText'
 import InfoTip from './InfoTip'
 import { speciesMapSearch } from './route'
@@ -105,7 +106,13 @@ function DetailRow({ label, note, children }) {
 // The Details table, like the "Citation Metadata" table on Borealis: what the
 // record itself says, all as plain text. Each row is left out when the
 // record has nothing for it, except Licence, which says so when there is
-// none. The publisher is left out when it is the catalogue's own name
+// none. A DataONE record's added_to_dataone is its own row, "Added to
+// DataONE", never a publication date. A DataONE record has no Access row at
+// all: DataONE gives no access information (Lucia, 2026-11-30). The wording
+// below that names Lunaris only ever shows on a Lunaris record: the source
+// check (source_check, the checked licences and access) covered Lunaris
+// records only, and the PANGAEA note is keyed on Lunaris's source id
+// (pangaea.de; DataONE's is PANGAEA) and sits in the Access row. The publisher is left out when it is the catalogue's own name
 // (ignoring case), which the line under the title already gives. Where BCBN
 // checked the original catalogue (dataset.source_check), its access is shown
 // instead of the record's when the two differ, and its licence when the
@@ -119,6 +126,7 @@ function Details({ dataset }) {
   const showPublisher = Boolean(publisher)
     && publisher.toLowerCase() !== (dataset.source_name ?? '').trim().toLowerCase()
   const published = issuedLabel(dataset.issued)
+  const added = addedToDataoneLabel(dataset.added_to_dataone) ? dataset.added_to_dataone : null
   const identifier = identifierLabel(dataset.link, dataset.link_type)
   const subjects = dataset.subjects ?? []
   const { accessRights } = readLicences(dataset.licences)
@@ -130,6 +138,7 @@ function Details({ dataset }) {
   const licences = shown.fromCheck ? [] : shown.licences
   const checkedLicences = shown.fromCheck ? shown.licences : []
   const uncheckedAccess = SOURCES_WITH_UNCHECKED_ACCESS.has(dataset.source) && !check?.access
+  const showAccess = dataset.catalogue !== DATAONE && (accessRights.length > 0 || Boolean(checkedAccess))
 
   return (
     <section className="dataset-section">
@@ -139,6 +148,7 @@ function Details({ dataset }) {
           {creators && <DetailRow label="Creators" note="as listed in the record">{creators}</DetailRow>}
           {showPublisher && <DetailRow label="Publisher">{plainText(dataset.publisher)}</DetailRow>}
           {published && <DetailRow label="Published">{published}</DetailRow>}
+          {added && <DetailRow label="Added to DataONE">{added}</DetailRow>}
           {identifier && (
             <DetailRow label="Identifier">
               <a href={dataset.link} target="_blank" rel="noopener noreferrer">{identifier}</a>
@@ -172,7 +182,7 @@ function Details({ dataset }) {
               </div>
             )}
           </DetailRow>
-          {(accessRights.length > 0 || checkedAccess) && (
+          {showAccess && (
             <DetailRow label="Access">
               {checkedAccess
                 ? (
@@ -339,7 +349,11 @@ function Species({ species, others, onOpen }) {
   )
 }
 
-// The other copies of this dataset in other catalogues, each linked.
+// The other copies of this dataset, each as its repository with the
+// catalogue it came through ("Dryad (via DataONE)"), then its link, whose
+// text follows the copy's link_type: "View on DataONE" for a copy that
+// links to its DataONE page, else "View and download on" its repository.
+// A copy with no link that can be followed is named without one.
 function OtherCopies({ copies }) {
   if (!copies?.length) {
     return null
@@ -350,9 +364,15 @@ function OtherCopies({ copies }) {
       <ul className="dataset-copies">
         {copies.map((copy) => (
           <li key={copy.id}>
-            {isWebLink(copy.link)
-              ? <a href={copy.link} target="_blank" rel="noopener noreferrer">{copy.source_name}</a>
-              : copy.source_name}
+            {repositoryLabel(copy.source_name, copy.catalogue)}
+            {isWebLink(copy.link) && (
+              <>
+                {': '}
+                <a href={copy.link} target="_blank" rel="noopener noreferrer">
+                  {datasetLinkText(copy.link_type, copy.source_name)}
+                </a>
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -360,9 +380,12 @@ function OtherCopies({ copies }) {
   )
 }
 
-// One dataset in full (from /api/datasets/{id}), in this order: its title,
-// catalogue, the button to view and download it on the original site, the
-// abstract, the Details table (creators, publisher, published date,
+
+// One dataset in full (from /api/dataset?id=), in this order: its title,
+// its repository and the catalogue it came through, BCBN's notes (removed at
+// the source, text repaired, a copy's link followed), the button to view it
+// on the original site (or on DataONE, by link_type), the abstract, the
+// Details table (creators, publisher, published date, added to DataONE,
 // identifier, subjects, licence, access), where its location comes from,
 // the species it names and its other copies. location is
 // describeLocation(dataset), worked out once by the page and shared with the
@@ -377,7 +400,7 @@ export default function DatasetDetail({ dataset, location, onBack, onOpenSpecies
         Back to the list
       </button>
       <h2>{plainText(dataset.title) || 'Untitled dataset'}</h2>
-      <p className="dataset-meta">{dataset.source_name}</p>
+      <p className="dataset-meta">{repositoryLabel(dataset.source_name, dataset.catalogue)}</p>
       <MayIncludeBcTag frontendGroup={dataset.frontend_group} />
       {dataset.source_check?.removed && (
         <p className="dataset-removed-note">
@@ -385,16 +408,17 @@ export default function DatasetDetail({ dataset, location, onBack, onOpenSpecies
           on {dataset.source_check.catalogue_checked}, where it was published, so the link may not work.
         </p>
       )}
+      {dataset.text_repaired && <p className="dataset-repaired-note">{TEXT_REPAIRED_NOTE}</p>}
       {copyAsked && (
         <p className="dataset-muted">
-          You followed a link to the copy in {copyAsked.source_name}. This is another copy of the same
-          dataset, from {dataset.source_name}.
+          You followed a link to the copy in {repositoryLabel(copyAsked.source_name, copyAsked.catalogue)}. This
+          is another copy of the same dataset, from {repositoryLabel(dataset.source_name, dataset.catalogue)}.
         </p>
       )}
 
       {isWebLink(dataset.link) && (
         <a className="dataset-link-button" href={dataset.link} target="_blank" rel="noopener noreferrer">
-          View and download on {dataset.source_name}
+          {datasetLinkText(dataset.link_type, dataset.source_name)}
         </a>
       )}
 

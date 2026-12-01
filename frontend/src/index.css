@@ -1574,6 +1574,24 @@ body {
   color: #3d2a00;
 }
 
+/* The note on a DataONE record whose text BCBN repaired: information, not a
+   warning, so blue-grey rather than the removed note's amber. */
+.dataset-repaired-note {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-left: 3px solid #4a6a8a;
+  background: #eef3f8;
+  font-size: 13px;
+  color: #1f2d3a;
+}
+
+/* A copy's link can be long (a DataONE page holds the whole id), so it
+   wraps rather than running off the panel. Licence links in the Details
+   table wrap the same way (.dataset-details td). */
+.dataset-copies li {
+  overflow-wrap: anywhere;
+}
+
 /* On a phone the label goes above its value. */
 @media (max-width: 760px) {
   .dataset-details th,

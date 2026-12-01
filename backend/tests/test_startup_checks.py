@@ -58,6 +58,9 @@ def test_a_datasets_file_without_a_dataone_column_is_refused(tmp_path, column):
     write_test_data(tmp_path, datasets_sql=f"SELECT * EXCLUDE ({column}) FROM ({DATASETS_SQL})")
     with pytest.raises(DataFilesError, match=f"datasets.parquet has no column.*{column}"):
         open_data(Settings(data_dir=tmp_path))
+
+
+def test_a_source_check_without_its_access_column_is_refused(tmp_path):
     """The source check file must have every column the API reads."""
     write_test_data(tmp_path, source_checks_sql=f"SELECT * EXCLUDE (access) FROM ({SOURCE_CHECKS_SQL})")
     with pytest.raises(DataFilesError, match="dataset_source_checks.parquet has no column.*access"):

@@ -41,6 +41,11 @@ def test_meta_sources(client):
     assert meta["gbif_download"]["doi_url"] == "https://doi.org/10.15468/dl.test"
 
 
+def test_meta_gives_each_dataset_catalogues_harvest_date(client):
+    """The Datasets page's footer reads both harvest dates from /api/meta (datasets_info.json)."""
+    assert client.get("/api/meta").json()["dataset_harvests"] == {"Lunaris": "2026-10-20", "DataONE": "2026-11-18"}
+
+
 def test_meta_reports_the_sensitive_setting(client):
     """The sensitive setting is reported, and is always null for now."""
     assert client.get("/api/meta").json()["sensitive_max_res"] is None

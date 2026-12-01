@@ -444,10 +444,133 @@ describe('the dataset details', () => {
 
   it('lists the other copies with links, and says when a copy was asked for', () => {
     show(eagles({ requested_copy: 'oai:catalogue.data.gov.bc.ca:crims' }))
-    expect(screen.getByRole('link', { name: 'BC Data Catalogue' }).href).toBe('https://catalogue.data.gov.bc.ca/dataset/crims')
+    expect(screen.getByRole('link', { name: 'View and download on BC Data Catalogue' }).href)
+      .toBe('https://catalogue.data.gov.bc.ca/dataset/crims')
     const note = screen.getByText(/You followed a link to the copy in BC Data Catalogue/)
     expect(note.textContent).toBe('You followed a link to the copy in BC Data Catalogue. This is another copy of '
       + `the same dataset, from ${eagles().source_name}.`)
     expect(note.textContent).not.toMatch(/most recent/)
+  })
+})
+
+// A DataONE dataset as /api/dataset?id= gives it (made up, shaped like the
+// real ones of 2026-11-30): a Dryad record with no page of its own, repaired
+// text, an added_to_dataone day and a long licence link.
+const LONG_LICENCE = 'https://dataverse.harvard.edu/api/datasets/:persistentId/versions/1.1/customlicense'
+  + '?persistentId=doi:10.7910/DVN/UG8CJG'
+function willow(fields = {}) {
+  return {
+    id: 'https://pasta.lternet.edu/package/metadata/eml/edi/1014/1',
+    title: 'Willow leaf traits',
+    abstract: 'Leaf traits of Salix scouleriana.',
+    subjects: ['Willow', 'Leaf traits'],
+    issued: '',
+    added_to_dataone: '2021-03-02',
+    catalogue: 'DataONE',
+    source: 'DRYAD',
+    source_name: 'Dryad',
+    link: 'https://search.dataone.org/view/https%3A%2F%2Fpasta.lternet.edu%2Fpackage%2Fmetadata%2Feml%2Fedi%2F1014%2F1',
+    link_type: 'dataone_page',
+    licences: [{ name: null, uri: LONG_LICENCE }, { name: null, uri: 'info:eu-repo/semantics/openAccess' }],
+    text_repaired: true,
+    markup_cleaned: true,
+    final_class: 'bc_only',
+    frontend_group: 'bc_data',
+    boxes: [{ w: -139.06, e: -114.03, s: 48.3, n: 60 }],
+    box_shared_by: [12],
+    boxes_not_listed: 2,
+    boxes_not_listed_extent: { w: -150, e: -119, s: 34, n: 61 },
+    points: [],
+    other_copies: [{ id: 'sha256:willow-old', source: 'DRYAD', source_name: 'Dryad', catalogue: 'DataONE',
+      link: 'https://search.dataone.org/view/sha256%3Awillow-old', link_type: 'dataone_page' }],
+    requested_copy: null,
+    source_check: null,
+    ...fields,
+  }
+}
+
+describe('a DataONE dataset', () => {
+  it('names its repository with the catalogue it came through, and links to DataONE as "View on DataONE"', () => {
+    show(willow())
+    expect(document.querySelector('.dataset-detail > .dataset-meta').textContent).toBe('Dryad (via DataONE)')
+    // The button, then the copy's link in "Also listed in".
+    const [button, copy] = screen.getAllByRole('link', { name: 'View on DataONE' })
+    expect(button.getAttribute('class')).toBe('dataset-link-button')
+    expect(button.href).toBe(willow().link)
+    expect(copy.closest('.dataset-copies')).not.toBeNull()
+    expect(screen.queryByText(/View and download on/)).toBeNull()
+  })
+
+  it('keeps "View and download on" for a DOI or a page at the source', () => {
+    for (const linkType of ['doi', 'url']) {
+      show(willow({ link: 'https://doi.org/10.5061/dryad.willow', link_type: linkType }))
+      expect(screen.getByRole('link', { name: 'View and download on Dryad' }).href)
+        .toBe('https://doi.org/10.5061/dryad.willow')
+      cleanup()
+    }
+  })
+
+  it('shows the repair note for repaired text only, never for markup that was only cleaned', () => {
+    show(willow())
+    expect(screen.getByText(/^Note from BCBN: we fixed garbled/).textContent).toBe('Note from BCBN: we fixed garbled '
+      + "characters (for example accented letters) in this record's text. The original text is kept in our data.")
+    cleanup()
+    show(willow({ text_repaired: false, markup_cleaned: true }))
+    expect(screen.queryByText(/we fixed garbled/)).toBeNull()
+  })
+
+  it('gives the day it was added to DataONE as its own row, never as a published date', () => {
+    const { container } = show(willow())
+    expect(detailValue(container, 'Added to DataONE')).toBeDefined()
+    expect(detailValue(container, 'Added to DataONE').textContent).toBe('2021-03-02')
+    expect(detailValue(container, 'Published')).toBeUndefined()
+    cleanup()
+    const dated = show(willow({ issued: '2019-05-01', added_to_dataone: '' }))
+    expect(detailValue(dated.container, 'Published').textContent).toBe('1 May 2019')
+    expect(detailValue(dated.container, 'Added to DataONE')).toBeUndefined()
+  })
+
+  it('has no Access row at all, even when its rights hold an access value', () => {
+    const { container } = show(willow())
+    expect(detailValue(container, 'Access')).toBeUndefined()
+  })
+
+  it('shows a long licence link whole, with no cut and no "full text" button', () => {
+    const { container } = show(willow())
+    const link = screen.getByRole('link', { name: LONG_LICENCE })
+    expect(link.href).toBe(LONG_LICENCE)
+    expect(detailValue(container, 'Licence').textContent).toBe(LONG_LICENCE)
+    expect(screen.queryByRole('button', { name: 'Show the full licence text' })).toBeNull()
+  })
+
+  it('lists its copies by repository and catalogue, with "View on DataONE" for a DataONE page', () => {
+    show(willow())
+    const copies = document.querySelector('.dataset-copies')
+    expect(copies.textContent).toBe('Dryad (via DataONE): View on DataONE')
+    expect(screen.getAllByRole('link', { name: 'View on DataONE' })[1].href)
+      .toBe('https://search.dataone.org/view/sha256%3Awillow-old')
+  })
+
+  it('on a Lunaris dataset, names a DataONE copy as such and says which copy was asked for', () => {
+    show(eagles({
+      catalogue: 'Lunaris', requested_copy: 'sha256:eagle-copy',
+      other_copies: [{ id: 'sha256:eagle-copy', source: 'BOREALIS', source_name: 'Borealis', catalogue: 'DataONE',
+        link: 'https://search.dataone.org/view/sha256%3Aeagle-copy', link_type: 'dataone_page' }],
+    }))
+    expect(document.querySelector('.dataset-copies').textContent).toBe('Borealis (via DataONE): View on DataONE')
+    expect(screen.getByText(/You followed a link/).textContent).toBe('You followed a link to the copy in Borealis '
+      + '(via DataONE). This is another copy of the same dataset, from Canadian Watershed Information Network '
+      + '(CanWIN) (via Lunaris).')
+  })
+
+  it('says how many boxes outside BC the record gives, and counts a shared box in DataONE', () => {
+    const { container } = show(willow({ boxes: [{ w: -139.06, e: -114.03, s: 48.3, n: 60 }] }))
+    const texts = locationTexts(container)
+    expect(texts).toContain('Extent: whole of BC (west -139.06, east -114.03, south 48.3, north 60). The box covers '
+      + "all of BC; Dryad uses this same box for 12 of its records in DataONE, so it may not show where this "
+      + "dataset's data actually are.")
+    expect(texts).toContain('The record also gives 2 boxes that do not touch BC, not shown here; together they cover '
+      + '(west -150, east -119, south 34, north 61).')
+    expect(texts).not.toContain('No box or point given in the record.')
   })
 })

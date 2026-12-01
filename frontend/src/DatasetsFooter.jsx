@@ -1,18 +1,51 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 
+import { fetchMeta } from './api'
+import { issuedLabel } from './datasetText'
 import { DATASETS_OGL_LICENCES } from './sources'
 
+// Each dataset catalogue's harvest date, { Lunaris: 'YYYY-MM-DD', DataONE:
+// 'YYYY-MM-DD' }, from /api/meta (dataset_harvests, which the API reads from
+// datasets_info.json), fetched once when the footer first appears; null
+// while it loads, or when the API does not answer or gives no dates.
+function useDatasetHarvests() {
+  const [harvests, setHarvests] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchMeta({ signal: controller.signal })
+      .then((meta) => setHarvests(meta?.dataset_harvests ?? null))
+      .catch((error) => {
+        // A page left before the answer came is not an error worth logging.
+        if (error?.name !== 'AbortError') {
+          console.error(error)
+        }
+      })
+    return () => controller.abort()
+  }, [])
+  return harvests
+}
+
+// ", harvested 20 October 2026" for a harvest date (YYYY-MM-DD), or nothing
+// when the date is not known (yet), so the credit still reads well.
+function harvestedOn(date) {
+  return date ? `, harvested ${issuedLabel(date)}` : ''
+}
+
 // The footer of the Datasets page: where the dataset descriptions come
-// from, the attribution the Open Government Licences of their catalogues
-// ask for, that each dataset belongs to its own repository, that which
-// datasets count as BC data is BCBN's own judgement, and the base map
-// credit (always visible here, as on the species map).
+// from (Lunaris and DataONE, each with its harvest date from the API), the
+// attribution the Open Government Licences of their catalogues ask for,
+// that each dataset belongs to its own repository, that which datasets
+// count as BC data is BCBN's own judgement, and the base map credit (always
+// visible here, as on the species map).
 export default function DatasetsFooter() {
+  const harvests = useDatasetHarvests()
   return (
     <footer className="site-footer">
       Dataset descriptions from{' '}
-      <a href="https://www.lunaris.ca/" target="_blank" rel="noreferrer">Lunaris</a> (lunaris.ca), harvested
-      20 October 2026. Contains information licensed under{' '}
+      <a href="https://www.lunaris.ca/" target="_blank" rel="noreferrer">Lunaris</a> (lunaris.ca)
+      {harvestedOn(harvests?.Lunaris)}{harvests?.Lunaris ? ', and' : ' and'}{' '}
+      <a href="https://www.dataone.org/" target="_blank" rel="noreferrer">DataONE</a> (dataone.org)
+      {harvestedOn(harvests?.DataONE)}. Contains information licensed under{' '}
       {DATASETS_OGL_LICENCES.map((licence, i) => (
         <Fragment key={licence.name}>
           {i === 0 ? 'the ' : i === DATASETS_OGL_LICENCES.length - 1 ? ' and the ' : ', the '}

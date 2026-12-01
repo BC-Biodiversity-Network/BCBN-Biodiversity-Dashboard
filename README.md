@@ -879,8 +879,11 @@ problem.
 
 `GET /api/meta` returns where the data comes from and what it holds: the
 Catalogue of Life release, the BCSEE source and dates, the GBIF download,
-species and record totals, the year range, the map resolutions and the
-sensitive-species setting.
+species and record totals, the year range, the map resolutions, the
+sensitive-species setting, and each dataset catalogue's harvest date
+(`dataset_harvests`, from `datasets_info.json`, for example
+`{"Lunaris": "2026-10-20", "DataONE": "2026-11-18"}`), which the Datasets
+page's footer shows.
 
 `GET /api/species/{key}` returns one species card (`backend/api/species.py`):
 the Catalogue of Life name and authorship with `name_source` and
@@ -1247,8 +1250,9 @@ DataONE's URL ids with `//` in them.
 ### DataONE datasets in the API
 
 Since 2026-11-30 the API serves the Lunaris and DataONE datasets together
-from `datasets.parquet` (step 2 of adding DataONE; the front end is not
-changed yet). The old files are kept in `backend/data/api/` as
+from `datasets.parquet` (step 2 of adding DataONE; the Datasets page
+shows them since the front-end step of 2026-11-30, see "The Datasets page
+with DataONE" below). The old files are kept in `backend/data/api/` as
 `lunaris_datasets_before_dataone_2026-11-30.parquet` and
 `dataset_species_links_before_dataone_2026-11-30.parquet`.
 
@@ -1303,7 +1307,49 @@ changed yet). The old files are kept in `backend/data/api/` as
   in 1,089 records): as a URI when it is a web address, else as a name.
   `subjects_harvested` and `licences_harvested` keep every value. The
   files from before these two rules are kept with the suffix
-  `_before_fixes_2026-11-30`.
+  `_before_fixes_2026-11-30`. Keywords of several terms joined by `|`
+  with no space (35 ORNL DAAC records, such as
+  `BIOMASS|QUADRAT SAMPLING FRAME|FIELD INVESTIGATION`) are split into
+  their terms, trimmed, without empty ones, and in such a record each
+  keyword is kept once (342 keywords became 364); a `|` with a space next
+  to it stays inside its keyword. The files from before this are kept
+  with the suffix `_before_frontend_2026-11-30`.
+
+### The Datasets page with DataONE
+
+The front-end step of 2026-11-30 (decisions by Lucia, 2026-11-30):
+
+- **Repository and catalogue.** The list and the dataset page name each
+  dataset's repository with the catalogue it came through, for example
+  "Dryad (via DataONE)" or "BC Data Catalogue (via Lunaris)", and so do
+  the other copies under "Also listed in" (`repositoryLabel` in
+  `frontend/src/datasetText.js`). The filter is called "Repository".
+- **Links.** The button and each copy's link follow `link_type`:
+  `doi` and `url` say "View and download on {repository}",
+  `dataone_page` says "View on DataONE" (`datasetLinkText`).
+- **Dates.** `added_to_dataone` is shown as "Added to DataONE:
+  YYYY-MM-DD" (in the list only when there is no published date; on the
+  page as its own row), never as a published date, and never used for
+  the year filter or the sort.
+- **Notes.** A record with `text_repaired` gets "Note from BCBN: we fixed
+  garbled characters (for example accented letters) in this record's
+  text. The original text is kept in our data." (not for
+  `markup_cleaned`). A DataONE record with boxes that do not touch BC
+  says how many and the box around them (`boxes_not_listed`).
+- **Access.** DataONE dataset pages have no Access row, and a note under
+  the access filter says "DataONE datasets don't include access
+  information, so they aren't in this filter."
+- **Licences.** A licence given only as a URI is shown whole (it wraps),
+  never cut at 90 characters.
+- **Wording.** The intro, the footer (both catalogues, each with its
+  harvest date from `/api/meta`), the species card's dataset line and
+  the shared-box note name Lunaris and DataONE, or the record's own
+  catalogue.
+- **Opening a dataset.** The page asks for one dataset with
+  `/api/dataset?id=<id>` (`fetchDataset` in `frontend/src/api.js`), so
+  ids with `//` (DataONE URL ids, which a proxy may merge into one `/`
+  in a path) and ids in braces work. Shared links keep the id in the
+  page address, `?view=datasets&dataset=<id>`, encoded whole.
 
 `GET /api/export/datasets` gives the same list as a CSV file (see "The CSV
 downloads" below).
@@ -1377,10 +1423,10 @@ work out goes in.
   `backend/tests/test_dataset_licences.py` runs both with node and jsdom
   and checks they agree, on made-up entries and, where the real data is
   in `backend/data/api`, on every shown dataset: all 3,578 on
-  2026-11-17, all 7,018 with DataONE on 2026-11-30; the one difference is
-  that the page cuts a licence given only as a long URI to 90 characters,
-  where the CSV keeps it whole, which happens in 59 DataONE records, all
-  long web addresses; the page still links the whole address). The record's own rights entries come first; only
+  2026-11-17, all 7,018 with DataONE on 2026-11-30, exactly the same
+  for both catalogues; since 2026-11-30 the page shows a licence given
+  only as a URI whole, as the CSV does, where it used to cut it at 90
+  characters). The record's own rights entries come first; only
   when it has no licence does the page (and the file) use the licences
   the November 2026 source check found (`dataset_source_checks.parquet`;
   112 records on 2026-11-16, 3,452 use their own, 14 have none and the

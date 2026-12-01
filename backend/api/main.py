@@ -15,8 +15,10 @@ Endpoints so far:
     GET /api/meta   where the data comes from and what it holds: the
                     Catalogue of Life release, the BCSEE source and dates,
                     the GBIF download to cite, species and record totals,
-                    the year range, the map resolutions and the
-                    sensitive-species setting.
+                    the year range, the map resolutions, the
+                    sensitive-species setting, and each dataset
+                    catalogue's harvest date (dataset_harvests, from
+                    datasets_info.json).
     GET /api/reserves
                     the map's reserve layer: every First Nations reserve's
                     outline with its alcode and name only, and where the

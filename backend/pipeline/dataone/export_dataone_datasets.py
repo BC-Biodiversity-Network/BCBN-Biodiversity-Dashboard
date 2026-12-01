@@ -46,6 +46,13 @@ The columns
                        the end ("@en"), escaped quotes and Markdown taken
                        out. A record the repair cannot fully fix is not
                        repaired at all, but its markup is still cleaned.
+                       A keyword of several terms joined by "|" with no
+                       space ("BIOMASS|QUADRAT SAMPLING FRAME|FIELD
+                       INVESTIGATION", 35 ORNL DAAC records) is split into
+                       its terms, each trimmed, empty ones dropped, and in
+                       such a record each keyword kept once (Lucia,
+                       2026-11-30); a "|" with a space next to it is part of
+                       the keyword ("intertidal zone | flore côtière").
                        A keyword with no letter or digit (only punctuation,
                        such as a lone "|") is left out of subjects (Lucia,
                        2026-11-30; none on the 2026-11-18 harvest);
@@ -490,10 +497,43 @@ def repaired_text(row):
                  "places": place_values(row, drop_boilerplate=False)}
     page = dict(harvested, places=place_values(row, drop_boilerplate=True))
     cleaned, kinds, repaired, failed = markup_clean.clean_record(page)
-    # Keywords that are only punctuation say nothing on the page; the
-    # harvested list keeps them.
-    cleaned["subjects"] = keywords_with_words(cleaned["subjects"])
+    # Keywords joined by a bare "|" become separate keywords, and keywords
+    # that are only punctuation say nothing on the page; the harvested list
+    # keeps every keyword as it was.
+    cleaned["subjects"] = keywords_with_words(split_joined_keywords(cleaned["subjects"]))
     return cleaned, harvested, repaired, failed, kinds
+
+
+def is_joined_keyword(keyword):
+    """
+    Return True for a keyword of several terms joined by "|" with no space
+    on either side of any "|" (as ORNL DAAC writes "BIOMASS|WEIGHING
+    BALANCE|FIELD INVESTIGATION"). A "|" with a space next to it ("intertidal
+    zone | flore côtière") is read as part of one keyword, so that keyword
+    is not split.
+    """
+    return "|" in keyword and " |" not in keyword and "| " not in keyword
+
+
+def split_joined_keywords(keywords):
+    """
+    Return the keywords with each joined keyword (is_joined_keyword) split
+    into its terms. When a record has a joined keyword, every keyword is
+    trimmed, empty ones ("||" gives one) are dropped, and each keyword is
+    kept once, at its first place, since the split terms repeat a lot
+    ("FIELD INVESTIGATION" in most of them). A record with no joined
+    keyword is returned exactly as it was, repeats and all. None stays None.
+    """
+    if keywords is None or not any(is_joined_keyword(keyword) for keyword in keywords):
+        return keywords
+    terms = []
+    for keyword in keywords:
+        parts = keyword.split("|") if is_joined_keyword(keyword) else [keyword]
+        for part in (part.strip() for part in parts):
+            # Empty parts and terms already listed are left out.
+            if part and part not in terms:
+                terms.append(part)
+    return terms
 
 
 def keywords_with_words(keywords):
@@ -501,7 +541,7 @@ def keywords_with_words(keywords):
     Return the keywords that have at least one letter or digit, in their
     order, leaving out any keyword that is only punctuation or spaces (such
     as a lone "|"). A keyword with words and punctuation, such as
-    "BIOMASS|FIELD INVESTIGATION", is kept as it is. None stays None.
+    "intertidal zone | flore côtière", is kept as it is. None stays None.
     """
     if keywords is None:
         return None

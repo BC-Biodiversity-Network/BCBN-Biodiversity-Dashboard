@@ -119,20 +119,20 @@ function CardBody({ card, meta, onOpenDatasets, onOpenRank }) {
   )
 }
 
-// How many Lunaris datasets of the Datasets page (BC data, as it shows by
-// default) mention this species, linked to that page filtered to it; or a
-// line saying none do. Nothing for an API from before the links. Named "BC
-// research datasets from Lunaris" so they are not taken for the GBIF
-// datasets of the Records section.
+// How many datasets of the Datasets page (BC data, as it shows by default;
+// Lunaris and DataONE) mention this species, linked to that page filtered to
+// it; or a line saying none do. Nothing for an API from before the links.
+// Named "BC research datasets from Lunaris and DataONE" so they are not
+// taken for the GBIF datasets of the Records section.
 export function DatasetsLine({ card, onOpen }) {
   const count = card.mentioned_in_datasets?.count
   if (count == null) {
     return null
   }
   if (count === 0) {
-    return <p className="card-datasets-line">No BC research datasets from Lunaris mention this species</p>
+    return <p className="card-datasets-line">No BC research datasets from Lunaris and DataONE mention this species</p>
   }
-  const text = `${count.toLocaleString()} BC research ${count === 1 ? 'dataset' : 'datasets'} from Lunaris `
+  const text = `${count.toLocaleString()} BC research ${count === 1 ? 'dataset' : 'datasets'} from Lunaris and DataONE `
     + `${count === 1 ? 'mentions' : 'mention'} this species`
   return (
     <p className="card-datasets-line">

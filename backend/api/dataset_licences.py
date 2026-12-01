@@ -33,7 +33,8 @@ The rule (the page's):
 What is written for each licence is the text the page shows, in full:
 plain text, with HTML tags taken out and entities such as &amp; read (193
 records hold HTML in a licence), runs of spaces made one, never shortened
-(the page shortens a long one and shows the whole text behind a button).
+(the page shortens a long licence text and shows the whole text behind a
+button; a licence given only as a URI it shows whole, never cut).
 Some catalogues split one HTML link across the name and the URI ("<a
 href='" and the rest); like the page, the two are joined again and the
 link's text and address are used. A licence given only as a URI is named

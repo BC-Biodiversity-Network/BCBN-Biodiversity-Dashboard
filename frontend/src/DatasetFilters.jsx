@@ -37,8 +37,10 @@ function Checkbox({ label, checked, onChange }) {
   )
 }
 
-// Orders catalogue options by their readable name, A to Z, ignoring case
-// and accents.
+// Orders repository options by their readable name, A to Z, ignoring case
+// and accents. (The API calls the filter catalogue; it has one option per
+// repository, counting a repository found through both Lunaris and DataONE
+// once.)
 function byName(a, b) {
   return (a.name ?? a.value).localeCompare(b.name ?? b.value, 'en', { sensitivity: 'base' })
 }
@@ -140,9 +142,9 @@ function FilterPanel({ state, options, onApply, onClose }) {
 
   return (
     <form id="datasets-filter-panel" className="datasets-filter-panel" onSubmit={apply} aria-label="Filters">
-      <FilterSection title="Source catalogue">
+      <FilterSection title="Repository">
         <fieldset className="datasets-filter-options">
-          <legend className="visually-hidden">Source catalogue</legend>
+          <legend className="visually-hidden">Repository</legend>
           {listedCatalogues.map((option) => (
             <Checkbox
               key={option.value}
@@ -205,6 +207,9 @@ function FilterPanel({ state, options, onApply, onClose }) {
         ))}
         <p className="datasets-filter-note">
           Where BCBN checked the original catalogue (as of 3 November 2026), the filter uses what that catalogue says.
+        </p>
+        <p className="datasets-filter-note">
+          DataONE datasets don't include access information, so they aren't in this filter.
         </p>
       </FilterSection>
 

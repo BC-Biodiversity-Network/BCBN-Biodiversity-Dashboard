@@ -273,3 +273,19 @@ describe("an area's place in the history", () => {
       .toEqual({ back: 1, search: `?cell=${CELL}`, replace: true, state: null })
   })
 })
+
+describe('a shared link to a dataset', () => {
+  it('keeps DataONE ids whole: "//", braces, colons and slashes', () => {
+    for (const id of ['https://pasta.lternet.edu/package/metadata/eml/edi/1014/1',
+      '{0B421D34-F76B-4E5B-9FDF-679E8C57C5A3}', 'sha256:b7d926478c3504a730f40624f776432977b1d1c1c45b48ad5d8c6dfb517f9834',
+      'oai:datadryad.org:doi:10.5061/dryad.x']) {
+      const search = datasetsSearch({ ...PLAIN, dataset: id })
+      expect(readDatasetsState(search).dataset).toBe(id)
+    }
+    // As typed in a browser, without encoding, the id still reads whole.
+    expect(readDatasetsState('?view=datasets&dataset=https://pasta.lternet.edu/package/metadata/eml/edi/1014/1').dataset)
+      .toBe('https://pasta.lternet.edu/package/metadata/eml/edi/1014/1')
+    expect(readDatasetsState('?view=datasets&dataset={0B421D34-F76B-4E5B-9FDF-679E8C57C5A3}').dataset)
+      .toBe('{0B421D34-F76B-4E5B-9FDF-679E8C57C5A3}')
+  })
+})

@@ -1,27 +1,66 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import DatasetsFooter from './DatasetsFooter'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+// Answers /api/meta with these dataset harvest dates (or none), recording
+// the addresses asked for.
+function stubMeta(harvests = { Lunaris: '2026-10-20', DataONE: '2026-11-18' }) {
+  const urls = []
+  vi.stubGlobal('fetch', vi.fn(async (url) => {
+    urls.push(url)
+    return { ok: true, status: 200, json: async () => ({ dataset_harvests: harvests }) }
+  }))
+  return urls
+}
+
+// Renders the footer and waits for /api/meta; returns its text, spaces collapsed.
+async function footerText() {
+  render(<DatasetsFooter />)
+  await act(async () => {})
+  return screen.getByRole('contentinfo').textContent.replace(/\s+/g, ' ')
+}
 
 describe('the Datasets page footer', () => {
-  it('credits Lunaris, says each dataset belongs to its repository and whose judgement BC data is', () => {
-    render(<DatasetsFooter />)
-    const text = screen.getByRole('contentinfo').textContent.replace(/\s+/g, ' ')
-    expect(text).toContain('Dataset descriptions from Lunaris (lunaris.ca), harvested 20 October 2026. ')
+  it('credits Lunaris and DataONE, says each dataset belongs to its repository and whose judgement BC data is', async () => {
+    stubMeta()
+    const text = await footerText()
+    expect(text).toContain('Dataset descriptions from Lunaris (lunaris.ca), harvested 20 October 2026, and DataONE '
+      + '(dataone.org), harvested 18 November 2026. ')
     expect(text).toContain('Each dataset belongs to its original repository; follow its link to view and ' +
       'download it under ' +
       "that repository's terms. Which datasets count as BC data is BCBN's own judgement, worked out from " +
       'the record text.')
     expect(text).not.toContain('classes')
     expect(screen.getByRole('link', { name: 'Lunaris' }).href).toBe('https://www.lunaris.ca/')
+    expect(screen.getByRole('link', { name: 'DataONE' }).href).toBe('https://www.dataone.org/')
   })
 
-  it('gives the attribution the Open Government Licences ask for, each linked but Squamish', () => {
-    render(<DatasetsFooter />)
-    const text = screen.getByRole('contentinfo').textContent.replace(/\s+/g, ' ')
-    expect(text).toContain('harvested 20 October 2026. Contains information licensed under the Open Government '
+  it('reads both harvest dates from /api/meta, so none is written into the page', async () => {
+    const urls = stubMeta({ Lunaris: '2027-01-02', DataONE: '2027-03-04' })
+    const text = await footerText()
+    expect(urls).toEqual(['/api/meta'])
+    expect(text).toContain('Lunaris (lunaris.ca), harvested 2 January 2027, and DataONE (dataone.org), harvested '
+      + '4 March 2027. ')
+  })
+
+  it('still credits both, without dates, while /api/meta is not there', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const text = await footerText()
+    expect(text).toContain('Dataset descriptions from Lunaris (lunaris.ca) and DataONE (dataone.org). Contains')
+    vi.restoreAllMocks()
+  })
+
+  it('gives the attribution the Open Government Licences ask for, each linked but Squamish', async () => {
+    stubMeta()
+    const text = await footerText()
+    expect(text).toContain('harvested 18 November 2026. Contains information licensed under the Open Government '
       + 'Licence – British Columbia, the Open Government Licence – Canada, the Open Government License – City of '
       + 'Prince George, the Open Government Licence – Port Moody, the Open Government Licence – Squamish and the '
       + 'Open Government License – City of Surrey. Each dataset belongs')

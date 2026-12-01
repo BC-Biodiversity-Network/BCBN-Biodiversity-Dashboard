@@ -1,4 +1,5 @@
-// The words the Datasets page uses for a Lunaris dataset: licences, dates,
+// The words the Datasets page uses for a dataset, from Lunaris or DataONE:
+// which repository and catalogue it comes from, its link, licences, dates,
 // and what the map draws and says about its location. All
 // plain functions, so they can be tested without a page or a map.
 //
@@ -9,6 +10,42 @@
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December']
+
+// The catalogues the datasets come from, as the API's catalogue field gives
+// them.
+export const LUNARIS = 'Lunaris'
+export const DATAONE = 'DataONE'
+
+// A dataset's repository with the catalogue it came through, for example
+// "Dryad (via DataONE)" or "BC Data Catalogue (via Lunaris)", so two copies
+// from the same repository can be told apart. Just the repository when the
+// catalogue is not given.
+export function repositoryLabel(sourceName, catalogue) {
+  const name = sourceName || 'Unknown repository'
+  return catalogue ? `${name} (via ${catalogue})` : name
+}
+
+// The text of a link to a dataset or a copy, by its link_type: a DataONE
+// page (a DataONE record with no page of its own elsewhere) says "View on
+// DataONE"; a DOI or a page at the original source says "View and download
+// on" the repository.
+export function datasetLinkText(linkType, sourceName) {
+  return linkType === 'dataone_page' ? 'View on DataONE' : `View and download on ${sourceName}`
+}
+
+// "Added to DataONE: 2021-03-02" for a DataONE record's added_to_dataone
+// (YYYY-MM-DD, the day it was added to DataONE, not a publication date);
+// null when there is none.
+export function addedToDataoneLabel(addedToDataone) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(addedToDataone ?? '') ? `Added to DataONE: ${addedToDataone}` : null
+}
+
+// The note on the page of a record whose text BCBN repaired (the API's
+// text_repaired: garbled characters fixed, the original text kept in BCBN's
+// data). Not shown for markup that was only cleaned (markup_cleaned), which
+// changes no letters (Lucia, 2026-11-30).
+export const TEXT_REPAIRED_NOTE = "Note from BCBN: we fixed garbled characters (for example accented letters) in this "
+  + "record's text. The original text is kept in our data."
 
 // Writes an issued date (YYYY-MM-DD) in words, for example "5 June 2020".
 // Anything else is returned as it is, and an empty date as null.
@@ -108,7 +145,9 @@ const ACCESS_RIGHTS = {
   closedAccess: 'Closed access',
 }
 
-// Licences longer than this are shortened, with a way to see the full text.
+// Licence names longer than this are shortened, with a way to see the full
+// text. A licence given only as a link is never shortened: the whole link
+// is shown and wraps.
 export const LICENCE_NAME_LENGTH = 90
 
 // A readable name for a licence given only as a URI: the SPDX id
@@ -148,7 +187,9 @@ const NO_LICENCE_PLACEHOLDER = 'None'
 // A licence gives { kind: 'licence', name, fullText, uri }: name is short
 // (a heading in the HTML if it has one, else the text, shortened), fullText
 // is the whole text when it is longer than name (else null), and uri is a
-// web address to link, or null.
+// web address to link, or null. A licence with no text, only a URI, is
+// named by the whole URI (or its SPDX id), never shortened (Lucia,
+// 2026-11-30: long DataONE licence links were cut at 90 characters).
 export function readLicence(entry) {
   let name = entry?.name ?? ''
   let uri = (entry?.uri ?? '').trim()
@@ -174,11 +215,11 @@ export function readLicence(entry) {
   }
   const fullText = plainText(name)
   const link = isWebLink(uri) ? uri : null
-  let short = heading || fullText
-  if (!short) {
-    short = uri ? nameFromUri(uri) : 'Unnamed licence'
+  if (!heading && !fullText) {
+    // Only a URI (or nothing): its name is the whole URI, so nothing is cut.
+    return { kind: 'licence', name: uri ? nameFromUri(uri) : 'Unnamed licence', fullText: null, uri: link }
   }
-  short = shorten(short, LICENCE_NAME_LENGTH)
+  const short = shorten(heading || fullText, LICENCE_NAME_LENGTH)
 
   return {
     kind: 'licence',
@@ -421,16 +462,31 @@ const NOT_DRAWN_BECAUSE = {
 
 // The note for the boxes (as harvested) that match BC's rectangle or the
 // Canada-wide extent: what they cover, with their numbers, and, when other
-// records of the same catalogue have exactly the same box (sharedBy, the
-// export's box_shared_by), how many. Facts only: some datasets really do
-// cover all of BC or Canada.
-function matchingBoxNote(kind, boxes, source, sharedBy) {
+// records of the same repository have exactly the same box (sharedBy, the
+// export's box_shared_by, counted in the catalogue the record came through,
+// Lunaris or DataONE), how many. Facts only: some datasets really do cover
+// all of BC or Canada.
+function matchingBoxNote(kind, boxes, source, sharedBy, catalogue) {
   const [extent, area] = kind === 'matches_bc_rectangle' ? ['whole of BC', 'BC'] : ['all of Canada', 'Canada']
   const shared = sharedBy > 1
-    ? `; ${source} uses this same box for ${sharedBy.toLocaleString()} of its records in Lunaris, so it may ` +
+    ? `; ${source} uses this same box for ${sharedBy.toLocaleString()} of its records in ${catalogue}, so it may ` +
       "not show where this dataset's data actually are"
     : ''
   return coordinatesNote(`Extent: ${extent}`, 'box', boxes, `. The box covers all of ${area}${shared}.`)
+}
+
+// The note for a DataONE record's boxes that do not touch BC, which the
+// record gives but the page neither lists nor draws: how many (count, the
+// API's boxes_not_listed) and the smallest box around all of them (extent,
+// { w, e, s, n }, boxes_not_listed_extent). null when there are none.
+function boxesNotListedNote(count, extent) {
+  if (!count) {
+    return null
+  }
+  const lead = `The record also gives ${count.toLocaleString()} ${count === 1 ? 'box that does' : 'boxes that do'} `
+    + 'not touch BC, not shown here'
+  const cover = count === 1 ? 'it covers' : 'together they cover'
+  return extent ? coordinatesNote(`${lead}; ${cover}`, 'box', [extent], '.') : `${lead}.`
 }
 
 // Works out what the map draws for a dataset and what the page says about
@@ -450,9 +506,12 @@ function matchingBoxNote(kind, boxes, source, sharedBy) {
 //           left out), shown as text under "Places listed in the record"
 // The map draws only the record's own boxes and points. Place names found
 // in the text, and anything from BCBN's place lookup, are never shown: the
-// lookup did not pass its checks (see the README).
+// lookup did not pass its checks (see the README). A DataONE record with
+// several boxes lists only those that touch BC; the others are counted
+// (boxes_not_listed) and their extent given in a note (boxesNotListedNote).
 export function describeLocation(dataset) {
   const source = dataset.source_name || 'the source catalogue'
+  const catalogue = dataset.catalogue || LUNARIS
   const boxes = dataset.boxes ?? []
   const points = dataset.points ?? []
   const notes = []
@@ -470,7 +529,7 @@ export function describeLocation(dataset) {
     if (indexes.length > 0) {
       matchingBoxes.push(...indexes.map((index) => straightened(boxes[index])))
       const sharedBy = Math.max(...indexes.map((index) => dataset.box_shared_by?.[index] ?? 1))
-      notes.push(matchingBoxNote(kind, indexes.map((index) => boxes[index]), source, sharedBy))
+      notes.push(matchingBoxNote(kind, indexes.map((index) => boxes[index]), source, sharedBy, catalogue))
     }
   }
   boxes.forEach((box, index) => {
@@ -486,8 +545,13 @@ export function describeLocation(dataset) {
     notes.push(coordinatesNote(`Location: ${points.length} points from the record:`, 'point', points, '.'))
   }
 
+  const notListed = boxesNotListedNote(dataset.boxes_not_listed, dataset.boxes_not_listed_extent)
+  if (notListed) {
+    notes.push(notListed)
+  }
+
   const places = (dataset.places ?? []).filter((place) => typeof place === 'string' && place.trim() !== '')
-  if (boxes.length === 0 && points.length === 0) {
+  if (boxes.length === 0 && points.length === 0 && !notListed) {
     notes.push(places.length > 0 ? 'No box or point given in the record.' : 'No location given in the record.')
   }
 

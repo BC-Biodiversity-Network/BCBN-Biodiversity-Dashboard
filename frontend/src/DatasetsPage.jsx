@@ -6,7 +6,9 @@ import DatasetDetail from './DatasetDetail'
 import SortAndFilters from './DatasetFilters'
 import DatasetMap from './DatasetMap'
 import DatasetsFooter from './DatasetsFooter'
-import { describeLocation, issuedLabel, licenceListLabel, plainText } from './datasetText'
+import {
+  addedToDataoneLabel, describeLocation, issuedLabel, licenceListLabel, plainText, repositoryLabel,
+} from './datasetText'
 import Paging from './PageButtons'
 import { datasetsSearch, readDatasetsState, speciesMapSearch } from './route'
 import SpeciesName, { speciesLabel } from './SpeciesName'
@@ -80,13 +82,16 @@ function SearchForm({ initial, onSearch }) {
 }
 
 // One dataset in the list: its title (a link that opens its details), its
-// catalogue, published date (the record's issued date) and licence, the
+// repository with the catalogue it came through ("Dryad (via DataONE)"),
+// published date (the record's issued date; else, for a DataONE record,
+// "Added to DataONE: YYYY-MM-DD", never as a published date) and licence, the
 // start of its abstract, and the "May include BC" tag for a dataset that is
 // not BC data. With
 // showOrganisms (while the Organisms filter is in use), also the organism
 // names stored for it, so it is clear why it matched.
 function ResultItem({ result, href, onOpen, showOrganisms }) {
   const issued = issuedLabel(result.issued)
+  const added = issued ? null : addedToDataoneLabel(result.added_to_dataone)
   return (
     <li className="dataset-item">
       <a
@@ -103,8 +108,9 @@ function ResultItem({ result, href, onOpen, showOrganisms }) {
         {plainText(result.title) || 'Untitled dataset'}
       </a>
       <p className="dataset-meta">
-        {result.source_name}
+        {repositoryLabel(result.source_name, result.catalogue)}
         {issued && <> · Published {issued}</>}
+        {added && <> · {added}</>}
         {' · '}{licenceListLabel(result.licences, result.checked_licences,
           Boolean(result.record_licence_set_aside))}
       </p>
@@ -201,7 +207,7 @@ function useDataset(id) {
   return answer
 }
 
-// The Datasets page: Lunaris datasets about BC, to find one and follow its
+// The Datasets page: datasets about BC from Lunaris and DataONE, to find one and follow its
 // link to the original site (we do not host the data). On the left the
 // search, filters and list, or the selected dataset; on the right a map of
 // the selected dataset only. Everything the page shows comes from the
@@ -296,8 +302,8 @@ export default function DatasetsPage({ search, navigate }) {
             <>
               <h1 className="datasets-heading">Datasets about BC</h1>
               <p className="datasets-intro">
-                Datasets from Canadian research and government catalogues, gathered by Lunaris. Find one
-                and follow its link to view and download it on the original site.
+                Datasets from research and government catalogues, gathered by Lunaris and DataONE. Find
+                one and follow its link to view and download it on the original site.
               </p>
               <SearchForm initial={state.q} onSearch={applySearch} />
               <WiderSwitch checked={state.wider} onChange={(wider) => filter({ wider })} />

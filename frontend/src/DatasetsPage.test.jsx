@@ -52,10 +52,17 @@ function openFilters() {
   fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
 }
 
-// Answers every request with LIST, recording the addresses asked for.
+// What /api/meta gives the footer: the dataset harvest dates.
+const META = { dataset_harvests: { Lunaris: '2026-10-20', DataONE: '2026-11-18' } }
+
+// Answers every request with LIST, recording the addresses asked for; the
+// footer's /api/meta request is answered with META and not recorded.
 function stubList() {
   const urls = []
   vi.stubGlobal('fetch', vi.fn(async (url) => {
+    if (url === '/api/meta') {
+      return { ok: true, status: 200, json: async () => META }
+    }
     urls.push(url)
     return { ok: true, status: 200, json: async () => LIST }
   }))
@@ -158,8 +165,10 @@ describe('the Datasets page', () => {
     ]
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => answer })))
     await showPage('?view=datasets')
-    expect(screen.queryByText('Source catalogue')).toBeNull()
+    expect(screen.queryByText('Repository')).toBeNull()
     openFilters()
+    expect(screen.getByRole('heading', { name: 'Repository' })).toBeTruthy()
+    expect(screen.queryByText('Source catalogue')).toBeNull()
     const panel = screen.getByRole('form', { name: 'Filters' })
     const catalogues = [...panel.querySelector('.datasets-filter-options').querySelectorAll('label')]
     expect(catalogues.map((label) => label.textContent)).toEqual(
@@ -559,7 +568,11 @@ describe("the Datasets page's Download CSV button", () => {
   it('is greyed out while a new list loads and when nothing matches, and gone after an error', async () => {
     // The first list arrives; the second never does.
     let calls = 0
-    vi.stubGlobal('fetch', vi.fn(() => {
+    vi.stubGlobal('fetch', vi.fn((url) => {
+      // The footer's /api/meta request is answered and not counted.
+      if (url === '/api/meta') {
+        return Promise.resolve({ ok: true, status: 200, json: async () => META })
+      }
       calls += 1
       return calls === 1 ? Promise.resolve({ ok: true, status: 200, json: async () => LIST }) : new Promise(() => {})
     }))
@@ -582,5 +595,71 @@ describe("the Datasets page's Download CSV button", () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({ detail: 'broken' }) })))
     await showPage('?view=datasets')
     expect(downloadLink()).toBe(null)
+  })
+})
+
+describe('the Datasets page with DataONE datasets', () => {
+  // The list with a DataONE record that has no issued date but an
+  // added_to_dataone day, and one with an issued date.
+  function dataoneList() {
+    const answer = structuredClone(LIST)
+    answer.results = [
+      { ...LIST.results[0], catalogue: 'Lunaris' },
+      { id: 'https://pasta.lternet.edu/package/metadata/eml/edi/1014/1', title: 'Willow leaf traits', issued: '',
+        added_to_dataone: '2021-03-02', catalogue: 'DataONE', source_name: 'Dryad', frontend_group: 'bc_data',
+        licences: [] },
+      { id: '{0B421D34-F76B-4E5B-9FDF-679E8C57C5A3}', title: 'Ocean temperatures', issued: '2010-01-01',
+        added_to_dataone: '', catalogue: 'DataONE', source_name: 'NCEI', frontend_group: 'bc_data', licences: [] },
+    ]
+    vi.stubGlobal('fetch', vi.fn(async (url) => ({
+      ok: true, status: 200, json: async () => (url === '/api/meta' ? META : answer),
+    })))
+  }
+
+  it('says both catalogues in the intro', async () => {
+    stubList()
+    await showPage('?view=datasets')
+    expect(screen.getByText(/gathered by Lunaris and DataONE/).textContent.replace(/\s+/g, ' ')).toBe(
+      'Datasets from research and government catalogues, gathered by Lunaris and DataONE. Find one and follow '
+      + 'its link to view and download it on the original site.')
+  })
+
+  it('names each repository with its catalogue, and gives "Added to DataONE" only when there is no published date', async () => {
+    dataoneList()
+    await showPage('?view=datasets')
+    const metas = [...document.querySelectorAll('.dataset-item .dataset-meta')].map((p) => p.textContent)
+    expect(metas).toEqual([
+      'BC Data Catalogue (via Lunaris) · Published 1 May 2020 · Open Government Licence - British Columbia',
+      'Dryad (via DataONE) · Added to DataONE: 2021-03-02 · No licence in the record',
+      'NCEI (via DataONE) · Published 1 January 2010 · No licence in the record',
+    ])
+  })
+
+  it('links each DataONE dataset with its id kept whole in the address, "//" and braces included', async () => {
+    dataoneList()
+    await showPage('?view=datasets')
+    const titles = screen.getAllByRole('link').filter((link) => link.classList.contains('dataset-item-title'))
+    const ids = titles.map((link) => new URLSearchParams(link.getAttribute('href')).get('dataset'))
+    expect(ids).toEqual(['oai:catalogue.data.gov.bc.ca:eagle-nests',
+      'https://pasta.lternet.edu/package/metadata/eml/edi/1014/1', '{0B421D34-F76B-4E5B-9FDF-679E8C57C5A3}'])
+  })
+
+  it('opens a shared link to a DataONE dataset whose id has "//", asking the API by ?id=', async () => {
+    const urls = []
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      urls.push(url)
+      return { ok: true, status: 200, json: async () => (url === '/api/meta' ? META : LIST) }
+    }))
+    const id = 'https://pasta.lternet.edu/package/metadata/eml/edi/1014/1'
+    await showPage(`?view=datasets&dataset=${encodeURIComponent(id)}`)
+    expect(urls).toContain(`/api/dataset?id=${encodeURIComponent(id)}`)
+  })
+
+  it('puts a note under the access filter saying DataONE datasets are not in it', async () => {
+    stubList()
+    await showPage('?view=datasets')
+    openFilters()
+    expect(screen.getByText("DataONE datasets don't include access information, so they aren't in this filter."))
+      .toBeTruthy()
   })
 })

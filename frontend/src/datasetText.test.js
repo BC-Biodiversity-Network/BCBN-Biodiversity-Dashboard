@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  LICENCE_NAME_LENGTH, boxKind, capitalised, checkedAccessLabel, creatorsLabel, describeLocation, harvestedDegrees,
+  LICENCE_NAME_LENGTH, TEXT_REPAIRED_NOTE, addedToDataoneLabel, datasetLinkText, repositoryLabel, boxKind, capitalised, checkedAccessLabel, creatorsLabel, describeLocation, harvestedDegrees,
   identifierLabel, issuedLabel, licenceListLabel, noteText, plainText, readLicence, readLicences, shorten,
   shownCoordinates, shownDegrees, shownLicences,
 } from './datasetText'
@@ -96,6 +96,18 @@ describe('licences', () => {
       'https://opendata-abbotsford.hub.arcgis.com/pages/city-of-abbotsford-open-data-licence'])
     const cc0 = readLicence(CC0_IMAGE)
     expect([cc0.name, cc0.uri]).toEqual(['CC0 1.0', 'http://creativecommons.org/publicdomain/zero/1.0'])
+  })
+
+  it('never cuts a licence given only as a URI, however long, and keeps cutting long licence text', () => {
+    const uri = 'https://borealisdata.ca/api/datasets/:persistentId/versions/2.0/customlicense'
+      + '?persistentId=hdl:10864/11173'
+    expect(uri.length).toBeGreaterThan(LICENCE_NAME_LENGTH)
+    expect(readLicence({ name: null, uri })).toEqual({ kind: 'licence', name: uri, fullText: null, uri })
+    const words = 'This information is released under a licence. '.repeat(4)
+    // Text given as a URI (no web address) is named by all of it, trimmed, not linked.
+    expect(readLicence({ name: null, uri: words })).toEqual(
+      { kind: 'licence', name: words.trim(), fullText: null, uri: null })
+    expect(readLicence({ name: words, uri: null }).name.endsWith('...')).toBe(true)
   })
 
   it('names a licence given only as a URI, and links only web addresses', () => {
@@ -314,3 +326,27 @@ describe('what BCBN checked at the source', () => {
   })
 })
 
+describe('the DataONE words', () => {
+  it('names a repository with the catalogue it came through', () => {
+    expect(repositoryLabel('Dryad', 'DataONE')).toBe('Dryad (via DataONE)')
+    expect(repositoryLabel('BC Data Catalogue', 'Lunaris')).toBe('BC Data Catalogue (via Lunaris)')
+    expect(repositoryLabel('Dryad', undefined)).toBe('Dryad')
+  })
+
+  it('says "View on DataONE" for a DataONE page and "View and download on" otherwise', () => {
+    expect(datasetLinkText('dataone_page', 'Dryad')).toBe('View on DataONE')
+    expect(datasetLinkText('doi', 'Dryad')).toBe('View and download on Dryad')
+    expect(datasetLinkText('url', 'EDI')).toBe('View and download on EDI')
+  })
+
+  it('writes the day a record was added to DataONE as it is, and nothing without one', () => {
+    expect(addedToDataoneLabel('2021-03-02')).toBe('Added to DataONE: 2021-03-02')
+    expect(addedToDataoneLabel('')).toBeNull()
+    expect(addedToDataoneLabel(null)).toBeNull()
+  })
+
+  it('has the repair note in the agreed words', () => {
+    expect(TEXT_REPAIRED_NOTE).toBe("Note from BCBN: we fixed garbled characters (for example accented letters) in "
+      + "this record's text. The original text is kept in our data.")
+  })
+})

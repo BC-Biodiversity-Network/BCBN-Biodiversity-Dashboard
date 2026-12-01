@@ -45,7 +45,7 @@ def test_missing_column(tmp_path):
 def test_a_datasets_file_without_creators_is_refused(tmp_path):
     """A datasets file written before the creators column was added is refused, by name."""
     write_test_data(tmp_path, datasets_sql=f"SELECT * EXCLUDE (creators) FROM ({DATASETS_SQL})")
-    with pytest.raises(DataFilesError, match="lunaris_datasets.parquet has no column.*creators"):
+    with pytest.raises(DataFilesError, match="datasets.parquet has no column.*creators"):
         open_data(Settings(data_dir=tmp_path))
 
 
@@ -61,7 +61,10 @@ def test_a_source_check_without_its_access_column_is_refused(tmp_path):
      f"SELECT * FROM ({SOURCE_CHECKS_SQL}) WHERE dataset_id LIKE '%salmon'",
      "these datasets are checked twice: oai:catalogue.hakai.org:salmon"),
     (f"SELECT * REPLACE ('oai:x:gone' AS dataset_id) FROM ({SOURCE_CHECKS_SQL}) WHERE dataset_id LIKE '%salmon'",
-     "these dataset ids are not datasets on the site: oai:x:gone"),
+     "these dataset ids are not Lunaris datasets on the site: oai:x:gone"),
+    # The source check covered Lunaris datasets only, so a DataONE dataset may not have one.
+    (f"SELECT * REPLACE ('sha256:kelp' AS dataset_id) FROM ({SOURCE_CHECKS_SQL}) WHERE dataset_id LIKE '%salmon'",
+     "these dataset ids are not Lunaris datasets on the site: sha256:kelp"),
     (f"SELECT * REPLACE ('maybe' AS access) FROM ({SOURCE_CHECKS_SQL})",
      "these access values are not ones the API knows: maybe"),
     (f"SELECT * REPLACE ('2027-02-01' AS access_until) FROM ({SOURCE_CHECKS_SQL}) WHERE dataset_id LIKE '%salmon'",

@@ -104,8 +104,8 @@ OUT_LINKS = "dataset_species_links.parquet"
 OUT_INFO = "datasets_info.json"
 
 LUNARIS_NAME, DATAONE_NAME = "Lunaris", "DataONE"
-# The columns the API reads today (it reads every column of the Lunaris file).
-API_COLUMNS = REQUIRED_COLUMNS["lunaris_datasets.parquet"]
+# The columns the API reads (api/db.py REQUIRED_COLUMNS for datasets.parquet).
+API_COLUMNS = REQUIRED_COLUMNS["datasets.parquet"]
 LINK_COLUMNS = REQUIRED_COLUMNS["dataset_species_links.parquet"]
 # The columns of a Lunaris row allowed to differ from the Lunaris export.
 CHANGED_BY_MERGE = {"other_copies", "copy_count", "catalogue"}

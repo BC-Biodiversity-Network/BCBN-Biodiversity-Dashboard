@@ -2,7 +2,7 @@
 main.py
 
 The species search API: a small FastAPI app that reads the precomputed
-species tables and the Lunaris datasets with DuckDB.
+species tables and the datasets (Lunaris and DataONE) with DuckDB.
 
 Run it from backend/ (the Vite dev server forwards /api to port 8000):
 
@@ -95,7 +95,7 @@ Endpoints so far:
                     list that rank's species in one hexagon.
     GET /api/datasets?q=&sort=&catalogue=&final_class=&frontend_group=&year_from=
                      &year_to=&organism=&access=&mappable=&species=&page=&page_size=
-                    Lunaris datasets matching the keyword q (title,
+                    datasets (Lunaris and DataONE) matching the keyword q (title,
                     abstract, subjects) and the filters, a page at a time,
                     in the order sort asks for, with the total and the
                     counts for the filter options (see datasets.py).
@@ -106,11 +106,17 @@ Endpoints so far:
                     sort=relevance with no q, or year_from after
                     year_to gives 400.
     GET /api/datasets/{id}
-                    one Lunaris dataset with every field, including its
-                    location, its linked species and the organisms it
-                    names that do not link (see datasets.py). The id of another copy
-                    gives the copy shown, with requested_copy set; an
-                    unknown id gives 404.
+    GET /api/dataset?id=
+                    one dataset with its fields (not the harvested text and
+                    the other build columns datasets.py leaves out),
+                    including its location, its linked species and the
+                    organisms it names that do not link (see datasets.py).
+                    The id of another copy gives the copy shown, with
+                    requested_copy set; an unknown id gives 404. The second
+                    form takes the id as a query value, so an id holding
+                    "//" (DataONE's https://pasta.lternet.edu/... ids),
+                    braces or other characters a proxy may change in a path
+                    still arrives as it is.
 
     GET /api/export/datasets?q=&sort=&catalogue=&final_class=&frontend_group=
                             &year_from=&year_to=&organism=&access=&mappable=&species=
@@ -398,7 +404,7 @@ def create_app(settings=None):
                  species: str | None = Query(None, max_length=50),
                  page: int = Query(1, ge=1),
                  page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)):
-        """Return one page of Lunaris datasets matching q and the filters, in
+        """Return one page of datasets (Lunaris and DataONE) matching q and the filters, in
         the order sort asks for (relevance by default with q, else newest;
         see datasets.py). catalogue, final_class, frontend_group and access
         can each be given more than once; frontend_group defaults to
@@ -422,7 +428,7 @@ def create_app(settings=None):
                         access: list[str] | None = Query(None),
                         mappable: bool = Query(False),
                         species: str | None = Query(None, max_length=50)):
-        """Return every Lunaris dataset /api/datasets would list for the
+        """Return every dataset /api/datasets would list for the
         same options, in the same order, as a CSV download (no paging)."""
         return csv_download(answer_datasets(lambda: export_datasets(
             request.app.state.data, export_date(), q, catalogue, final_class, frontend_group, sort,
@@ -473,19 +479,34 @@ def create_app(settings=None):
             request.app.state.data, export_date(), area_request(area, west, south, east, north), res, q, status,
             sort, year_from, year_to, rank, given, area_from_text=area is not None)))
 
-    # Dataset ids hold colons and slashes (oai:datadryad.org:doi:10.5061/...),
-    # so the id takes the rest of the path.
-    @app.get("/api/datasets/{dataset_id:path}")
-    def dataset(dataset_id: str, request: Request):
-        """Return one Lunaris dataset with every field. The id of another
-        copy of a dataset gives the copy shown, with requested_copy set."""
+    def answer_dataset(request, dataset_id):
+        """Return one dataset for either dataset endpoint, or 404 for an id
+        that is neither a dataset on the site nor another copy of one."""
         found = get_dataset(request.app.state.data, dataset_id)
         if found is None:
             raise HTTPException(
                 status_code=404,
-                detail=f"No Lunaris dataset with id {dataset_id!r} on the site: it is not a "
+                detail=f"No dataset with id {dataset_id!r} on the site: it is not a "
                        "dataset placed in BC or pending, nor another copy of one.")
         return found
+
+    # The id as a query value (?id=), so ids with "//", braces or other
+    # characters a proxy may change in a path arrive as they are.
+    @app.get("/api/dataset")
+    def dataset_by_query(request: Request, id: str = Query(..., min_length=1, max_length=500)):
+        """Return one dataset, the same as /api/datasets/{id}, for the id
+        given as ?id=. The id of another copy gives the copy shown, with
+        requested_copy set."""
+        return answer_dataset(request, id)
+
+    # Dataset ids hold colons and slashes (oai:datadryad.org:doi:10.5061/...),
+    # so the id takes the rest of the path.
+    @app.get("/api/datasets/{dataset_id:path}")
+    def dataset(dataset_id: str, request: Request):
+        """Return one dataset with its fields (datasets.get_dataset). The id
+        of another copy of a dataset gives the copy shown, with
+        requested_copy set."""
+        return answer_dataset(request, dataset_id)
 
     return app
 

@@ -1,16 +1,16 @@
 """
 db.py
 
-Opens the API's data: checks that the seven files are there and have the
-columns the API reads, that every species key has one answer, that
-every Lunaris dataset id has one answer, that every link between a
+Opens the API's data: checks that the eight files are there and have the
+columns the API reads (datasets_info.json the harvest dates), that every species key has one answer, that
+every dataset id (Lunaris and DataONE) has one answer, that every link between a
 dataset and a species points at both and that the source check only
 holds datasets on the site, once each, with values the API knows, opens
 one DuckDB connection over them, and works out the figures /api/meta
 returns and the lookup from merged (old) keys to kept keys.
 
 The five small files (the species cards, the BCSEE statuses, the
-Lunaris datasets, their links to species and the source check) are
+datasets, their links to species and the source check) are
 copied into memory when
 the API starts. species_hex is read in place (a DuckDB
 view over read_parquet): it is sorted by species key, so a request for one
@@ -30,6 +30,7 @@ Only plain SQL is used, so this also runs on the cluster's DuckDB 0.10.3.
 
 import json
 import logging
+import re
 
 import duckdb
 
@@ -63,8 +64,12 @@ REQUIRED_COLUMNS = {
         "gbif_species_key", "status_display", "statuses", "entries",
         "status_source", "status_source_date", "status_pulled_on",
     ],
-    # Every column: the dataset endpoint returns them all.
-    "lunaris_datasets.parquet": [
+    # The Lunaris and DataONE datasets in one file, written by
+    # pipeline/build_api_datasets.py: the Lunaris columns, then catalogue
+    # ("Lunaris" or "DataONE") and the DataONE columns the API reads (null on
+    # Lunaris rows). The file has more columns (the harvested text and other
+    # build columns); the endpoints leave some of them out (datasets.py).
+    "datasets.parquet": [
         "id", "title", "abstract", "subjects", "creators", "publisher", "places", "issued",
         "source", "source_name", "link", "link_type", "licences", "final_class", "frontend_group",
         "location_type", "location_source", "boxes", "points", "looked_up_places",
@@ -72,9 +77,12 @@ REQUIRED_COLUMNS = {
         "box_matches_canada_extent", "box_shared_by", "mappable",
         "organisms_4b", "organisms_35b", "organism_level_4b", "organism_level_35b",
         "organisms", "organism_level", "copy_count", "other_copies",
+        "catalogue", "added_to_dataone", "text_repaired", "licence_class", "boxes_not_listed",
+        "boxes_not_listed_extent",
     ],
-    # Written by pipeline/lunaris/export_dataset_species_links.py: one row
-    # per dataset and organism name, with the species only when it links.
+    # Written by pipeline/build_api_datasets.py (the Lunaris and DataONE links
+    # together): one row per dataset and organism name, with the species
+    # only when it links.
     "dataset_species_links.parquet": [
         "dataset_id", "position", "name_as_written", "match_status", "specieskey",
         "matched_name", "matched_field",
@@ -92,6 +100,22 @@ REQUIRED_COLUMNS = {
 DOWNLOAD_INFO_FILE = "download_info.json"
 REQUIRED_DOWNLOAD_FIELDS = ["download_key", "doi", "doi_url", "date"]
 
+# datasets_info.json, written by pipeline/build_api_datasets.py next to
+# datasets.parquet: each catalogue's harvest date (YYYY-MM-DD), for the CSV
+# download's source line. Every catalogue of DATASET_CATALOGUES must have one.
+DATASETS_INFO_FILE = "datasets_info.json"
+
+# The catalogues the datasets come from, the one whose datasets the
+# November 2026 source check covered, and the link types a dataset or
+# another copy can have: "doi" (https://doi.org/...), "url" (a page at the
+# original source) and "dataone_page" (the record's DataONE page, for
+# DataONE records with no other page). A copy with no link has "".
+DATASET_CATALOGUES = ["Lunaris", "DataONE"]
+LUNARIS_CATALOGUE = "Lunaris"
+DATASET_LINK_TYPES = ["doi", "url", "dataone_page"]
+# The fields of every other_copies entry.
+DATASET_COPY_FIELDS = ["id", "source", "source_name", "link", "link_type", "catalogue"]
+
 # The BCSEE statuses the site shows, the same list as SHOWN_STATUSES in
 # build_bcsee_status_display.py. Other BCSEE values (Not Reviewed, Unknown,
 # Accidental, No Status, Extinct, Other) are not shown as a status.
@@ -102,8 +126,8 @@ SHOWN_STATUSES = ["Red", "Blue", "Yellow", "Exotic"]
 # use it without importing each other.
 RANKS = ("kingdom", "phylum", "class", "order", "family", "genus")
 
-# The front end groups and classes a Lunaris dataset can have. The export
-# only writes these (the "dropped" group and the elsewhere and unknown
+# The front end groups and classes a dataset can have. The exports
+# only write these (the "dropped" group and the elsewhere and unknown
 # classes are left out), and the dataset filters take only these.
 DATASET_FRONTEND_GROUPS = ["bc_data", "pending"]
 # The group shown when none is asked for: the Datasets page's default list,
@@ -133,7 +157,7 @@ VIEW_NAMES = {
     "species_card_gbif.parquet": "species_card",
     "species_hex.parquet": "species_hex",
     "bcsee_status_by_gbif_species.parquet": "bcsee_status",
-    "lunaris_datasets.parquet": "lunaris_datasets",
+    "datasets.parquet": "datasets",
     "dataset_species_links.parquet": "dataset_species_links",
     "dataset_source_checks.parquet": "dataset_source_checks",
 }
@@ -144,11 +168,11 @@ VIEW_NAMES = {
 # 30 ms); in memory it takes under 2 ms. Both files are small (about 4 MB
 # and 0.5 MB). species_hex stays on disk: it is ten times larger and sorted
 # by key, so DuckDB only reads the part that holds the species asked for.
-# The Lunaris datasets (about 3 MB) are searched as a whole on every
-# request, so they are kept in memory too, and so are their links to
-# species (about 0.3 MB) and the source check (about 0.2 MB).
+# The datasets (Lunaris and DataONE, about 10 MB) are searched as a whole on
+# every request, so they are kept in memory too, and so are their links to
+# species (about 0.6 MB) and the source check (about 0.2 MB).
 LOADED_INTO_MEMORY = {"species_card_gbif.parquet", "bcsee_status_by_gbif_species.parquet",
-                      "lunaris_datasets.parquet", "dataset_species_links.parquet",
+                      "datasets.parquet", "dataset_species_links.parquet",
                       "dataset_source_checks.parquet"}
 
 
@@ -210,6 +234,27 @@ def read_download_info(data_dir):
         return None, [f"{DOWNLOAD_INFO_FILE} has no value for {', '.join(missing)}"]
 
     return {field: info[field] for field in REQUIRED_DOWNLOAD_FIELDS}, []
+
+
+def read_datasets_info(data_dir):
+    """Read datasets_info.json and return (info, problems): info is
+    {catalogue: {"harvest_date": "YYYY-MM-DD", ...}} for every catalogue
+    of DATASET_CATALOGUES, and problems lists what is wrong (a missing or
+    unreadable file, a catalogue without a harvest date in that form)."""
+    path = data_dir / DATASETS_INFO_FILE
+    if not path.is_file():
+        return None, [f"{DATASETS_INFO_FILE} is missing from {data_dir}"]
+    try:
+        with open(path, encoding="utf-8") as handle:
+            catalogues = json.load(handle).get("catalogues") or {}
+    except (OSError, json.JSONDecodeError, AttributeError) as error:
+        return None, [f"{DATASETS_INFO_FILE} could not be read: {error}"]
+    problems = []
+    for catalogue in DATASET_CATALOGUES:
+        date = str((catalogues.get(catalogue) or {}).get("harvest_date") or "")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+            problems.append(f"{DATASETS_INFO_FILE} has no harvest_date (YYYY-MM-DD) for {catalogue}")
+    return (None if problems else catalogues), problems
 
 
 def check_single_values(con):
@@ -275,21 +320,39 @@ def check_keys(con):
     return problems
 
 
+def check_copy_fields(con):
+    """Return a list of problems with the fields of the other_copies entries:
+    each must have every field of DATASET_COPY_FIELDS (the page shows them
+    all), checked by asking for each field, so a file from an older build
+    is named even when no dataset has another copy."""
+    missing = []
+    for field in DATASET_COPY_FIELDS:
+        try:
+            con.execute(f"SELECT c.{field} FROM (SELECT unnest(other_copies) AS c FROM datasets) LIMIT 0")
+        except duckdb.Error:
+            missing.append(field)
+    return [f"datasets.parquet: other_copies entries have no {', '.join(missing)}"] if missing else []
+
+
 def check_datasets(con):
-    """Return a list of problems with the Lunaris datasets: every id must
-    appear once, and the id of another copy must belong to one dataset and
-    must not be a shown id itself, or a request for it would have more than
-    one answer. Every dataset must also have a front end group and class
-    the dataset endpoints know (DATASET_FRONTEND_GROUPS and
-    DATASET_FINAL_CLASSES)."""
-    problems = []
+    """Return a list of problems with the datasets (Lunaris and DataONE):
+    every id must appear once, and the id of another copy must belong to
+    one dataset and must not be a shown id itself, or a request for it
+    would have more than one answer. Every dataset must also have a front
+    end group, class, catalogue and link type the dataset endpoints know
+    (DATASET_FRONTEND_GROUPS, DATASET_FINAL_CLASSES, DATASET_CATALOGUES,
+    DATASET_LINK_TYPES), and every other copy all the fields of
+    DATASET_COPY_FIELDS, with a known catalogue and a known link type (or
+    none, when it has no link)."""
+    field_problems = check_copy_fields(con)
+    problems = list(field_problems)
     rows, ids = con.execute(
-        "SELECT count(*), count(DISTINCT id) FROM lunaris_datasets").fetchone()
+        "SELECT count(*), count(DISTINCT id) FROM datasets").fetchone()
     if rows != ids:
-        problems.append(f"lunaris_datasets.parquet has {rows - ids} repeated id(s)")
+        problems.append(f"datasets.parquet has {rows - ids} repeated id(s)")
 
     copies = """SELECT c.id AS copy_id FROM (
-                    SELECT unnest(other_copies) AS c FROM lunaris_datasets)"""
+                    SELECT unnest(other_copies) AS c FROM datasets)"""
     repeated = con.execute(
         f"SELECT copy_id FROM ({copies}) GROUP BY copy_id HAVING count(*) > 1 ORDER BY 1").fetchall()
     if repeated:
@@ -297,19 +360,36 @@ def check_datasets(con):
                         + ", ".join(row[0] for row in repeated))
     also_shown = con.execute(
         f"""SELECT DISTINCT copy_id FROM ({copies}) AS c
-            JOIN lunaris_datasets AS d ON d.id = c.copy_id ORDER BY 1""").fetchall()
+            JOIN datasets AS d ON d.id = c.copy_id ORDER BY 1""").fetchall()
     if also_shown:
         problems.append("these copy ids are also shown as datasets: "
                         + ", ".join(row[0] for row in also_shown))
 
     for column, allowed in (("frontend_group", DATASET_FRONTEND_GROUPS),
-                            ("final_class", DATASET_FINAL_CLASSES)):
+                            ("final_class", DATASET_FINAL_CLASSES),
+                            ("catalogue", DATASET_CATALOGUES),
+                            ("link_type", DATASET_LINK_TYPES)):
         found = [row[0] for row in con.execute(
-            f"SELECT DISTINCT {column} FROM lunaris_datasets ORDER BY 1").fetchall()]
+            f"SELECT DISTINCT {column} FROM datasets ORDER BY 1").fetchall()]
         unknown = [value for value in found if value not in allowed]
         if unknown:
-            problems.append(f"lunaris_datasets.parquet has {column} value(s) the API does not "
+            problems.append(f"datasets.parquet has {column} value(s) the API does not "
                             f"know: {', '.join(str(v) for v in unknown)}")
+
+    # The values of the copies can only be read when every field is there.
+    if not field_problems:
+        catalogues = ", ".join(sql_text(value) for value in DATASET_CATALOGUES)
+        link_types = ", ".join(sql_text(value) for value in DATASET_LINK_TYPES)
+        bad = [row[0] for row in con.execute(
+            f"""SELECT DISTINCT c.id FROM (SELECT unnest(other_copies) AS c FROM datasets)
+                WHERE c.id IS NULL OR c.source IS NULL OR coalesce(c.catalogue NOT IN ({catalogues}), true)
+                   OR NOT (c.link_type IN ({link_types})
+                           OR (coalesce(c.link_type, '') = '' AND coalesce(c.link, '') = ''))
+                ORDER BY 1""").fetchall()]
+        if bad:
+            problems.append("datasets.parquet: these other copies have no id or source, or a catalogue or link "
+                            f"type the API does not know: {', '.join(str(v) for v in bad[:10])}"
+                            + (f" and {len(bad) - 10} more" if len(bad) > 10 else ""))
     return problems
 
 
@@ -325,7 +405,7 @@ def check_species_links(con):
     linked = ", ".join(sql_text(status) for status in LINKED_MATCH_STATUSES)
     for query, what in (
             ("""SELECT DISTINCT l.dataset_id FROM dataset_species_links AS l
-                ANTI JOIN lunaris_datasets AS d ON d.id = l.dataset_id ORDER BY 1""",
+                ANTI JOIN datasets AS d ON d.id = l.dataset_id ORDER BY 1""",
              "these dataset ids have species links but are not datasets on the site"),
             ("""SELECT DISTINCT l.specieskey FROM dataset_species_links AS l
                 ANTI JOIN species_card AS c ON c.specieskey = l.specieskey
@@ -346,7 +426,9 @@ def check_species_links(con):
 
 def check_source_checks(con):
     """Return a list of problems with the source check: each row must be for
-    a dataset on the site, once; access must be a value the API knows
+    a Lunaris dataset on the site (the check covered only Lunaris datasets,
+    so no DataONE dataset may get its wording or result), once; access must
+    be a value the API knows
     (SOURCE_ACCESS_OPEN), with a date (YYYY-MM-DD) only for the values that
     take one; and the catalogue and the day of the check must be given.
     Otherwise a dataset page or the Access filter would show a value the
@@ -358,9 +440,10 @@ def check_source_checks(con):
             ("""SELECT dataset_id FROM dataset_source_checks
                 GROUP BY dataset_id HAVING count(*) > 1 ORDER BY 1""",
              "these datasets are checked twice"),
-            ("""SELECT s.dataset_id FROM dataset_source_checks AS s
-                ANTI JOIN lunaris_datasets AS d ON d.id = s.dataset_id ORDER BY 1""",
-             "these dataset ids are not datasets on the site"),
+            (f"""SELECT s.dataset_id FROM dataset_source_checks AS s
+                 ANTI JOIN datasets AS d ON d.id = s.dataset_id AND d.catalogue = {sql_text(LUNARIS_CATALOGUE)}
+                 ORDER BY 1""",
+             "these dataset ids are not Lunaris datasets on the site"),
             (f"""SELECT DISTINCT access FROM dataset_source_checks
                  WHERE access IS NOT NULL AND access NOT IN ({known}) ORDER BY 1""",
              "these access values are not ones the API knows"),
@@ -496,11 +579,18 @@ class ApiData:
     search_keys   every card key and merged key in lower case, to the card
                   key and merged_from; filled in by search.prepare_search()
     dataset_copies
-                  the id of every other copy of a Lunaris dataset, to the
+                  the id of every other copy of a dataset, to the
                   id shown; filled in by datasets.prepare_datasets()
     dataset_catalogues
-                  each catalogue (source id) of the datasets, to its
-                  readable name; filled in by datasets.prepare_datasets()
+                  each repository of the Catalogue filter (a source id, or
+                  the repository several sources are counted under, see
+                  dataset_repositories.csv), to its readable name; filled in
+                  by datasets.prepare_datasets()
+    datasets_info each catalogue's harvest date and counts, from
+                  datasets_info.json (read_datasets_info)
+    dataset_columns
+                  the columns of the datasets the detail returns; filled in
+                  by datasets.prepare_datasets()
     reserves      the reserve outlines and the cells that touch them
                   (reserves.ReserveData; off when the files are missing)
     licence_decisions
@@ -509,7 +599,7 @@ class ApiData:
                   by datasets.prepare_datasets()"""
 
     def __init__(self, connection, settings, meta, merged_keys,
-                 bcsee_includes_without_status, reserves=None):
+                 bcsee_includes_without_status, reserves=None, datasets_info=None):
         """Keep everything the endpoints need."""
         self.connection = connection
         self.reserves = reserves if reserves is not None else ReserveData()
@@ -521,6 +611,8 @@ class ApiData:
         self.dataset_copies = {}
         self.dataset_catalogues = {}
         self.licence_decisions = {}
+        self.datasets_info = datasets_info or {}
+        self.dataset_columns = []
 
     def cursor(self):
         """Return a new cursor for one request. Each request gets its own,
@@ -572,6 +664,8 @@ def open_data(settings):
         problems = check_parquet_files(con, data_dir)
         download_info, download_problems = read_download_info(data_dir)
         problems += download_problems
+        datasets_info, datasets_info_problems = read_datasets_info(data_dir)
+        problems += datasets_info_problems
 
         # The value checks need readable files with the right columns.
         if not problems:
@@ -598,4 +692,4 @@ def open_data(settings):
     # The reserve files are optional: when they are missing the API still
     # starts, with the reserves off and one message logged (reserves.py).
     reserves = load_reserves(data_dir, duckdb_config(settings))
-    return ApiData(con, settings, meta, merged_keys, includes_without_status, reserves)
+    return ApiData(con, settings, meta, merged_keys, includes_without_status, reserves, datasets_info)

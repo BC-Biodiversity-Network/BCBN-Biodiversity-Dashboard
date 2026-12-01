@@ -4,15 +4,18 @@ settings.py
 The API's settings, read from environment variables when the API starts.
 
 BCBN_API_DATA_DIR
-    The folder holding the API's data files (about 45 MB in all). The
-    seven required ones, which db.py checks at start-up (the API refuses
+    The folder holding the API's data files (about 52 MB in all). The
+    eight required ones, which db.py checks at start-up (the API refuses
     to start, listing every problem, if any is missing or lacks a column
     it reads):
         species_hex.parquet
         species_card_gbif.parquet
-        lunaris_datasets.parquet
+        datasets.parquet           (Lunaris and DataONE, from
+                                    pipeline/build_api_datasets.py)
+        datasets_info.json         (each catalogue's harvest date, from the
+                                    same script)
         bcsee_status_by_gbif_species.parquet
-        dataset_species_links.parquet
+        dataset_species_links.parquet  (Lunaris and DataONE, same script)
         dataset_source_checks.parquet
         download_info.json
     And three optional reserve files, read by reserves.py, which go

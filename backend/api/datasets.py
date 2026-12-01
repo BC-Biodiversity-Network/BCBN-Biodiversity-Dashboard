@@ -1,15 +1,24 @@
 """
 datasets.py
 
-Lunaris datasets for GET /api/datasets (the list: keyword search, sort,
-filters, paging, and the counts the filter options need) and GET
-/api/datasets/{id} (one dataset with every field, including its location).
+Datasets for GET /api/datasets (the list: keyword search, sort, filters,
+paging, and the counts the filter options need) and GET /api/datasets/{id}
+or GET /api/dataset?id= (one dataset with its fields, including its
+location).
 
-The data is lunaris_datasets.parquet, written by
-pipeline/lunaris/export_lunaris_datasets.py: one row per copy group of
-Lunaris records that filter 3 placed in BC (frontend_group bc_data) or
-left for review (pending), showing the most recent copy. We do not host
-the data; each dataset has a link to the original site.
+The data is datasets.parquet, written by pipeline/build_api_datasets.py:
+the Lunaris datasets (pipeline/lunaris/export_lunaris_datasets.py) and the
+DataONE datasets (pipeline/dataone/export_dataone_datasets.py), one row per
+copy group that filter 3 placed in BC (frontend_group bc_data) or left for
+review (pending), catalogue saying which. The DataONE records that are
+copies of a Lunaris dataset are among that dataset's other_copies, with
+catalogue "DataONE". We do not host the data; each dataset has a link
+(link_type "doi" or "url" to the original site, or "dataone_page" to its
+DataONE page for a DataONE record with no other page).
+
+Fields left out of every answer (HIDDEN_DATASET_COLUMNS): the harvested
+text (*_harvested, kept in the file for checking), markup_cleaned,
+copy_rule, access_restricted and access_restricted_source.
 
 Keyword search: the query and the text are written the same way as in
 the species search (the search_norm macro of search.py: lower case, no
@@ -30,9 +39,12 @@ search way, so punctuation inside a title counts as a gap.
 
 Filters, each also in the counts:
   catalogue, final_class, frontend_group
-            the source id, class and front end group; each can be given
+            the repository, class and front end group; each can be given
             more than once (?catalogue=a&catalogue=b) and a dataset
-            matching any of the values passes. frontend_group defaults to
+            matching any of the values passes. A repository is a source id
+            (datadryad.org, KNB), or the one several sources of the two
+            catalogues are counted under (dataset_repositories.csv next to
+            this file: DataONE's Dryad with Lunaris's Dryad, and so on). frontend_group defaults to
             bc_data, so pending datasets only show when asked for.
   year_from, year_to
             the year of the issued date (when the record was published,
@@ -41,11 +53,14 @@ Filters, each also in the counts:
   organism  a name that must start a word of one of the organism names
             stored for the dataset (both filter 2 runs), written the
             search way; several words must follow each other in one name.
-  access    open or restricted: what the original catalogue said when
-            BCBN checked it (dataset_source_checks.parquet, November 2026;
-            every value but open counts as restricted), else the record's
-            own access right (info:eu-repo/semantics/openAccess or
-            restrictedAccess).
+  access    open or restricted. A Lunaris dataset: what the original
+            catalogue said when BCBN checked it (dataset_source_checks.parquet,
+            November 2026; every value but open counts as restricted), else
+            the record's own access right (info:eu-repo/semantics/openAccess
+            or restrictedAccess). A DataONE dataset: none for now (DataONE
+            gives no access field like Lunaris's), so it is in neither and
+            the filter leaves it out; see dataone_access_values for adding
+            some later.
   mappable  true for only the datasets the map can draw something for
             (the export's mappable column).
   species   a species key: only the datasets with a name linked to that
@@ -62,7 +77,8 @@ each with the names as written that link to it, and the other names the
 record gives (other_organisms), so no name is hidden. It also gives what
 the source check found for the dataset (source_check, written by
 pipeline/lunaris/export_dataset_source_checks.py), or null when the
-dataset was not checked.
+dataset was not checked; the check covered Lunaris datasets only, so a
+DataONE dataset always has null.
 
 The counts for the filter options (options in the response) follow the
 search: each filter's counts use the query and the other filters, but not
@@ -75,9 +91,12 @@ page limit, so it holds exactly the datasets of the list, in its order.
 Plain SQL only, so this runs on the cluster's DuckDB 0.10.3.
 """
 
+import csv
+from pathlib import Path
+
 from api import dataset_licences
 from api.db import (DATASET_DEFAULT_FRONTEND_GROUPS, DATASET_FINAL_CLASSES, DATASET_FRONTEND_GROUPS,
-                    SOURCE_ACCESS_OPEN, DataFilesError, sql_text)
+                    LUNARIS_CATALOGUE, SOURCE_ACCESS_OPEN, DataFilesError, sql_text)
 from api.search import MIN_QUERY_LENGTH, QueryTooShort, normalise
 from api.species import resolve_key, species_labels, without_subgenus
 
@@ -104,12 +123,40 @@ CHECKED_OPEN = ", ".join(sql_text(value) for value, is_open in SOURCE_ACCESS_OPE
 # How long the abstract preview in the list is, at most, in characters.
 PREVIEW_LENGTH = 300
 
+# The columns of datasets.parquet no answer returns (see the top of this
+# file), besides every column whose name ends in HARVESTED_SUFFIX.
+HIDDEN_DATASET_COLUMNS = {"markup_cleaned", "copy_rule", "access_restricted", "access_restricted_source"}
+HARVESTED_SUFFIX = "_harvested"
+
+# The repositories of the Catalogue filter: a source counted under another
+# repository, or given another name (see the top of this file). Tracked by
+# git, next to this file; a test can point this elsewhere.
+REPOSITORIES_FILE = Path(__file__).resolve().parent / "dataset_repositories.csv"
+REPOSITORY_COLUMNS = ["catalogue", "source", "repository", "repository_name", "note"]
+
+
+def dataone_access_values():
+    """
+    Return the access values of DataONE datasets, as {dataset id: "open" or
+    "restricted"}: none for now. DataONE gives no access field like
+    Lunaris's, and whether to add any (for example from a small
+    hand-checked list) is still being decided with Evan. To add some later,
+    return them here, for example read from a CSV next to this file; each
+    value must be one of ACCESS_VALUES. prepare_datasets puts them in the
+    dataone_access table that DATASET_INDEX_SQL reads, so nothing else needs
+    to change (the Access filter and its counts then include them).
+    """
+    return {}
+
 # What each dataset is searched and filtered on, worked out once when the
 # API starts: the title alone (for ranking and the title sort) and the
 # title, abstract and subjects together (for finding), written the search
-# way; the year of the issued date; the access (what the source check
-# found, as open or restricted, else the record's access right); and the
-# licences the source check found, for the list. For the title
+# way; the year of the issued date (never added_to_dataone); the access (a
+# Lunaris dataset: what the source check found, as open or restricted, else
+# the record's access right; a DataONE dataset: its value in the
+# dataone_access table, none for now); the licences the source check found,
+# for the list (Lunaris datasets only); and the repository of the Catalogue
+# filter (dataset_repositories). For the title
 # sort, also what the title starts with, once any "[", "(" or quote marks
 # (and spaces) at its start are skipped (title_group: 0 a letter, after
 # removing any accent; 1 a digit; 2 anything else) and, for a digit, the
@@ -127,22 +174,27 @@ DATASET_INDEX_SQL = f"""
            ' ' || search_norm(concat_ws(' ', d.title, d.abstract,
                                         list_aggregate(d.subjects, 'string_agg', ' '))) AS text_norm,
            TRY_CAST(substr(NULLIF(d.issued, ''), 1, 4) AS INTEGER) AS year,
-           CASE WHEN c.access IS NOT NULL
-                THEN CASE WHEN c.access IN ({CHECKED_OPEN}) THEN 'open' ELSE 'restricted' END
-                ELSE coalesce(a.access, '') END AS access,
-           c.licences AS checked_licences
+           CASE WHEN d.catalogue = '{LUNARIS_CATALOGUE}'
+                THEN CASE WHEN c.access IS NOT NULL
+                          THEN CASE WHEN c.access IN ({CHECKED_OPEN}) THEN 'open' ELSE 'restricted' END
+                          ELSE coalesce(a.access, '') END
+                ELSE coalesce(x.access, '') END AS access,
+           c.licences AS checked_licences,
+           r.repository
     FROM (
         SELECT *, regexp_replace(trim(coalesce(title, '')), '^[[("''“”‘’«»„ ]+', '') AS title_start
-        FROM lunaris_datasets
+        FROM datasets
     ) AS d
     LEFT JOIN (
         SELECT id,
                CASE WHEN bool_or(rights.uri = '{ACCESS_URIS["open"]}') THEN 'open'
                     WHEN bool_or(rights.uri = '{ACCESS_URIS["restricted"]}') THEN 'restricted' END AS access
-        FROM (SELECT id, unnest(licences) AS rights FROM lunaris_datasets)
+        FROM (SELECT id, unnest(licences) AS rights FROM datasets)
         GROUP BY id
     ) AS a USING (id)
-    LEFT JOIN dataset_source_checks AS c ON c.dataset_id = d.id
+    LEFT JOIN dataset_source_checks AS c ON c.dataset_id = d.id AND d.catalogue = '{LUNARIS_CATALOGUE}'
+    LEFT JOIN dataone_access AS x ON x.id = d.id AND d.catalogue <> '{LUNARIS_CATALOGUE}'
+    LEFT JOIN dataset_repositories AS r ON r.catalogue = d.catalogue AND r.source = d.source
 """
 
 # One row per organism name of each dataset, written the search way, so a
@@ -150,18 +202,22 @@ DATASET_INDEX_SQL = f"""
 DATASET_ORGANISMS_SQL = """
     CREATE TABLE dataset_organism_names AS
     SELECT id, ' ' || search_norm(name) AS name_norm
-    FROM (SELECT id, unnest(organisms) AS name FROM lunaris_datasets)
+    FROM (SELECT id, unnest(organisms) AS name FROM datasets)
 """
 
-# The fields each result in the list has (the detail endpoint has them all).
-# licences are as harvested: a name can be long, and some catalogues put
-# HTML in it, so the front end must show it as plain text. Each result also
+# The fields each result in the list has (the detail endpoint has them all
+# but HIDDEN_DATASET_COLUMNS). licences are as harvested: a name can be
+# long, and some catalogues put HTML in it, so the front end must show it as
+# plain text. catalogue says which catalogue a dataset comes from; the
+# DataONE fields (added_to_dataone, text_repaired, licence_class,
+# boxes_not_listed, boxes_not_listed_extent) are null for a Lunaris dataset. Each result also
 # has checked_licences, the licences the source check found (null when it
 # found none or did not check), so the list can name one where the record
 # has none, and record_licence_set_aside (see licence_set_aside).
-LIST_FIELDS = ["id", "title", "abstract", "subjects", "publisher", "issued", "source", "source_name",
+LIST_FIELDS = ["id", "title", "abstract", "subjects", "publisher", "issued", "catalogue", "source", "source_name",
                "link", "link_type", "licences", "final_class", "frontend_group", "location_type",
-               "organism_level", "organisms", "mappable", "copy_count"]
+               "organism_level", "organisms", "mappable", "copy_count", "other_copies", "added_to_dataone",
+               "text_repaired", "licence_class", "boxes_not_listed", "boxes_not_listed_extent"]
 
 # How each sort orders the list; {in_title} is the condition that every
 # search word is in the title. Every order ends with the id, so it is stable.
@@ -173,31 +229,118 @@ ORDER_BY = {
 }
 
 # The tables every list query reads.
-FROM_DATASETS = "lunaris_datasets AS d JOIN dataset_search AS s USING (id)"
+FROM_DATASETS = "datasets AS d JOIN dataset_search AS s USING (id)"
 
 
 class DatasetsRequestError(ValueError):
     """A filter value the datasets do not have, or a sort or filter that cannot be used."""
 
 
+def read_repositories(path=None):
+    """
+    Read the repository list (REPOSITORIES_FILE, see the top of this file)
+    and return its rows as dicts. Raises ValueError when its columns are
+    not REPOSITORY_COLUMNS, a row has no catalogue, source, repository or
+    repository_name, or a catalogue and source are listed twice.
+    """
+    path = Path(path or REPOSITORIES_FILE)
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames != REPOSITORY_COLUMNS:
+            raise ValueError(f"{path.name}: the columns must be {', '.join(REPOSITORY_COLUMNS)}")
+        rows, seen = [], set()
+        for line, row in enumerate(reader, start=2):
+            if any(not (row[column] or "").strip() for column in REPOSITORY_COLUMNS[:4]):
+                raise ValueError(f"{path.name}, line {line}: catalogue, source, repository and repository_name "
+                                 "need a value")
+            key = (row["catalogue"], row["source"])
+            if key in seen:
+                raise ValueError(f"{path.name}, line {line}: {row['catalogue']} {row['source']} is listed twice")
+            seen.add(key)
+            rows.append(row)
+    return rows
+
+
+def build_repositories(con, rows):
+    """
+    Make the dataset_repositories table: for every catalogue and source of
+    the datasets, the repository the Catalogue filter counts it under and
+    its name (the repository list's row when there is one, else the source
+    itself and its source_name). Rows of the list for a source the data
+    does not have are left unused. Returns the problems (a list of text): a
+    source with two names in the data, or a repository given two names.
+    """
+    con.execute("CREATE TABLE repository_list (catalogue VARCHAR, source VARCHAR, repository VARCHAR, "
+                "repository_name VARCHAR)")
+    if rows:
+        con.executemany("INSERT INTO repository_list VALUES (?, ?, ?, ?)",
+                        [[r["catalogue"], r["source"], r["repository"], r["repository_name"]] for r in rows])
+    problems = [f"datasets.parquet gives {catalogue} source {source} more than one source_name"
+                for catalogue, source in con.execute(
+                    """SELECT catalogue, source FROM datasets GROUP BY catalogue, source
+                       HAVING count(DISTINCT source_name) > 1 ORDER BY 1, 2""").fetchall()]
+    con.execute("""
+        CREATE TABLE dataset_repositories AS
+        SELECT p.catalogue, p.source, coalesce(m.repository, p.source) AS repository,
+               coalesce(m.repository_name, p.source_name) AS repository_name
+        FROM (SELECT catalogue, source, min(source_name) AS source_name FROM datasets GROUP BY catalogue, source) AS p
+        LEFT JOIN repository_list AS m ON m.catalogue = p.catalogue AND m.source = p.source""")
+    problems += [f"repository {repository} has more than one name ({names}); give its sources one name in "
+                 f"{REPOSITORIES_FILE.name}"
+                 for repository, names in con.execute(
+                     """SELECT repository, string_agg(DISTINCT repository_name, ' / ') FROM dataset_repositories
+                        GROUP BY repository HAVING count(DISTINCT repository_name) > 1 ORDER BY 1""").fetchall()]
+    return problems
+
+
+def build_dataone_access(con, values):
+    """Make the dataone_access table DATASET_INDEX_SQL reads, from {dataset id: access} (dataone_access_values).
+    Raises DataFilesError for a value that is not one of ACCESS_VALUES."""
+    wrong = sorted(dataset_id for dataset_id, access in values.items() if access not in ACCESS_VALUES)
+    if wrong:
+        raise DataFilesError(f"The API cannot start; DataONE access values must be one of {', '.join(ACCESS_VALUES)}: "
+                             + ", ".join(wrong[:10]))
+    con.execute("CREATE TABLE dataone_access (id VARCHAR, access VARCHAR)")
+    if values:
+        con.executemany("INSERT INTO dataone_access VALUES (?, ?)", [[i, a] for i, a in sorted(values.items())])
+
+
+def shown_columns(con):
+    """Return the columns of datasets.parquet the detail returns: every one but HIDDEN_DATASET_COLUMNS and the *_harvested ones."""
+    names = [row[0] for row in con.execute("DESCRIBE datasets").fetchall()]
+    return [name for name in names if name not in HIDDEN_DATASET_COLUMNS and not name.endswith(HARVESTED_SUFFIX)]
+
+
 def prepare_datasets(data):
     """
     Build what the dataset endpoints need, once, when the API starts (after
-    prepare_search, which makes the search_norm macro): the dataset_search
-    and dataset_organism_names tables, a lookup from each other copy's id to
-    the id shown for its group (so a link to any copy finds the dataset),
-    the readable name of each catalogue, and the hand-decided list of
-    datasets whose own licence is set aside (dataset_licences.py). Raises
-    DataFilesError when that list is unreadable or does not fit the data,
-    so the API does not start.
+    prepare_search, which makes the search_norm macro): the repositories of
+    the Catalogue filter and the DataONE access values (both read by the
+    search index), the dataset_search and dataset_organism_names tables, a
+    lookup from each other copy's id to the id shown for its group (so a
+    link to any copy finds the dataset, a DataONE copy of a Lunaris dataset
+    too), the readable name of each repository, the columns the detail
+    returns, and the hand-decided list of datasets whose own licence is set
+    aside (dataset_licences.py). Raises DataFilesError when the repository
+    list or the licence list is unreadable or does not fit the data, so the
+    API does not start.
     """
     con = data.connection
+    try:
+        repositories = read_repositories()
+    except (OSError, ValueError) as error:
+        raise DataFilesError(f"The API cannot start; the repository list cannot be read: {error}") from error
+    problems = build_repositories(con, repositories)
+    if problems:
+        raise DataFilesError("The API cannot start; problems with the repositories:\n  - " + "\n  - ".join(problems))
+    build_dataone_access(con, dataone_access_values())
     con.execute(DATASET_INDEX_SQL)
     con.execute(DATASET_ORGANISMS_SQL)
     data.dataset_copies = dict(con.execute(
-        "SELECT c.id, d.id FROM (SELECT id, unnest(other_copies) AS c FROM lunaris_datasets) AS d").fetchall())
+        "SELECT c.id, d.id FROM (SELECT id, unnest(other_copies) AS c FROM datasets) AS d").fetchall())
     data.dataset_catalogues = dict(con.execute(
-        "SELECT DISTINCT source, source_name FROM lunaris_datasets ORDER BY source").fetchall())
+        "SELECT DISTINCT repository, repository_name FROM dataset_repositories ORDER BY repository").fetchall())
+    data.dataset_columns = shown_columns(con)
     try:
         decisions = dataset_licences.read_hand_decisions()
     except (OSError, ValueError) as error:
@@ -243,7 +386,7 @@ def build_conditions(words, organism, filters):
     if organism:
         conditions["organism"] = (
             "d.id IN (SELECT id FROM dataset_organism_names WHERE name_norm LIKE '% ' || ? || '%')", [organism])
-    for name, column in (("catalogue", "d.source"), ("final_class", "d.final_class"),
+    for name, column in (("catalogue", "s.repository"), ("final_class", "d.final_class"),
                          ("frontend_group", "d.frontend_group"), ("access", "s.access")):
         if filters.get(name):
             conditions[name] = (f"list_contains(CAST(? AS VARCHAR[]), {column})", [filters[name]])
@@ -369,7 +512,7 @@ def dataset_request(data, cursor, query=None, catalogue=None, final_class=None, 
     check_values("frontend_group", frontend_group, FRONTEND_GROUPS)
     check_values("final_class", final_class or [], FINAL_CLASSES)
     check_values("catalogue", catalogue or [], data.dataset_catalogues,
-                 hint="use a value from options.catalogue (a source id such as catalogue.data.gov.bc.ca).")
+                 hint="use a value from options.catalogue (a repository such as catalogue.data.gov.bc.ca).")
     check_values("access", access or [], ACCESS_VALUES)
     species_asked = species_filter(data, cursor, species)
     if year_from is not None and year_to is not None and year_from > year_to:
@@ -460,7 +603,7 @@ def list_datasets(data, query=None, catalogue=None, final_class=None, frontend_g
         "pages": -(-total // page_size),
         "results": results,
         "options": {
-            "catalogue": option_counts(cursor, conditions, "catalogue", "d.source", selected=filters["catalogue"],
+            "catalogue": option_counts(cursor, conditions, "catalogue", "s.repository", selected=filters["catalogue"],
                                        names=data.dataset_catalogues),
             "final_class": option_counts(cursor, conditions, "final_class", "d.final_class",
                                          allowed=FINAL_CLASSES),
@@ -507,11 +650,14 @@ def linked_species(cursor, dataset_id):
 
 def get_dataset(data, dataset_id):
     """
-    Return one dataset with every field, or None for an unknown id. The id
+    Return one dataset with every field but HIDDEN_DATASET_COLUMNS and the
+    harvested text (data.dataset_columns), or None for an unknown id. The id
     of another copy of a dataset gives the copy that is shown, with
-    requested_copy set to the id asked for. species and other_organisms
-    are its organism names, linked to species or not (linked_species),
-    source_check is what the source check found (None when not checked), and
+    requested_copy set to the id asked for (a DataONE copy of a Lunaris
+    dataset gives the Lunaris dataset). species and other_organisms are its
+    organism names, linked to species or not (linked_species), source_check
+    is what the source check found (None when not checked, and always for a
+    DataONE dataset, which the check did not cover), and
     record_licence_set_aside why its own licence is not shown (None unless
     it is on the hand-decided list; see licence_set_aside).
     """
@@ -520,14 +666,16 @@ def get_dataset(data, dataset_id):
     if shown_id is not None:
         requested_copy, dataset_id = dataset_id, shown_id
     cursor = data.cursor()
-    cursor.execute("SELECT * FROM lunaris_datasets WHERE id = ?", [dataset_id])
+    columns = ", ".join('"' + name.replace('"', '""') + '"' for name in data.dataset_columns)
+    cursor.execute(f"SELECT {columns} FROM datasets WHERE id = ?", [dataset_id])
     row = cursor.fetchone()
     if row is None:
         return None
     dataset = dict(zip([column[0] for column in cursor.description], row))
     dataset["requested_copy"] = requested_copy
     dataset["species"], dataset["other_organisms"] = linked_species(cursor, dataset_id)
-    dataset["source_check"] = source_check(cursor, dataset_id)
+    dataset["source_check"] = (source_check(cursor, dataset_id) if dataset["catalogue"] == LUNARIS_CATALOGUE
+                               else None)
     dataset["record_licence_set_aside"] = licence_set_aside(data, dataset_id)
     return dataset
 

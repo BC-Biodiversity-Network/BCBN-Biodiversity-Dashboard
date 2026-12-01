@@ -1,0 +1,5 @@
+catalogue,source,repository,repository_name,note
+DataONE,DRYAD,datadryad.org,Dryad,"Dryad is in both catalogues: DataONE's Dryad records are counted with Lunaris's Dryad (datadryad.org), under the name Lunaris uses."
+DataONE,PANGAEA,pangaea.de,PANGAEA,"PANGAEA is in both catalogues: DataONE's PANGAEA records are counted with Lunaris's PANGAEA (pangaea.de)."
+DataONE,BOREALIS,borealisdata.ca,Borealis (other or unnamed collections),"DataONE gives no Borealis collection, so its Borealis records go with Lunaris's Borealis records that are not in a named institutional collection; Lunaris's 26 institutional collections keep their own options."
+Lunaris,borealisdata.ca,borealisdata.ca,Borealis (other or unnamed collections),"Renamed from Lunaris's 'Borealis (other collections)' so the option also fits DataONE's Borealis records, whose collection is not given."

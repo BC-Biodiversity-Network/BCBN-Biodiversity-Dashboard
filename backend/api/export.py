@@ -22,16 +22,20 @@ number BCBN works out: each species' record count, the same number the list
 shows (asked for by Evan on 2026-11-10). Nothing else BCBN computes (years,
 first and last records, and so on) goes in a file.
 
-    Datasets (9 columns): title, abstract, subjects, creators, published,
-        catalogue, doi, link, licence. title, abstract and subjects as
-        harvested from Lunaris (public, and Lunaris shows them too; Evan,
-        2026-11-10; the harvest took out HTML tags and extra spaces), the
-        subjects joined with " | ", which no harvested subject holds;
-        creators as harvested, joined with "; "; the issued date as stored,
-        the catalogue name the page shows, the DOI when the record's
-        identifier is one (never another kind of id), and the link to the
-        original catalogue the page uses (Lucia's choice of columns,
-        2026-11-10). Then the licence the dataset's detail page shows, by
+    Datasets (10 columns): title, abstract, subjects, creators, published,
+        catalogue, source_name, doi, link, licence. title, abstract and
+        subjects as the page shows them: for Lunaris as harvested (public,
+        and Lunaris shows them too; Evan, 2026-11-10; the harvest took out
+        HTML tags and extra spaces), for DataONE with BCBN's clean-up of
+        formatting marks and garbled characters (markup_clean.py; the
+        original text stays in our data); the subjects joined with " | "
+        (see joined_values); creators joined with "; "; the issued date as
+        stored (never DataONE's added_to_dataone), the catalogue ("Lunaris"
+        or "DataONE"), the repository name the page shows (source_name),
+        the DOI when the record's link is a DOI (never another kind of id),
+        and the link the page uses: the original catalogue's page, or for a
+        DataONE record with no other page its DataONE page (Lucia's choice
+        of columns, 2026-11-10; catalogue and source_name 2026-11-30). Then the licence the dataset's detail page shows, by
         the page's own rule (dataset_licences.py): the record's own
         licences, or when it has none, the ones BCBN found when checking the
         original catalogue in November 2026 (also for the few datasets on
@@ -135,49 +139,58 @@ AREA_LINK_ONCE_LINES = [
 ]
 
 # The columns of each file.
-DATASET_COLUMNS = ["title", "abstract", "subjects", "creators", "published", "catalogue", "doi", "link",
-                   "licence"]
+DATASET_COLUMNS = ["title", "abstract", "subjects", "creators", "published", "catalogue", "source_name", "doi",
+                   "link", "licence"]
 SPECIES_COLUMNS = ["specieskey", "scientific_name", "english_name", "bcsee_status", "records"]
 HEXAGON_COLUMNS = SPECIES_COLUMNS + ["gbif_link"]
 AREA_COLUMNS = SPECIES_COLUMNS + ["taxon_key", "gbif_link"]
 
-# What each dataset row is read from (d is lunaris_datasets, s is
-# dataset_search, whose checked_licences are the source check's): the id,
-# then the values dataset_row takes, in its order.
-DATASET_SQL_COLUMNS = ("d.id, d.title, d.abstract, d.subjects, d.creators, d.issued, d.source_name, d.link, "
-                       "d.link_type, d.licences, s.checked_licences")
+# What each dataset row is read from (d is datasets, s is dataset_search,
+# whose checked_licences are the source check's): the id, then the values
+# dataset_row takes, in its order.
+DATASET_SQL_COLUMNS = ("d.id, d.title, d.abstract, d.subjects, d.creators, d.issued, d.catalogue, d.source_name, "
+                       "d.link, d.link_type, d.licences, s.checked_licences")
 
-# The date of the Lunaris harvest the datasets come from. The API's data
-# files do not store it (lunaris_datasets.parquet has no date), so it is
-# written here, from the harvest folder export_lunaris_datasets.py reads
-# (DEFAULT_HARVEST, exploration/lunaris/harvest_2026_10_20/); a test checks
-# the two still agree. Change both when the datasets are rebuilt from a new
-# harvest.
-LUNARIS_HARVEST_DATE = "2026-10-20"
 
-# Header line 3 of the Datasets file: where the text comes from and what
-# the harvest did to it (checked against the raw XML on 2026-11-10: HTML
-# tags taken out of 762 abstracts and 14 titles, runs of spaces and line
-# breaks made one space in abstracts, titles and 38 subject lists, one
-# description kept per record), and where the licence comes from (the
-# detail page's rule, dataset_licences.py; the export takes HTML tags out
-# of licences, as the page does). "or was wrong" covers the few datasets
-# on the hand-decided list (a dead licence link, or a record "licence" that
-# is not one), whose checked licence is shown; the page's own tip explains
-# each one. "checked against each original catalogue" is the November 2026
-# source check, which covered every dataset the site shows.
-DATASETS_SOURCE_LINE = (
-    f"Source: Lunaris dataset records from our harvest of {LUNARIS_HARVEST_DATE} (HTML tags removed from "
-    "titles and abstracts, extra spaces from titles, abstracts and subjects; one description per record); "
-    "licence: from the Lunaris record, or from the original catalogue where the record has none or was wrong; "
-    "checked against each original catalogue by BCBN in November 2026 (HTML tags removed); "
-    "each row links to the original catalogue")
+def datasets_source_line(info):
+    """
+    Return header line 3 of the Datasets file: where the text comes from
+    and what was done to it, with each catalogue's harvest date from
+    datasets_info.json (info: {catalogue: {"harvest_date": ...}}, read when
+    the API starts), and where the licence comes from.
 
-# How the subjects and licence columns join several values. No harvested
-# subject holds it (checked on 2026-11-10), nor any licence (checked on
-# 2026-11-16), so the list can always be split again; joined_values refuses
-# a value that holds it rather than write a list that cannot be.
+    Lunaris: what our harvest did (checked against the raw XML on
+    2026-11-10: HTML tags taken out of 762 abstracts and 14 titles, runs of
+    spaces and line breaks made one space in abstracts, titles and 38
+    subject lists, one description kept per record). DataONE: BCBN's
+    clean-up of formatting marks (HTML tags and entities, language tags,
+    escaped quotes, Markdown) and garbled characters (markup_clean.py and
+    text_repair.py), the original text kept in our data. The licence is the
+    detail page's (dataset_licences.py; the export takes HTML tags out of
+    licences, as the page does): the record's own, or for Lunaris the one
+    the November 2026 source check found where the record has none or was
+    wrong ("or was wrong" covers the few datasets on the hand-decided
+    list). That check covered the Lunaris datasets only.
+    """
+    lunaris, dataone = info["Lunaris"]["harvest_date"], info["DataONE"]["harvest_date"]
+    return (f"Source: Lunaris dataset records from our harvest of {lunaris} (HTML tags removed from titles and "
+            "abstracts, extra spaces from titles, abstracts and subjects; one description per record) and DataONE "
+            f"dataset records from our harvest of {dataone} (BCBN removed formatting marks and repaired garbled "
+            "characters; the original text is kept in our data); catalogue says which; licence: from the record, "
+            "or for Lunaris records from the original catalogue where the record has none or was wrong, "
+            "checked against each original catalogue by BCBN in November 2026 (HTML tags removed); "
+            "each row links to the original catalogue, or for a DataONE record with no other page to its "
+            "DataONE page")
+
+
+# How the subjects and licence columns join several values. A value never
+# holds the whole separator, so a cell can always be split again on it:
+# joined_values writes " | " inside a value as " / " (one DataONE subject on
+# 2026-11-30: "intertidal zone | flore côtière"). A "|" without the spaces
+# around it (ORNL DAAC writes some keyword lists as "A|B|C") stays as it is,
+# since splitting on " | " leaves it alone.
 LIST_SEPARATOR = " | "
+INNER_SEPARATOR = " / "
 
 # A link the Datasets page follows (isWebLink in datasetText.js), and the
 # start of a DOI written as a link (the export's link for a DOI record).
@@ -311,24 +324,21 @@ def dataset_doi(link, link_type):
 
 
 def joined_values(values):
-    """Return a list of harvested values as one cell, joined with
-    LIST_SEPARATOR, or None for none. Raises ValueError for a value that
-    holds the separator, since the cell could not be split back."""
-    values = list(values or [])
-    for value in values:
-        if LIST_SEPARATOR.strip() in value:
-            raise ValueError(f"a harvested value holds {LIST_SEPARATOR.strip()!r}: {value[:80]!r}")
+    """Return a list of values as one cell, joined with LIST_SEPARATOR, or
+    None for none. A value that holds the whole separator has it written as
+    INNER_SEPARATOR, so the cell can always be split back on LIST_SEPARATOR."""
+    values = [value.replace(LIST_SEPARATOR, INNER_SEPARATOR) for value in (values or [])]
     return LIST_SEPARATOR.join(values) or None
 
 
-def dataset_row(title, abstract, subjects, creators, issued, source_name, link, link_type, licences,
+def dataset_row(title, abstract, subjects, creators, issued, catalogue, source_name, link, link_type, licences,
                 checked_licences, record_licence_set_aside=False):
-    """Return one dataset's row: the 9 columns (see the top of this file),
+    """Return one dataset's row: the 10 columns (see the top of this file),
     from the values DATASET_SQL_COLUMNS reads after the id. Text is written
     as stored, never shortened; the licence is the one the detail page
     shows (dataset_licences.shown_licences), record_licence_set_aside being
     true for a dataset on the hand-decided list."""
-    return [title, abstract, joined_values(subjects), "; ".join(creators or []), issued, source_name,
+    return [title, abstract, joined_values(subjects), "; ".join(creators or []), issued, catalogue, source_name,
             dataset_doi(link, link_type), link if WEB_LINK.match(link or "") else None,
             joined_values(shown_licences(licences, checked_licences, record_licence_set_aside))]
 
@@ -375,7 +385,7 @@ def export_datasets(data, date, query=None, catalogue=None, final_class=None, fr
             for dataset_id, *values in ordered_datasets(cursor, request, DATASET_SQL_COLUMNS)]
     header = [f"BCBN Datasets search results, exported {date}",
               datasets_search_line(data, request),
-              DATASETS_SOURCE_LINE,
+              datasets_source_line(data.datasets_info),
               R_LINE]
     name = file_name("datasets", [" ".join(request["words"])], date)
     return name, csv_text(header, DATASET_COLUMNS, rows)

@@ -32,20 +32,20 @@ cd BCBN-Dashboard
 
 ### 2. Add the data files
 
-The API reads seven data files, and three optional reserve files, that are
+The API reads eight data files, and three optional reserve files, that are
 not in git (`data/` and `*.parquet` are ignored). Ask Lucia for a zip of
-them (about 45 MB). The folder they go in does not exist in a fresh clone,
+them (about 52 MB). The folder they go in does not exist in a fresh clone,
 so create it first:
 
 ```
 mkdir -p backend/data/api
 ```
 
-Then put the files in `backend/data/api/`. The whole folder is about 45 MB,
+Then put the files in `backend/data/api/`. The whole folder is about 52 MB,
 and it is the only part of `backend/data/` the site needs: the rest of
 `backend/data/` (several GB) is pipeline work and is not read by the API.
 
-The seven required files. The API checks at start-up that every one is
+The eight required files. The API checks at start-up that every one is
 there and has the columns it reads; if any is missing or wrong, it refuses
 to start and lists every problem.
 
@@ -53,9 +53,10 @@ to start and lists every problem.
 | --- | --- | --- |
 | `species_hex.parquet` | 37 MB | `build_species_tables.py`, on the server in `~/bcbn/data/gbif_tables/species_merged/` |
 | `species_card_gbif.parquet` | 3.6 MB | `build_species_tables.py`, same folder |
-| `lunaris_datasets.parquet` | 3.4 MB | `backend/pipeline/lunaris/export_lunaris_datasets.py`, run on the Mac from the filter 3 union table (see "The Lunaris datasets API") |
+| `datasets.parquet` | 9.9 MB | `backend/pipeline/build_api_datasets.py`, run on the Mac: the Lunaris and DataONE datasets merged (from `data/lunaris_export/` and the DataONE export), written to `backend/data/api_build/` and copied here (see "DataONE datasets in the API") |
 | `bcsee_status_by_gbif_species.parquet` | 1.2 MB | `build_bcsee_status_display.py --key-merge` (see "BCSEE statuses on the species cards") |
-| `dataset_species_links.parquet` | 260 KB | `backend/pipeline/lunaris/export_dataset_species_links.py`, run after `match_dataset_species.py`; the links between datasets and species |
+| `dataset_species_links.parquet` | 600 KB | `backend/pipeline/build_api_datasets.py`, same folder: the Lunaris links (`export_dataset_species_links.py`) and the DataONE ones merged; the links between datasets and species |
+| `datasets_info.json` | 1 KB | `backend/pipeline/build_api_datasets.py`, same folder: each catalogue's harvest date and dataset count |
 | `dataset_source_checks.parquet` | 110 KB | `backend/pipeline/lunaris/export_dataset_source_checks.py`; what the November 2026 source check found for each dataset (access and licences) |
 | `download_info.json` | 12 KB | `build_dwca_tables.py`, on the server in `~/bcbn/data/gbif_tables/`; the GBIF download DOI to cite |
 
@@ -117,7 +118,7 @@ All are optional environment variables:
   (`frontend/vite.config.js`). The default is `http://127.0.0.1:8000`. If the
   API runs on another port, start the front end with, for example,
   `BCBN_API_DEV_URL=http://127.0.0.1:8001 npm run dev`.
-- `BCBN_API_DATA_DIR`: the folder with the data files (the seven required
+- `BCBN_API_DATA_DIR`: the folder with the data files (the eight required
   ones and the optional reserve files; see "2. Add the data files"), if not
   `backend/data/api/`. Set it when starting the API, for example
   `BCBN_API_DATA_DIR=~/bcbn-data ../.venv/bin/python -m uvicorn api.main:app --port 8000`.
@@ -863,7 +864,7 @@ Python dependencies: `duckdb`, `geopandas`, `shapely`, `requests`, `pandas`, `op
 ## Running the species API
 
 Species search and the species cards come from a small API in `backend/api/`
-(FastAPI and DuckDB). How to install and start it, the seven data files it
+(FastAPI and DuckDB). How to install and start it, the eight data files it
 needs and the three optional reserve files, and where they come from, and its settings are in "Running the website
 locally" near the top. Its tests need pytest, which the server does not, so
 install `backend/requirements-dev.txt` (the API's list plus pytest and httpx) first,
@@ -1239,7 +1240,62 @@ start of the abstract (`abstract_preview`).
 
 `GET /api/datasets/{id}` returns one dataset with every column, including
 its location. The id of another copy gives the copy shown, with
-`requested_copy` set. Any other id gives 404.
+`requested_copy` set. Any other id gives 404. `GET /api/dataset?id=<id>`
+gives the same answer; use it for ids a path cannot carry, such as
+DataONE's URL ids with `//` in them.
+
+### DataONE datasets in the API
+
+Since 2026-11-30 the API serves the Lunaris and DataONE datasets together
+from `datasets.parquet` (step 2 of adding DataONE; the front end is not
+changed yet). The old files are kept in `backend/data/api/` as
+`lunaris_datasets_before_dataone_2026-11-30.parquet` and
+`dataset_species_links_before_dataone_2026-11-30.parquet`.
+
+- **Catalogue.** Every dataset has `catalogue` (`Lunaris` or `DataONE`),
+  `source` and `source_name` (the repository it came from), `link` and
+  `link_type` (`doi`, `url`, or `dataone_page` for a DataONE record with no
+  other page). `other_copies` lists every other copy in full: `id`,
+  `source`, `source_name`, `link`, `link_type` and `catalogue`; a DataONE
+  copy of a Lunaris dataset links to its own DataONE page. The id of any
+  copy opens the dataset shown.
+- **DataONE fields.** The list and the detail also give `added_to_dataone`
+  (when the record was added to DataONE; never used for the year filter or
+  the sort, which use `issued` only), `text_repaired`, `licence_class`,
+  `boxes_not_listed` and `boxes_not_listed_extent` (null on Lunaris
+  rows). The `*_harvested` columns (the text before BCBN's clean-up),
+  `markup_cleaned`, `copy_rule`, `access_restricted` and
+  `access_restricted_source` stay in the data file but are never returned
+  (`HIDDEN_DATASET_COLUMNS` in `datasets.py`).
+- **Access.** Lunaris datasets keep their access value as before. DataONE
+  datasets have none: they are neither open nor restricted, and the access
+  filter leaves them out (DataONE's `access_restricted` is not used yet).
+  To give them values later, return `{dataset id: "open" or "restricted"}`
+  from `dataone_access_values()` in `backend/api/datasets.py` (for example
+  read from a CSV); nothing else needs to change.
+- **Source check.** The November 2026 source check covered the Lunaris
+  datasets only, so `source_check` and the checked licences are given for
+  Lunaris datasets only, and a source check row for a dataset that is not
+  a Lunaris dataset stops the API.
+- **Catalogue filter.** The `catalogue` option is one value per
+  repository across both catalogues. A repository in both is counted
+  once, by the mapping in `backend/api/dataset_repositories.csv`
+  (columns `catalogue`, `source`, `repository`, `repository_name`,
+  `note`): DataONE's `DRYAD` goes with Lunaris's `datadryad.org`,
+  `PANGAEA` with `pangaea.de`, and `BOREALIS` with Lunaris's
+  `borealisdata.ca`, named "Borealis (other or unnamed collections)"
+  since DataONE does not say which Borealis collection a record is in
+  (Lunaris's 26 named Borealis collections keep their own options). Every
+  other source is its own option, under its `source_name`. The mapping is
+  a proposal from 2026-11-30, waiting for Lucia's review. The API refuses
+  to start if one repository would get two names.
+- **Start-up checks.** Besides the columns, the API refuses to start if a
+  `catalogue` is not `Lunaris` or `DataONE`, a `link_type` is not one it
+  knows, an `other_copies` entry lacks one of its six fields or has an
+  unknown catalogue or link type, or `datasets_info.json` is missing or
+  does not give both harvest dates as YYYY-MM-DD.
+- **Species.** The species card's dataset count and the `species=` filter
+  count DataONE datasets as well, through the merged links.
 
 `GET /api/export/datasets` gives the same list as a CSV file (see "The CSV
 downloads" below).
@@ -1271,15 +1327,20 @@ work out goes in.
   `rank_card` and `cell_species` with no page limit), so a download always
   matches its list, leaves out the species `sensitive.py` hides (none for
   now), and gets the list's 400 or 404 answer for a bad request.
-- **Columns.** The Datasets file has exactly 9 columns, in this order:
-  `title`, `abstract`, `subjects`, `creators`, `published`, `catalogue`,
-  `doi`, `link` (Lucia's choice, 2026-11-10), then `licence` (steering
+- **Columns.** The Datasets file has exactly 10 columns, in this order:
+  `title`, `abstract`, `subjects`, `creators`, `published`, `catalogue`
+  (`Lunaris` or `DataONE`, since 2026-11-30), `source_name` (the
+  repository; until 2026-11-30 this was what `catalogue` held), `doi`,
+  `link` (Lucia's choice, 2026-11-10), then `licence` (steering
   committee, 2026-11-13). `title`,
-  `abstract`, `subjects` and `creators` are as harvested. Creators are
-  joined with `; `; subjects with ` | `, which no harvested subject holds
-  (the code refuses a value that does, rather than write a cell that
-  cannot be split again; `;` would not do, as 36 records have a subject
-  with one in it). Text is never shortened: on the 2026-11-10 data the
+  `abstract`, `subjects` and `creators` are as harvested (for DataONE,
+  after BCBN's clean-up). Creators are
+  joined with `; `; subjects with ` | `. No Lunaris subject holds ` | `,
+  but one DataONE subject does (an OBIS record), and 35 ORNL DAAC records
+  have a bare `|` as a subject; a ` | ` inside a value is written as
+  ` / ` so the cell can still be split (a proposal from 2026-11-30,
+  waiting for Lucia's decision); `;` would not do, as 36 records have a
+  subject with one in it). Text is never shortened: on the 2026-11-10 data the
   longest abstract is 15,967 characters and the longest subjects cell
   21,851, under Excel's 32,767. "As harvested" means as our 2026-10-20
   harvest stored it: it took HTML tags out of 762 abstracts and 14 titles,
@@ -1289,10 +1350,14 @@ work out goes in.
   Header line 3 of the Datasets file says so in short: `Source: Lunaris
   dataset records from our harvest of 2026-10-20 (HTML tags removed from
   titles and abstracts, extra spaces from titles, abstracts and subjects;
-  one description per record); licence: from the Lunaris record, or from
-  the original catalogue where the record has none or was wrong; checked
-  against each original catalogue by BCBN in November 2026 (HTML tags
-  removed); each row links to the original catalogue`.
+  one description per record) and DataONE dataset records from our harvest
+  of 2026-11-18 (BCBN removed formatting marks and repaired garbled
+  characters; the original text is kept in our data); catalogue says which;
+  licence: from the record, or for Lunaris records from the original
+  catalogue where the record has none or was wrong, checked against each
+  original catalogue by BCBN in November 2026 (HTML tags removed); each row
+  links to the original catalogue, or for a DataONE record with no other
+  page to its DataONE page`.
   `licence` is what the Licence row of the dataset's detail page shows, by
   the page's own rule (`backend/api/dataset_licences.py` follows
   `readLicence` and `shownLicences` in `frontend/src/datasetText.js`, which
@@ -1300,7 +1365,9 @@ work out goes in.
   `backend/tests/test_dataset_licences.py` runs both with node and jsdom
   and checks they agree, on made-up entries and, where the real data is
   in `backend/data/api`, on every shown dataset: all 3,578 on
-  2026-11-17). The record's own rights entries come first; only
+  2026-11-17, all 7,018 with DataONE on 2026-11-30; the one difference is
+  that the page cuts a licence given only as a long URI to 90 characters,
+  where the CSV keeps it whole, which happens in 90 DataONE records). The record's own rights entries come first; only
   when it has no licence does the page (and the file) use the licences
   the November 2026 source check found (`dataset_source_checks.parquet`;
   112 records on 2026-11-16, 3,452 use their own, 14 have none and the
@@ -1343,12 +1410,12 @@ work out goes in.
   (no record had more than one on 2026-11-16, and none holds `|`).
   The records' other harvested fields (publisher, the DataCite place
   names, boxes and points, the raw rights list, the OAI identifier) are
-  not exported. The API's
-  data files do not store the harvest date, so it is written in
-  `backend/api/export.py` (`LUNARIS_HARVEST_DATE`), and a test checks it
-  against the harvest folder `export_lunaris_datasets.py` reads
-  (`DEFAULT_HARVEST`); change both when the datasets are rebuilt from a
-  new harvest. The source
+  not exported. Header line 3 names both harvest dates, Lunaris's and
+  DataONE's, read from `datasets_info.json` (which `build_api_datasets.py`
+  writes from the harvest folders), and says that BCBN removed formatting
+  marks and repaired garbled characters in the DataONE text, the original
+  text being kept in our data. The file starts with a UTF-8 byte order
+  mark, so Excel shows accents such as "Exnerová" correctly. The source
   records also have fields the data file does not keep (publication year,
   resource type, contributors, affiliations, related items, translated
   titles); there is no language field, only `xml:lang` on some texts.

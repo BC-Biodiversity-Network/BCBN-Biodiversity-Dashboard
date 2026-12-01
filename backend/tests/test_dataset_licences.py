@@ -137,6 +137,18 @@ console.log(JSON.stringify(written))
 
 
 @pytest.mark.skipif(not NODE_WITH_JSDOM, reason="needs node and the front end's packages")
+def test_a_licence_cut_by_the_page_is_told_from_a_different_one():
+    """cut_by_the_page accepts the page's 90-character cut of a long URI,
+    with or without its link, and nothing else."""
+    text = "To the extent possible under law, the publisher has waived all rights " * 2
+    link = "https://example.org/" + "a" * 100
+    assert cut_by_the_page(text, text[:60] + "...")
+    assert cut_by_the_page(link, link[:80] + "... (" + link + ")")
+    assert not cut_by_the_page(text, "Another licence...")
+    assert not cut_by_the_page(text, text)
+    assert not same_licences([text], [text[:60] + "...", "CC-BY 4.0"])
+
+
 def test_the_licences_match_the_detail_page_run_by_node(tmp_path):
     """The page's shownLicences on each entry (alone, and as a record's own
     list with a checked list, with and without the record set aside) gives
@@ -161,7 +173,7 @@ def test_the_licences_match_the_detail_page_run_by_node(tmp_path):
 
 # The real data, which is not committed: these tests are skipped without it.
 REAL_DATA = Path(__file__).resolve().parents[1] / "data" / "api"
-HAS_REAL_DATA = (REAL_DATA / "lunaris_datasets.parquet").is_file()
+HAS_REAL_DATA = (REAL_DATA / "datasets.parquet").is_file()
 
 # The real hand-decided list (the conftest fixture points the API elsewhere).
 REAL_LIST = Path(api.dataset_licences.__file__).resolve().parent / "licence_hand_decisions.csv"
@@ -174,24 +186,51 @@ def real_cases():
     con = duckdb.connect()
     rows = con.execute(f"""
         SELECT d.id, d.licences, s.licences
-        FROM '{REAL_DATA / "lunaris_datasets.parquet"}' AS d
+        FROM '{REAL_DATA / "datasets.parquet"}' AS d
         LEFT JOIN '{REAL_DATA / "dataset_source_checks.parquet"}' AS s ON s.dataset_id = d.id
         ORDER BY d.id""").fetchall()
     con.close()
     return [(dataset_id, own, checked, dataset_id in decisions) for dataset_id, own, checked in rows]
 
 
+def cut_by_the_page(mine, theirs):
+    """Return True when the page's licence (theirs) is the CSV's (mine) cut
+    short. A licence with only a URI has no full text on the page, only its
+    name shortened to 90 characters with "...", followed by the link when
+    the URI is a web address; the CSV keeps the whole URI. Only DataONE
+    records have such long URI-only licences (90 records on 2026-11-30)."""
+    # Take the link off the page's text when the CSV's text is that link.
+    label = theirs.removesuffix(f" ({mine})")
+    # What is left must be the start of the CSV's text, cut with "...".
+    return label.endswith("...") and mine.startswith(label[:-3]) and len(label) - 3 < len(mine)
+
+
+def same_licences(mine, theirs):
+    """Return True when the CSV's licences (mine) and the page's (theirs)
+    are the same, each one equal or cut short by the page (cut_by_the_page)."""
+    return len(mine) == len(theirs) and all(m == t or cut_by_the_page(m, t) for m, t in zip(mine, theirs))
+
+
 @pytest.mark.skipif(not (NODE_WITH_JSDOM and HAS_REAL_DATA), reason="needs node, jsdom and the real data")
 def test_the_page_and_the_csv_agree_on_every_real_dataset(tmp_path):
-    """On every dataset the site shows (3,578 on 2026-11-17), with the real
-    hand-decided list, the page's rule and this file give the same
-    licences."""
+    """On every dataset the site shows (3,578 Lunaris on 2026-11-17; 7,018
+    with DataONE on 2026-11-30), with the real hand-decided list, the page's
+    rule and this file give the same licences, except that the page cuts a
+    long URI-only licence to 90 characters (cut_by_the_page; DataONE only),
+    where the CSV keeps it whole."""
     cases = real_cases()
     page = page_licences(tmp_path, [[own, checked, set_aside] for _, own, checked, set_aside in cases])
     csv = [shown_licences(own, checked, set_aside) for _, own, checked, set_aside in cases]
-    differ = [case[0] for case, mine, theirs in zip(cases, csv, page) if mine != theirs]
+    differ = [case[0] for case, mine, theirs in zip(cases, csv, page) if not same_licences(mine, theirs)]
     assert differ == []
-    assert len(cases) >= 3578 and sum(case[3] for case in cases) == 9
+    # Every Lunaris dataset is exactly the same: the cut is only in DataONE records.
+    cut = {case[0] for case, mine, theirs in zip(cases, csv, page) if mine != theirs}
+    con = duckdb.connect()
+    lunaris = {row[0] for row in con.execute(
+        f"SELECT id FROM '{REAL_DATA / 'datasets.parquet'}' WHERE catalogue = 'Lunaris'").fetchall()}
+    con.close()
+    assert cut and not cut & lunaris
+    assert len(cases) >= 7018 and sum(case[3] for case in cases) == 9
 
 
 @pytest.mark.skipif(not HAS_REAL_DATA, reason="needs the real data")
@@ -200,7 +239,7 @@ def test_the_real_list_fits_the_real_data():
     gives, and has a checked licence, which is what the CSV now writes."""
     decisions = read_hand_decisions(REAL_LIST)
     con = duckdb.connect()
-    con.execute(f"CREATE VIEW lunaris_datasets AS SELECT * FROM '{REAL_DATA / 'lunaris_datasets.parquet'}'")
+    con.execute(f"CREATE VIEW datasets AS SELECT * FROM '{REAL_DATA / 'datasets.parquet'}'")
     con.execute(f"CREATE VIEW dataset_source_checks AS SELECT * FROM "
                 f"'{REAL_DATA / 'dataset_source_checks.parquet'}'")
     assert hand_decision_problems(con.cursor(), decisions) == []

@@ -9,7 +9,7 @@ Where each part comes from:
         merge (so every count is by specieskey after the merge)
     conservation status and English name
         bcsee_status_by_gbif_species.parquet, joined on gbif_species_key
-    the Lunaris datasets that mention the species
+    the datasets (Lunaris and DataONE) that mention the species
         dataset_species_links.parquet (see datasets.py): how many datasets
         of the default group (bc_data, as the Datasets page shows by
         default) have a name linked to it
@@ -166,14 +166,14 @@ def bcsee_block(row, includes_without_status, source):
 
 
 def mentioning_datasets(cursor, card_key):
-    """Return how many Lunaris datasets of the default front end group
+    """Return how many datasets (Lunaris and DataONE) of the default front end group
     (DATASET_DEFAULT_FRONTEND_GROUPS) have a name linked to the species,
     with that group: {"count": N, "frontend_group": [...]}. The Datasets
     page filtered to the species shows the same datasets."""
     groups = list(DATASET_DEFAULT_FRONTEND_GROUPS)
     count = cursor.execute(
         """SELECT count(DISTINCT l.dataset_id)
-           FROM dataset_species_links AS l JOIN lunaris_datasets AS d ON d.id = l.dataset_id
+           FROM dataset_species_links AS l JOIN datasets AS d ON d.id = l.dataset_id
            WHERE l.specieskey = ? AND list_contains(CAST(? AS VARCHAR[]), d.frontend_group)""",
         [card_key, groups]).fetchone()[0]
     return {"count": count, "frontend_group": groups}
@@ -269,7 +269,7 @@ def build_species_card(data, key):
         "image": card_image(row),
         "top_datasets": row["top_datasets"] or [],
         "bcsee": bcsee_block(row, data.bcsee_includes_without_status, source),
-        # The Lunaris datasets that mention the species (not the GBIF
+        # The datasets (Lunaris and DataONE) that mention the species (not the GBIF
         # datasets of its records, which are in records.n_datasets).
         "mentioned_in_datasets": mentioning_datasets(cursor, card_key),
     }

@@ -23,12 +23,12 @@ from fastapi.testclient import TestClient
 
 import api.cells
 import api.ranks
-from api.export import (BOM, DATASET_COLUMNS, DATASETS_SOURCE_LINE, LIST_SEPARATOR, LUNARIS_HARVEST_DATE,
-                        download_date, export_date, file_name, joined_values, km2_text, one_line)
+from api.export import (BOM, DATASET_COLUMNS, LIST_SEPARATOR, datasets_source_line, download_date, export_date,
+                        file_name, joined_values, km2_text, one_line)
 from api.gbif_links import gbif_cell_search_url, to_fixed
 from api.main import create_app
 from api.settings import Settings
-from conftest import DATASETS_SQL, write_test_data
+from conftest import DATASETS_INFO, DATASETS_SQL, write_test_data
 from frontend_node import NODE_READY, front_end_module, run_node
 
 CELL_A = "872800b30ffffff"
@@ -155,19 +155,23 @@ def test_the_datasets_file(client):
     assert header[1] == '# Search: words "eagle"; BC data only; sorted by relevance'
     assert header[2] == ("# Source: Lunaris dataset records from our harvest of 2026-10-20 (HTML tags "
                          "removed from titles and abstracts, extra spaces from titles, abstracts and subjects; "
-                         "one description per record); licence: from the Lunaris record, or from the original "
-                         "catalogue where the record has none or was wrong; checked against each original "
-                         "catalogue by BCBN in November 2026 (HTML tags removed); each row links to the original "
-                         "catalogue")
+                         "one description per record) and DataONE dataset records from our harvest of 2026-11-18 "
+                         "(BCBN removed formatting marks and repaired garbled characters; the original text is "
+                         "kept in our data); catalogue says which; licence: from the record, or for Lunaris "
+                         "records from the original catalogue where the record has none or was wrong, checked "
+                         "against each original catalogue by BCBN in November 2026 (HTML tags removed); each row "
+                         "links to the original catalogue, or for a DataONE record with no other page to its "
+                         "DataONE page")
     assert "rights" not in header[2]
     assert len(header) == 4
-    assert columns == ["title", "abstract", "subjects", "creators", "published", "catalogue", "doi", "link",
-                       "licence"]
+    assert columns == ["title", "abstract", "subjects", "creators", "published", "catalogue", "source_name", "doi",
+                       "link", "licence"]
     assert rows[0] == {"title": "Bald Eagle nest survey",
                        "abstract": "Nest locations of Haliaeetus leucocephalus on the coast.",
                        "subjects": "Birds | Raptors",
                        "creators": "SBOT Requests;  Blackburn, Ian ; SBOT Requests",
-                       "published": "2020-05-01", "catalogue": "BC Data Catalogue", "doi": "",
+                       "published": "2020-05-01", "catalogue": "Lunaris", "source_name": "BC Data Catalogue",
+                       "doi": "",
                        "link": "https://catalogue.data.gov.bc.ca/dataset/eagle-nests",
                        "licence": "Open Government Licence - British Columbia "
                                   "(https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc)"}
@@ -179,15 +183,32 @@ def test_the_datasets_file(client):
         f'attachment; filename="bcbn_datasets_eagle_{export_date()}.csv"')
 
 
-def test_the_harvest_date_is_the_one_the_datasets_were_built_from():
-    """The date header line 3 names is the date of the harvest folder the
-    pipeline step that writes lunaris_datasets.parquet reads (the data file
-    does not store it), so the two cannot drift apart unnoticed."""
-    script = (Path(__file__).parent.parent / "pipeline" / "lunaris" / "export_lunaris_datasets.py").read_text()
-    folder = re.search(r'^DEFAULT_HARVEST = "exploration/lunaris/harvest_(\d{4})_(\d{2})_(\d{2})/', script, re.M)
-    assert folder, "DEFAULT_HARVEST no longer names a dated harvest folder"
-    assert LUNARIS_HARVEST_DATE == "-".join(folder.groups())
-    assert f"our harvest of {LUNARIS_HARVEST_DATE} " in DATASETS_SOURCE_LINE
+def test_the_harvest_dates_come_from_datasets_info():
+    """Header line 3 names each catalogue's harvest date as datasets_info.json
+    gives it (written by build_api_datasets.py from the harvest folders), so
+    no date is written into the API's code."""
+    info = {"Lunaris": {"harvest_date": "2027-01-02"}, "DataONE": {"harvest_date": "2027-03-04"}}
+    line = datasets_source_line(info)
+    assert "Lunaris dataset records from our harvest of 2027-01-02 " in line
+    assert "DataONE dataset records from our harvest of 2027-03-04 " in line
+    assert "BCBN removed formatting marks and repaired garbled characters" in line
+    assert datasets_source_line(DATASETS_INFO["catalogues"]).count("2026-") == 2
+
+
+def test_dataone_rows_have_their_catalogue_repository_and_links(client):
+    """A DataONE row says DataONE and its repository; its link is its DOI, its source page, or its
+    DataONE page (the link column holds any web link, the doi column only a DOI); no date when it has none,
+    even with added_to_dataone; its own licence (the source check never covers it)."""
+    _, _, _, rows = download(client, "/api/export/datasets", frontend_group="pending", sort="title")
+    by_title = {row["title"]: row for row in rows}
+    willow = by_title["Willow leaf traits"]
+    assert (willow["catalogue"], willow["source_name"], willow["doi"], willow["published"]) == (
+        "DataONE", "Dryad Digital Repository", "10.5061/dryad.willow", "")
+    assert willow["licence"] == "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication"
+    stream = by_title["Stream invertebrates of the Fraser basin"]
+    assert stream["link"].startswith("https://search.dataone.org/view/https%3A%2F%2Fpasta") and stream["doi"] == ""
+    assert by_title["Kelp canopy surveys in Barkley Sound"]["link"] == "http://lod.bco-dmo.org/id/dataset/1"
+    assert by_title["Golden eagle tracking worldwide"]["catalogue"] == "Lunaris"
 
 
 def test_the_rank_file(client):
@@ -463,19 +484,21 @@ TRICKY_CELLS = {
 }
 
 
-def test_the_datasets_file_has_exactly_the_9_columns_chosen(client):
-    """Exactly title, abstract, subjects, creators, published, catalogue,
-    doi and link, in that order (Lucia, 2026-11-10), then licence (asked for
-    at the steering committee on 2026-11-13), and nothing else, so none of
-    the record's other fields (publisher, places, boxes, points, the raw
-    rights list, its id) and none of our own (class, organisms, looked-up
-    places, checked access) is a column."""
+def test_the_datasets_file_has_exactly_the_10_columns_chosen(client):
+    """Exactly title, abstract, subjects, creators, published, doi and link
+    (Lucia, 2026-11-10), catalogue and source_name (2026-11-30), then
+    licence (asked for at the steering committee on 2026-11-13), and
+    nothing else, so none of the record's other fields (publisher, places,
+    boxes, points, the raw rights list, its id, the harvested text) and
+    none of our own (class, organisms, looked-up places, checked access,
+    added to DataONE) is a column."""
     _, header, columns, _ = download(client, "/api/export/datasets")
     assert columns == DATASET_COLUMNS == ["title", "abstract", "subjects", "creators", "published", "catalogue",
-                                          "doi", "link", "licence"]
+                                          "source_name", "doi", "link", "licence"]
     for left_out in ("publisher", "places", "boxes", "points", "rights", "lunaris_id", "final_class",
                      "frontend_group", "organisms", "looked_up_places", "location_type", "mappable", "access",
-                     "licences", "checked_licences", "copy_count"):
+                     "licences", "checked_licences", "copy_count", "title_harvested", "added_to_dataone",
+                     "access_restricted", "text_repaired"):
         assert left_out not in columns
     assert len(header) == 4
 
@@ -525,15 +548,15 @@ def test_the_tricky_record_reads_back_unchanged_with_pandas(tmp_path):
 
 
 def test_lists_are_joined_so_they_can_be_split_again():
-    """The subjects cell is joined with " | ", and a value holding "|" is
-    refused rather than written as a cell that cannot be split back."""
+    """The subjects cell is joined with " | ". A value holding the whole
+    separator has it written " / " (one DataONE subject does), so the cell
+    can still be split back; a "|" with no spaces (ORNL DAAC's "A|B|C")
+    stays as it is, since splitting on " | " leaves it alone."""
     assert LIST_SEPARATOR == " | "
     assert joined_values(["a, b", "c; d"]) == "a, b | c; d"
     assert joined_values([]) is None and joined_values(None) is None
-    with pytest.raises(ValueError):
-        joined_values(["a | b"])
-    with pytest.raises(ValueError):
-        joined_values(["a|b"])
+    assert joined_values(["intertidal zone | flore côtière", "x"]) == "intertidal zone / flore côtière | x"
+    assert joined_values(["ALBEDO|AVHRR", "y"]).split(LIST_SEPARATOR) == ["ALBEDO|AVHRR", "y"]
 
 
 

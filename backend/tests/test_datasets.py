@@ -1,18 +1,21 @@
-"""Tests for the Lunaris dataset endpoints (api/datasets.py): the list's
-keyword search, sort, filters, paging and option counts, the detail by id
-(including another copy's id and an id with a slash), the errors, and the
-start-up checks on the dataset file. The test datasets are described at
-the top of conftest.py."""
+"""Tests for the dataset endpoints (api/datasets.py), Lunaris and DataONE
+datasets together: the list's keyword search, sort, filters, paging and
+option counts, the detail by id (including another copy's id, an id with a
+slash, and ids given as ?id= with "//" or braces), the fields left out, the
+access of DataONE datasets, the repositories of the Catalogue filter, the
+errors, and the start-up checks on the dataset file. The test datasets are
+described at the top of conftest.py."""
 
 import pytest
 
 from fastapi.testclient import TestClient
 
+import api.datasets
 from api.datasets import PREVIEW_LENGTH, preview
 from api.db import DataFilesError, open_data
 from api.main import create_app
 from api.settings import Settings
-from conftest import DATASETS_SQL, write_test_data
+from conftest import DATASETS_INFO, DATASETS_SQL, LINKS_SQL, LUNARIS_SQL, write_test_data
 
 EAGLE_NESTS = "oai:catalogue.data.gov.bc.ca:eagle-nests"
 SALMON = "oai:catalogue.hakai.org:salmon"
@@ -20,6 +23,12 @@ FOREST = "oai:catalogue.data.gov.bc.ca:forest-plots"
 BEAGLE = "oai:canwin-datahub.ad.umanitoba.ca:beagle"
 GOLDEN = "oai:datadryad.org:doi:10.5061/dryad.golden"
 COPY = "oai:open.canada.ca:eagle-copy"
+# The DataONE datasets (all pending) and the DataONE copy of SALMON.
+KELP = "sha256:kelp"
+STREAM = "https://pasta.lternet.edu/package/metadata/eml/edi/1014/1"
+OCEAN = "{0B421D34-F76B-4E5B-9FDF-679E8C57C5A3}"
+WILLOW = "sha256:willow"
+SALMON_COPY = "sha256:salmon-copy"
 
 
 def ids(response):
@@ -73,7 +82,7 @@ def test_filters_take_several_values(client):
                                                    "final_class": "bc_and_outside_canada"})
     assert ids(response) == [FOREST]
     response = client.get("/api/datasets", params={"frontend_group": "pending"})
-    assert ids(response) == [GOLDEN, BEAGLE]
+    assert ids(response) == [GOLDEN, BEAGLE, KELP, OCEAN, STREAM, WILLOW]
 
 
 def test_option_counts_leave_out_their_own_filter(client):
@@ -154,6 +163,11 @@ def test_a_blank_query_lists_everything(client):
     assert ids(client.get("/api/datasets", params={"q": " "})) == [SALMON, EAGLE_NESTS, FOREST]
 
 
+def lunaris_links():
+    """Return the test species links of the Lunaris datasets only, for test data with only LUNARIS_SQL."""
+    return f"SELECT * FROM ({LINKS_SQL}) WHERE dataset_id LIKE 'oai:%'"
+
+
 # --- Sort --------------------------------------------------------------------
 
 BOTH = {"frontend_group": ["bc_data", "pending"]}
@@ -168,12 +182,13 @@ def test_the_default_sort_is_newest_without_a_search_and_relevance_with_one(clie
 
 
 @pytest.mark.parametrize("sort, expected", [
-    ("newest", [SALMON, GOLDEN, EAGLE_NESTS, BEAGLE, FOREST]),
-    ("oldest", [BEAGLE, EAGLE_NESTS, GOLDEN, SALMON, FOREST]),
-    ("title", [EAGLE_NESTS, BEAGLE, FOREST, GOLDEN, SALMON]),
+    ("newest", [SALMON, GOLDEN, EAGLE_NESTS, BEAGLE, KELP, OCEAN, STREAM, FOREST, WILLOW]),
+    ("oldest", [OCEAN, KELP, BEAGLE, EAGLE_NESTS, GOLDEN, SALMON, STREAM, FOREST, WILLOW]),
+    ("title", [EAGLE_NESTS, BEAGLE, FOREST, GOLDEN, KELP, OCEAN, SALMON, STREAM, WILLOW]),
 ])
 def test_each_sort(client, sort, expected):
-    """Newest and oldest by the issued date, no date always last; title A to Z ignoring case."""
+    """Newest and oldest by the issued date, no date always last (in id order: a DataONE record with
+    added_to_dataone but no issued date too); title A to Z ignoring case; both catalogues in one list."""
     assert ids(client.get("/api/datasets", params={**BOTH, "sort": sort})) == expected
 
 
@@ -198,7 +213,8 @@ def test_the_title_sort_puts_letters_then_numbers_then_the_rest(tmp_path, titles
     length of number too, then A to Z), then anything else. An opening "[", "(" or quote mark is
     skipped first, so "[Draft] Alpha" sorts under D and "( 2019 ) Survey" with the numbers."""
     cases = " ".join(f"WHEN id LIKE '%{end}' THEN '{title}'" for end, title in titles.items())
-    write_test_data(tmp_path, datasets_sql=f"SELECT * REPLACE (CASE {cases} END AS title) FROM ({DATASETS_SQL})")
+    write_test_data(tmp_path, datasets_sql=f"SELECT * REPLACE (CASE {cases} END AS title) FROM ({LUNARIS_SQL})",
+                    links_sql=lunaris_links())
     with TestClient(create_app(Settings(data_dir=tmp_path))) as titled:
         assert ids(titled.get("/api/datasets", params={**BOTH, "sort": "title"})) == expected
 
@@ -206,7 +222,7 @@ def test_the_title_sort_puts_letters_then_numbers_then_the_rest(tmp_path, titles
 def test_ties_are_broken_by_id(tmp_path):
     """Datasets with the same issued date and title come in id order, so paging is stable."""
     write_test_data(tmp_path, datasets_sql=f"SELECT * REPLACE ('2020-01-01' AS issued, 'Same' AS title) "
-                                           f"FROM ({DATASETS_SQL})")
+                                           f"FROM ({LUNARIS_SQL})", links_sql=lunaris_links())
     with TestClient(create_app(Settings(data_dir=tmp_path))) as same:
         for sort in ["newest", "oldest", "title"]:
             assert ids(same.get("/api/datasets", params={**BOTH, "sort": sort})) == sorted(
@@ -229,7 +245,7 @@ def test_all_years_ignore_the_query_and_filters_but_follow_the_front_end_groups(
     """The placeholders' range is every dataset the page can show: bc_data only, or with pending too."""
     narrowed = {"q": "eagle", "catalogue": ["catalogue.data.gov.bc.ca"], "year_from": 2020, "year_to": 2020}
     for params, expected in [({}, {"first": 2020, "last": 2022}), (narrowed, {"first": 2020, "last": 2022}),
-                             (BOTH, {"first": 2019, "last": 2022}), ({**BOTH, **narrowed}, {"first": 2019, "last": 2022})]:
+                             (BOTH, {"first": 2010, "last": 2022}), ({**BOTH, **narrowed}, {"first": 2010, "last": 2022})]:
         answer = client.get("/api/datasets", params=params).json()
         assert answer["options"]["published"]["all_years"] == expected
     assert ids(client.get("/api/datasets", params=narrowed)) == [EAGLE_NESTS]
@@ -385,6 +401,166 @@ def test_an_unknown_frontend_group_is_refused(tmp_path):
 def test_a_missing_dataset_file_is_named(tmp_path):
     """Without the dataset file, the API says which file is missing."""
     write_test_data(tmp_path)
-    (tmp_path / "lunaris_datasets.parquet").unlink()
-    with pytest.raises(DataFilesError, match="lunaris_datasets.parquet is missing"):
+    (tmp_path / "datasets.parquet").unlink()
+    with pytest.raises(DataFilesError, match="datasets.parquet is missing"):
         open_data(Settings(data_dir=tmp_path))
+
+
+# --- DataONE datasets ------------------------------------------------------------
+
+def test_list_results_have_the_catalogue_and_dataone_fields(client):
+    """Each result says its catalogue and has the DataONE fields (null for Lunaris) and its other copies in
+    full; the harvested text and the other build columns are never in the list."""
+    results = {r["id"]: r for r in client.get("/api/datasets", params=BOTH).json()["results"]}
+    kelp, salmon = results[KELP], results[SALMON]
+    assert (kelp["catalogue"], kelp["source_name"], kelp["link_type"], kelp["text_repaired"], kelp["licence_class"],
+            kelp["boxes_not_listed"]) == ("DataONE", "Biological and Chemical Oceanography Data Management Office "
+                                          "(BCO-DMO)", "url", True, "CC BY 4.0", 2)
+    assert kelp["boxes_not_listed_extent"] == {"w": -150.0, "e": -119.0, "s": 34.0, "n": 61.0}
+    assert kelp["other_copies"] == [{"id": "lod:kelp-old", "source": "BCODMO",
+                                     "source_name": "Biological and Chemical Oceanography Data Management Office "
+                                                    "(BCO-DMO)", "link": "https://search.dataone.org/view/lod%3Akelp-old",
+                                     "link_type": "dataone_page", "catalogue": "DataONE"}]
+    assert results[WILLOW]["added_to_dataone"] == "2021-03-02" and results[STREAM]["link_type"] == "dataone_page"
+    assert (salmon["catalogue"], salmon["added_to_dataone"], salmon["text_repaired"]) == ("Lunaris", None, None)
+    assert [(c["id"], c["catalogue"], c["link_type"]) for c in salmon["other_copies"]] == [
+        (SALMON_COPY, "DataONE", "dataone_page")]
+    for left_out in ("title_harvested", "abstract_harvested", "markup_cleaned", "copy_rule", "access_restricted",
+                     "access_restricted_source"):
+        assert left_out not in kelp
+
+
+def test_the_detail_of_a_dataone_dataset_leaves_out_the_build_columns_and_has_no_source_check(client):
+    """A DataONE dataset has its own fields, no source check (the check covered Lunaris only), and none of the
+    harvested text or the other build columns."""
+    body = client.get(f"/api/datasets/{KELP}").json()
+    assert (body["catalogue"], body["link"], body["source_check"], body["requested_copy"]) == (
+        "DataONE", "http://lod.bco-dmo.org/id/dataset/1", None, None)
+    assert body["text_repaired"] is True and body["boxes_not_listed"] == 2
+    for left_out in ("title_harvested", "abstract_harvested", "markup_cleaned", "copy_rule", "access_restricted",
+                     "access_restricted_source"):
+        assert left_out not in body
+    assert client.get(f"/api/datasets/{SALMON}").json()["source_check"]["catalogue_checked"] == "Hakai Institute"
+
+
+@pytest.mark.parametrize("dataset_id", [STREAM, OCEAN, KELP, GOLDEN, EAGLE_NESTS])
+def test_the_query_form_gives_the_same_answer_as_the_path_form(client, dataset_id):
+    """GET /api/dataset?id= takes any id as it is ("//", braces, colons, slashes) and answers as the path form."""
+    by_query = client.get("/api/dataset", params={"id": dataset_id})
+    assert by_query.status_code == 200 and by_query.json()["id"] == dataset_id
+    if "//" not in dataset_id:
+        assert client.get(f"/api/datasets/{dataset_id}").json() == by_query.json()
+
+
+def test_a_dataone_copy_of_a_lunaris_dataset_gives_the_lunaris_dataset(client):
+    """Opening the id of a DataONE copy gives the Lunaris dataset it is a copy of, in both forms."""
+    for response in (client.get(f"/api/datasets/{SALMON_COPY}"), client.get("/api/dataset", params={"id": SALMON_COPY})):
+        assert (response.json()["id"], response.json()["requested_copy"]) == (SALMON, SALMON_COPY)
+    assert client.get("/api/dataset", params={"id": "lod:kelp-old"}).json()["id"] == KELP
+
+
+def test_the_query_form_needs_an_id_and_gives_404_for_an_unknown_one(client):
+    """No id is a 422, an unknown one a 404 naming it."""
+    assert client.get("/api/dataset").status_code == 422
+    response = client.get("/api/dataset", params={"id": "https://example.org//nothing"})
+    assert response.status_code == 404 and "https://example.org//nothing" in response.json()["detail"]
+
+
+def test_dataone_datasets_have_no_access_and_the_access_filter_leaves_them_out(client):
+    """A DataONE dataset is neither open nor restricted (access_restricted in the file is not used)."""
+    for access in ("open", "restricted"):
+        assert not set(ids(client.get("/api/datasets", params={**BOTH, "access": access}))) & {KELP, STREAM, OCEAN,
+                                                                                            WILLOW}
+    assert counts(client.get("/api/datasets", params=BOTH), "access") == {"open": 3, "restricted": 1}
+
+
+def test_dataone_access_values_are_one_function_to_fill(settings, monkeypatch):
+    """Giving DataONE datasets an access value later only takes dataone_access_values."""
+    monkeypatch.setattr(api.datasets, "dataone_access_values", lambda: {KELP: "restricted", WILLOW: "open"})
+    with TestClient(create_app(settings)) as filled:
+        assert ids(filled.get("/api/datasets", params={**BOTH, "access": "restricted"})) == [GOLDEN, KELP]
+        assert WILLOW in ids(filled.get("/api/datasets", params={**BOTH, "access": "open"}))
+    monkeypatch.setattr(api.datasets, "dataone_access_values", lambda: {KELP: "maybe"})
+    with pytest.raises(DataFilesError, match="DataONE access values must be one of"):
+        with TestClient(create_app(settings)):
+            pass
+
+
+def test_the_catalogue_filter_counts_a_repository_of_both_catalogues_once(client):
+    """DataONE's Dryad is counted under Lunaris's datadryad.org, named Dryad; a DataONE-only repository has its
+    own option."""
+    response = client.get("/api/datasets", params={**BOTH, "catalogue": "datadryad.org"})
+    assert ids(response) == [GOLDEN, WILLOW]
+    names = {o["value"]: (o["name"], o["count"]) for o in response.json()["options"]["catalogue"]}
+    assert names["datadryad.org"] == ("Dryad", 2) and names["EDI"] == ("Environmental Data Initiative", 1)
+    assert "DRYAD" not in names
+
+
+def test_published_years_never_use_added_to_dataone(client):
+    """A DataONE record with no issued date is left out of a year range, even with added_to_dataone."""
+    assert WILLOW not in ids(client.get("/api/datasets", params={**BOTH, "year_from": 2021, "year_to": 2021}))
+
+
+def test_a_dataone_dataset_in_bc_data_counts_on_the_species_card(tmp_path):
+    """A DataONE dataset linked to a species counts on its card like a Lunaris one."""
+    sql = f"SELECT * REPLACE (CASE WHEN id = '{WILLOW}' THEN 'bc_data' ELSE frontend_group END AS frontend_group) " \
+          f"FROM ({DATASETS_SQL})"
+    write_test_data(tmp_path, datasets_sql=sql)
+    with TestClient(create_app(Settings(data_dir=tmp_path))) as moved:
+        assert moved.get("/api/species/BBBB").json()["mentioned_in_datasets"]["count"] == 2
+        assert ids(moved.get("/api/datasets", params={"species": "BBBB"})) == [FOREST, WILLOW]
+
+
+# --- Start-up checks on the DataONE parts --------------------------------------------------------
+
+@pytest.mark.parametrize("sql, match", [
+    (f"SELECT * REPLACE (CASE WHEN id = '{KELP}' THEN 'GBIF' ELSE catalogue END AS catalogue) FROM ({DATASETS_SQL})",
+     "catalogue value.*GBIF"),
+    (f"SELECT * REPLACE (CASE WHEN id = '{KELP}' THEN 'web' ELSE link_type END AS link_type) FROM ({DATASETS_SQL})",
+     "link_type value.*web"),
+    (f"SELECT * REPLACE ([{{'id': 'x:1', 'source': 's', 'source_name': 'S', 'link': 'https://x.org', "
+     f"'link_type': 'page', 'catalogue': 'Lunaris'}}] AS other_copies) FROM ({DATASETS_SQL})",
+     "other copies have no id or source, or a catalogue or link type the API does not know: x:1"),
+    (f"SELECT * REPLACE (list_transform(other_copies, c -> {{'id': c.id, 'source': c.source, "
+     f"'source_name': c.source_name, 'link': c.link}}) AS other_copies) FROM ({DATASETS_SQL})",
+     "other_copies entries have no link_type, catalogue"),
+])
+def test_dataone_values_the_api_does_not_know_are_refused(tmp_path, sql, match):
+    """An unknown catalogue or link type, or a copy without the new fields, stops the API."""
+    refused(tmp_path, sql, match)
+
+
+@pytest.mark.parametrize("info, match", [
+    ({"catalogues": {"Lunaris": {"harvest_date": "2026-10-20"}}}, "no harvest_date .* for DataONE"),
+    ({"catalogues": {"Lunaris": {"harvest_date": "20 October 2026"}, "DataONE": {"harvest_date": "2026-11-18"}}},
+     "no harvest_date .* for Lunaris"),
+])
+def test_datasets_info_needs_both_harvest_dates(tmp_path, info, match):
+    """datasets_info.json must give each catalogue's harvest date as YYYY-MM-DD."""
+    write_test_data(tmp_path, datasets_info=info)
+    with pytest.raises(DataFilesError, match=match):
+        open_data(Settings(data_dir=tmp_path))
+    write_test_data(tmp_path)
+    (tmp_path / "datasets_info.json").unlink()
+    with pytest.raises(DataFilesError, match="datasets_info.json is missing"):
+        open_data(Settings(data_dir=tmp_path))
+    assert DATASETS_INFO["catalogues"]["DataONE"]["harvest_date"] == "2026-11-18"
+
+
+def test_a_repository_given_two_names_is_refused(settings, tmp_path, monkeypatch):
+    """Two sources counted under one repository must share its name, or the API does not start."""
+    path = tmp_path / "repositories.csv"
+    path.write_text("catalogue,source,repository,repository_name,note\n"
+                    "DataONE,DRYAD,datadryad.org,Dryad Digital Repository,\n", encoding="utf-8")
+    monkeypatch.setattr(api.datasets, "REPOSITORIES_FILE", path)
+    with pytest.raises(DataFilesError, match="repository datadryad.org has more than one name"):
+        with TestClient(create_app(settings)):
+            pass
+
+
+def test_the_real_repository_list_reads():
+    """The repository list in git has its columns, and maps DataONE's Dryad, PANGAEA and Borealis."""
+    rows = {(r["catalogue"], r["source"]): r for r in api.datasets.read_repositories()}
+    assert rows[("DataONE", "DRYAD")]["repository"] == "datadryad.org"
+    assert rows[("DataONE", "PANGAEA")]["repository"] == "pangaea.de"
+    assert rows[("DataONE", "BOREALIS")]["repository_name"] == rows[("Lunaris", "borealisdata.ca")]["repository_name"]

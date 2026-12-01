@@ -15,10 +15,12 @@ The rule (the page's):
       not a licence: the page shows it under Access, so it is left out.
     - The name "None" with no URI is a catalogue's way of saying there is
       no licence (2 records in October 2026), so it is left out too.
-    - The record's own licences (harvested from Lunaris) come first. Only
+    - The record's own licences (harvested from Lunaris or DataONE) come first. Only
       when the record has none does the page show the licences BCBN found
       when checking the original catalogue in November 2026
-      (dataset_source_checks.parquet), marked "checked by BCBN".
+      (dataset_source_checks.parquet), marked "checked by BCBN". That check
+      covered only Lunaris datasets, so a DataONE dataset only ever shows
+      its own licences.
     - The one exception is a short hand-decided list, licence_hand_decisions.csv
       next to this file: for a dataset on it, the record's own licence is
       set aside (a dead link, or something that is not a licence) and the
@@ -277,7 +279,7 @@ def hand_decision_problems(cursor, decisions):
     problems = []
     for dataset_id, row in decisions.items():
         found = cursor.execute(
-            """SELECT d.title, s.licences FROM lunaris_datasets AS d
+            """SELECT d.title, s.licences FROM datasets AS d
                LEFT JOIN dataset_source_checks AS s ON s.dataset_id = d.id
                WHERE d.id = ?""", [dataset_id]).fetchone()
         if found is None:

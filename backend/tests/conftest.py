@@ -1,7 +1,7 @@
 """
 conftest.py
 
-Shared test set-up: writes a tiny copy of the API's seven data files into a
+Shared test set-up: writes a tiny copy of the API's eight data files into a
 temporary folder, so the tests never need the real (large, uncommitted)
 data.
 
@@ -16,14 +16,16 @@ The test data:
                   than iNaturalist
     BCSEE row ZZZZ  a status for a species with no records in BC, so no
                     card (it must not be counted)
-    Lunaris datasets (DATASETS_SQL)
+    Lunaris datasets (LUNARIS_SQL; DATASETS_SQL is these and the DataONE ones)
         oai:catalogue.data.gov.bc.ca:eagle-nests
                     bc_data, bc_only, "eagle" in the title, a box (BC's
                     rectangle), issued 2020, a licence and open access;
                     another copy oai:open.canada.ca:eagle-copy
         oai:catalogue.hakai.org:salmon
                     bc_data, canada_incl_bc, "eagles" in the abstract, a
-                    point, issued 2022, restricted access
+                    point, issued 2022, restricted access; a DataONE record
+                    is another copy of it (sha256:salmon-copy, linked to its
+                    DataONE page)
         oai:catalogue.data.gov.bc.ca:forest-plots
                     bc_data, bc_and_outside_canada, "Eagle habitat" as a
                     subject, no location, no issued date, no rights entry
@@ -33,6 +35,21 @@ The test data:
         oai:datadryad.org:doi:10.5061/dryad.golden
                     pending, global, "eagle" in the title, an id with a
                     slash, issued 2021, open access
+    DataONE datasets (DATAONE_SQL), all pending, none mappable, none with
+    an access value
+        sha256:kelp   "Kelp canopy surveys", issued 2018, a link to the
+                    source's page (url), text repaired, 2 boxes not listed,
+                    another DataONE copy (lod:kelp-old); its hidden columns
+                    (title_harvested, access_restricted, ...) are filled
+        https://pasta.lternet.edu/package/metadata/eml/edi/1014/1
+                    an id with "//", no issued date, linked to its DataONE
+                    page (dataone_page)
+        {0B421D34-F76B-4E5B-9FDF-679E8C57C5A3}
+                    an id with braces (NCEI), issued 2010
+        sha256:willow  Dryad (counted with Lunaris's datadryad.org in the
+                    Catalogue filter), no issued date but added to DataONE
+                    on 2021-03-02, a DOI link, "Salix scouleriana" linked
+                    to BBBB
     Only datasets with a location are mappable.
     Links between datasets and species (LINKS_SQL)
         AAAA (Turdus migratorius, "American Robin")
@@ -191,12 +208,24 @@ CANDIDATE_FIELDS = ("geonames_id BIGINT, geonames_name VARCHAR, feature_class VA
 PLACE_TYPE = (f"STRUCT(name VARCHAR, as_written VARCHAR, role VARCHAR, looked_up VARCHAR, "
               f"category VARCHAR, {CANDIDATE_FIELDS}, any_candidate_in_bc BOOLEAN, choice VARCHAR, "
               f"large_area BOOLEAN, top_candidate STRUCT({CANDIDATE_FIELDS}))")
-COPY_TYPE = "STRUCT(id VARCHAR, source VARCHAR, source_name VARCHAR, link VARCHAR)"
+COPY_TYPE = ("STRUCT(id VARCHAR, source VARCHAR, source_name VARCHAR, link VARCHAR, link_type VARCHAR, "
+             "catalogue VARCHAR)")
 LICENCE_TYPE = "STRUCT(name VARCHAR, uri VARCHAR)"
+
+# The columns of datasets.parquet that only DataONE rows fill, null on the
+# Lunaris rows, with the types build_api_datasets.py writes: the ones the API
+# returns, then the ones it leaves out.
+LUNARIS_NULLS = f"""
+    'Lunaris' AS catalogue, NULL::VARCHAR AS added_to_dataone, NULL::BOOLEAN AS text_repaired,
+    NULL::VARCHAR AS licence_class, NULL::BIGINT AS boxes_not_listed,
+    NULL::{"STRUCT(w DOUBLE, e DOUBLE, s DOUBLE, n DOUBLE)"} AS boxes_not_listed_extent,
+    NULL::VARCHAR AS title_harvested, NULL::VARCHAR AS abstract_harvested, NULL::BOOLEAN AS markup_cleaned,
+    NULL::VARCHAR AS copy_rule, NULL::BOOLEAN AS access_restricted, NULL::VARCHAR AS access_restricted_source
+"""
 
 # The Lunaris datasets (see the top of this file). Every column the API
 # reads is here, with the types the export writes.
-DATASETS_SQL = f"""
+LUNARIS_SQL = f"""
     SELECT id, title, abstract, subjects,
            CASE WHEN id LIKE '%eagle-nests' THEN ['SBOT Requests', ' Blackburn, Ian ', 'SBOT Requests']
                 WHEN id LIKE '%forest-plots' THEN []::VARCHAR[]
@@ -239,12 +268,18 @@ DATASETS_SQL = f"""
            organisms AS organisms_4b, organisms AS organisms_35b,
            organism_level AS organism_level_4b, organism_level AS organism_level_35b,
            organisms, organism_level,
-           CASE WHEN id LIKE '%eagle-nests' THEN 2 ELSE 1 END::BIGINT AS copy_count,
+           CASE WHEN id LIKE '%eagle-nests' OR id LIKE '%salmon' THEN 2 ELSE 1 END::BIGINT AS copy_count,
            CASE WHEN id LIKE '%eagle-nests'
                 THEN [{{'id': 'oai:open.canada.ca:eagle-copy', 'source': 'open.canada.ca',
                         'source_name': 'Open Government Portal (Government of Canada)',
-                        'link': 'https://open.canada.ca/data/en/dataset/eagle-copy'}}]::{COPY_TYPE}[]
-                ELSE []::{COPY_TYPE}[] END AS other_copies
+                        'link': 'https://open.canada.ca/data/en/dataset/eagle-copy', 'link_type': 'url',
+                        'catalogue': 'Lunaris'}}]::{COPY_TYPE}[]
+                WHEN id LIKE '%salmon'
+                THEN [{{'id': 'sha256:salmon-copy', 'source': 'BOREALIS', 'source_name': 'Borealis',
+                        'link': 'https://search.dataone.org/view/sha256%3Asalmon-copy',
+                        'link_type': 'dataone_page', 'catalogue': 'DataONE'}}]::{COPY_TYPE}[]
+                ELSE []::{COPY_TYPE}[] END AS other_copies,
+           {LUNARIS_NULLS}
     FROM (VALUES
         ('oai:catalogue.data.gov.bc.ca:eagle-nests', 'Bald Eagle nest survey',
          'Nest locations of Haliaeetus leucocephalus on the coast.', ['Birds', 'Raptors'],
@@ -273,6 +308,63 @@ DATASETS_SQL = f"""
            final_class, frontend_group, location_type, location_source, organisms, organism_level)
 """
 
+# The DataONE datasets (see the top of this file), with the columns of the
+# Lunaris rows and the DataONE ones.
+DATAONE_SQL = f"""
+    SELECT id, title, abstract, subjects, creators, NULL::VARCHAR AS publisher, places, issued, source,
+           source_name, link, link_type, licences, final_class, 'pending' AS frontend_group,
+           'none' AS location_type, '' AS location_source, []::{BOX_TYPE}[] AS boxes,
+           []::{POINT_TYPE}[] AS points, []::{PLACE_TYPE}[] AS looked_up_places,
+           false AS box_swapped, false AS box_zero_width, false AS box_most_of_world,
+           false AS box_matches_bc_rectangle, false AS box_matches_canada_extent, []::BIGINT[] AS box_shared_by,
+           false AS mappable, organisms AS organisms_4b, organisms AS organisms_35b,
+           organism_level AS organism_level_4b, organism_level AS organism_level_35b, organisms, organism_level,
+           (1 + len(other_copies))::BIGINT AS copy_count, other_copies,
+           'DataONE' AS catalogue, added_to_dataone, text_repaired, licence_class, boxes_not_listed,
+           boxes_not_listed_extent, title || '@en' AS title_harvested, abstract AS abstract_harvested,
+           text_repaired AS markup_cleaned, '' AS copy_rule, access_restricted,
+           CASE WHEN access_restricted THEN 'our_reading' ELSE '' END AS access_restricted_source
+    FROM (VALUES
+        ('sha256:kelp', 'Kelp canopy surveys in Barkley Sound', 'Canopy area of Macrocystis pyrifera.',
+         ['Kelp', 'Canopy'], ['K. Diver'], ['Barkley Sound'], '2018-06-01', 'BCODMO',
+         'Biological and Chemical Oceanography Data Management Office (BCO-DMO)',
+         'http://lod.bco-dmo.org/id/dataset/1', 'url',
+         [{{'name': NULL, 'uri': 'https://creativecommons.org/licenses/by/4.0/'}}]::{LICENCE_TYPE}[], 'global',
+         ['kelp'], 'group',
+         [{{'id': 'lod:kelp-old', 'source': 'BCODMO',
+            'source_name': 'Biological and Chemical Oceanography Data Management Office (BCO-DMO)',
+            'link': 'https://search.dataone.org/view/lod%3Akelp-old', 'link_type': 'dataone_page',
+            'catalogue': 'DataONE'}}]::{COPY_TYPE}[],
+         NULL, true, 'CC BY 4.0', 2::BIGINT, {{'w': -150.0, 'e': -119.0, 's': 34.0, 'n': 61.0}}::{BOX_TYPE}, true),
+        ('https://pasta.lternet.edu/package/metadata/eml/edi/1014/1', 'Stream invertebrates of the Fraser basin',
+         'Benthic invertebrate counts.', []::VARCHAR[], ['L. Stream'], []::VARCHAR[], '', 'EDI',
+         'Environmental Data Initiative',
+         'https://search.dataone.org/view/https%3A%2F%2Fpasta.lternet.edu%2Fpackage%2Fmetadata%2Feml%2Fedi%2F1014%2F1',
+         'dataone_page', []::{LICENCE_TYPE}[], 'all_canada', ['mayflies'], 'group', []::{COPY_TYPE}[],
+         NULL, false, 'none', 0::BIGINT, NULL::{BOX_TYPE}, false),
+        ('{{0B421D34-F76B-4E5B-9FDF-679E8C57C5A3}}', 'Ocean temperature profiles off Vancouver Island',
+         'Temperature and salinity casts.', ['Oceanography'], ['NOAA'], []::VARCHAR[], '2010-03-03', 'NCEI',
+         'NOAA NCEI Environmental Data Archive', 'https://www.ncei.noaa.gov/archive/accession/0000001', 'url',
+         []::{LICENCE_TYPE}[], 'global', []::VARCHAR[], 'none', []::{COPY_TYPE}[],
+         NULL, false, 'none', 0::BIGINT, NULL::{BOX_TYPE}, false),
+        ('sha256:willow', 'Willow leaf traits', 'Leaf traits of Salix scouleriana.', ['Leaves'], ['W. Botanist'],
+         []::VARCHAR[], '', 'DRYAD', 'Dryad Digital Repository', 'https://doi.org/10.5061/dryad.willow', 'doi',
+         [{{'name': 'CC0 1.0 Universal (CC0 1.0) Public Domain Dedication', 'uri': NULL}}]::{LICENCE_TYPE}[],
+         'global', ['Salix scouleriana'], 'species', []::{COPY_TYPE}[],
+         '2021-03-02', false, 'CC0', 0::BIGINT, NULL::{BOX_TYPE}, false)
+    ) AS t(id, title, abstract, subjects, creators, places, issued, source, source_name, link, link_type, licences,
+           final_class, organisms, organism_level, other_copies, added_to_dataone, text_repaired, licence_class,
+           boxes_not_listed, boxes_not_listed_extent, access_restricted)
+"""
+
+# Every dataset of the test data: the Lunaris ones, then the DataONE ones.
+DATASETS_SQL = f"{LUNARIS_SQL} UNION ALL BY NAME {DATAONE_SQL}"
+
+# Each catalogue's harvest date (datasets_info.json).
+DATASETS_INFO = {"catalogues": {"Lunaris": {"harvest_date": "2026-10-20", "datasets": 5},
+                                "DataONE": {"harvest_date": "2026-11-18", "datasets": 4,
+                                            "copies_of_lunaris_datasets": 1}}}
+
 # The links between datasets and species (see the top of this file), with
 # the types the export writes.
 LINKS_SQL = """
@@ -293,7 +385,9 @@ LINKS_SQL = """
         ('oai:datadryad.org:doi:10.5061/dryad.golden', 1, 'Turdus migratorius', 'scientific', 'AAAA',
          'Turdus migratorius', 'col_name'),
         ('oai:datadryad.org:doi:10.5061/dryad.golden', 2, 'Salix scouleriana', 'scientific', 'BBBB',
-         'Salix scouleriana', 'col_name')
+         'Salix scouleriana', 'col_name'),
+        ('sha256:kelp', 0, 'kelp', 'group_word', NULL, NULL, NULL),
+        ('sha256:willow', 0, 'Salix scouleriana', 'scientific', 'BBBB', 'Salix scouleriana', 'col_name')
     ) AS t(dataset_id, position, name_as_written, match_status, specieskey, matched_name, matched_field)
 """
 
@@ -335,11 +429,13 @@ def write_parquet(query, path):
 
 def write_test_data(folder, card_sql=CARD_SQL, hex_sql=HEX_SQL, bcsee_sql=BCSEE_SQL,
                     download_info=DOWNLOAD_INFO, datasets_sql=DATASETS_SQL, links_sql=LINKS_SQL,
-                    source_checks_sql=SOURCE_CHECKS_SQL):
-    """Write the seven data files into folder and return folder. A test can
+                    source_checks_sql=SOURCE_CHECKS_SQL, datasets_info=DATASETS_INFO):
+    """Write the eight data files into folder and return folder. A test can
     pass its own version of any one of them to try a broken file."""
     write_parquet(card_sql, folder / "species_card_gbif.parquet")
-    write_parquet(datasets_sql, folder / "lunaris_datasets.parquet")
+    write_parquet(datasets_sql, folder / "datasets.parquet")
+    with open(folder / "datasets_info.json", "w", encoding="utf-8") as handle:
+        json.dump(datasets_info, handle)
     write_parquet(links_sql, folder / "dataset_species_links.parquet")
     write_parquet(source_checks_sql, folder / "dataset_source_checks.parquet")
     write_parquet(hex_sql, folder / "species_hex.parquet")

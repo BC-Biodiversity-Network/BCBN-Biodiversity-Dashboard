@@ -13,6 +13,7 @@ import {
   SHAPE_OUTLINE, areaId, areaLegendNote, hexagonSizeText, lockedResolution, shapesBounds,
 } from './areaLayers'
 import AreaOfInterest from './AreaOfInterest'
+import { BORDER_LAYERS } from './borders'
 import { drawingFeatures, useAreaPolygon } from './areaPolygon'
 import { COLOUR_SCHEMES, HEXAGON_OUTLINE, OVERVIEW_SCHEMES, hexagonColour, outlineOpacity } from './colours'
 import { getSpeciesTooltip, getTooltip } from './hexTooltip'
@@ -392,6 +393,24 @@ export function ReservesSwitch({ shown, onChange }) {
         style={{ borderColor: RESERVE_STYLE.line, background: RESERVE_STYLE.fill }} />
       First Nations reserves
     </label>
+  )
+}
+
+// The country, province and state borders (see borders.js): a white casing,
+// then a dark line on it, both MapLibre layers reading the basemap's own
+// boundary data. They have no beforeId, so the map adds them on top of
+// every basemap layer, which puts them above the hexagons (deck.gl draws
+// those just before FIRST_LABEL_LAYER_ID); being given to the map before
+// the reserves and the area's outline, they stay under those. deck.gl moves
+// the open hexagon's outline (a layer with no beforeId) back to the top
+// each time it updates, so that outline is drawn above the borders too.
+// The map listens to no clicks on them and deck.gl never picks them, so a
+// click on a border reaches the hexagon under it.
+function BorderLayers() {
+  return (
+    <>
+      {BORDER_LAYERS.map((layer) => <Layer key={layer.id} {...layer} />)}
+    </>
   )
 }
 
@@ -1005,6 +1024,10 @@ export default function HexMap({
       >
         <DeckGLOverlay layers={layers} interleaved={true} getTooltip={drawingAny ? noTooltip : tooltipFor}
           onClick={handleClick} getCursor={drawingAny ? crosshairCursor : dragCursor} />
+        {/* The country, province and state borders, on every map: added
+            before the reserves, so the reserves and the area's outline are
+            drawn above them, and above the hexagons (see BorderLayers). */}
+        <BorderLayers />
         {/* The reserves, always given to the map (empty until they arrive)
             and before the area's outline, so it stays on top. */}
         <ReserveLayers outlines={reserveShapes.outlines} labels={reserveShapes.labels}

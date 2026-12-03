@@ -2114,6 +2114,13 @@ top: the map's hexagons, just under the basemap's place names, the open
 hexagon's outline, then the shapes). A shared link fits the shapes in view
 (`shapesBounds`).
 
+Country, province and state borders come from the basemap's own
+OpenMapTiles boundary data (no data file of ours): two MapLibre line
+layers, a dark grey line on a white casing (`frontend/src/borders.js`),
+are drawn above the hexagons on every species map, under the reserves and
+the area's shapes. They draw admin levels 2 (countries) and 4 (provinces
+and states), leave out sea borders and keep disputed ones.
+
 Measured on 2026-11-17 in headless Chrome: drawing a box at the widest
 zoom, the longest frame from letting go until the locked map is drawn (the
 size chosen, the hexagons found, the map switched) was 100 to 117 ms for a

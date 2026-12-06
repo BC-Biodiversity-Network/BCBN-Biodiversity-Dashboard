@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { PASTE_EXAMPLE, PASTE_HELP } from './areaPaste'
 import { POLYGON_HINT, pointsLeftText } from './areaPolygon'
+import { areaText } from './areaShapes'
 import { AREA_SIZES, sizeKm, sizeLabel } from './areaSize'
+import { UPLOAD_ACCEPT, UPLOAD_HELP, readUploadedFile, uploadedAreaText } from './areaUpload'
 
 // The "Create an area of interest" button and its small panel, with the
 // map's other controls at the top left (as in Lucia's approved mockup,
@@ -10,7 +12,8 @@ import { AREA_SIZES, sizeKm, sizeLabel } from './areaSize'
 // area's shapes (one shape on its own, several each with an x that
 // removes it), and has tabs for the ways
 // to make the area: "Draw" with "Box" and "Polygon" (see areaPolygon.js) and
-// "Paste" (WKT or GeoJSON, see areaPaste.js), then "Previous area" (back to the
+// "Paste" (WKT or GeoJSON, see areaPaste.js) and "Upload" (a GeoJSON file,
+// see areaUpload.js), then "Previous area" (back to the
 // area before the last change) and "Clear area" (removes it all). The area is one
 // shape at a time (Evan, 2026-11-18): a new box, polygon or paste replaces
 // the current area; one paste may still give several polygons at once.
@@ -85,7 +88,8 @@ export function shapeLabel(shape, index) {
 // Auto), or null for no area; onSizeChange(res) picks a size, or Auto with
 // null. onPaste(text) adds the shapes of a pasted text and
 // returns null, or returns why nothing was added (shown under the text box,
-// which keeps the text so it can be fixed). onRemoveShape(index), onBack
+// which keeps the text so it can be fixed). The Upload tab hands a file's
+// text to onPaste too, once it has passed the file's own checks. onRemoveShape(index), onBack
 // (or null, which greys "Previous area" out with the tooltip
 // NO_PREVIOUS_AREA: going back would bring no earlier area that is not
 // empty) and
@@ -99,11 +103,38 @@ export default function AreaOfInterest({
 }) {
   const polygonActive = Boolean(polygon?.active)
   const hasShapes = shapes.length > 0
-  // The tab shown ("draw" or "paste"), the text in the Paste tab's box, and
+  // The tab shown ("draw", "paste" or "upload"), the text in the Paste tab's box, and
   // why the last paste was not added (or null).
   const [tab, setTab] = useState('draw')
   const [pasted, setPasted] = useState('')
   const [pasteProblem, setPasteProblem] = useState(null)
+  // The Upload tab: the last file chosen ({ name, reading, problem, area }:
+  // its name, whether it is still being read, why it was not used, or
+  // null, and the area its line is about, see below), or null before any;
+  // the hidden file input "Choose a file" opens; and how many files have
+  // been chosen, so the answer for a file chosen earlier never replaces a
+  // later one's.
+  const [upload, setUpload] = useState(null)
+  const fileInput = useRef(null)
+  const uploads = useRef(0)
+  // The area shown, as its area text (as the address writes it; '' for no
+  // area), and the same kept for chooseFile, which finishes after a file
+  // has been read and needs the area as it is then.
+  const shownArea = areaText(shapes)
+  const latestArea = useRef(shownArea)
+  useEffect(() => {
+    latestArea.current = shownArea
+  }, [shownArea])
+  // One rule for the Upload tab's "Loaded ..." or "Not used: ..." line
+  // (and its red message): it is about one area, the area just after that
+  // upload (upload.area), and it is forgotten as soon as the area shown is
+  // any other, whatever changed it: "Previous area", "Clear area", a box
+  // or polygon drawn, a paste, a shape's x, or the address (the browser's
+  // back button, a link). Going back to that area later does not bring the
+  // line back. While a file is being read the line stays.
+  if (upload && !upload.reading && upload.area !== shownArea) {
+    setUpload(null)
+  }
 
   // Shows a tab; leaving Draw stops drawing a box or a polygon.
   function showTab(name) {
@@ -139,6 +170,35 @@ export default function AreaOfInterest({
   function clearArea() {
     polygon?.cancel()
     onClear()
+  }
+
+  /**
+   * A file chosen in the Upload tab's file picker: reads and checks it in
+   * the browser (readUploadedFile), then hands its text to onPaste, exactly
+   * as "Use this shape" hands a paste, so the area shows at once when it
+   * passes. Shows the file's name, and why it was not used when it was
+   * not. The picker is emptied first, so choosing the same file again
+   * starts all this again. The line is tied to the area just after the
+   * upload (area): the file's own area when it was used, the area as it
+   * was when it was not (nothing changed); any other area clears it.
+   */
+  async function chooseFile(event) {
+    const input = event.target
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) {
+      return
+    }
+    uploads.current += 1
+    const id = uploads.current
+    setUpload({ name: file.name, reading: true, problem: null, area: null })
+    const read = await readUploadedFile(file)
+    if (id !== uploads.current) {
+      return
+    }
+    const problem = read.problem ?? onPaste(read.text)
+    const area = problem ? latestArea.current : uploadedAreaText(read.text)
+    setUpload({ name: file.name, reading: false, problem, area })
   }
 
   // Uses the pasted shapes ("Use this shape") in place of the area: the text box
@@ -207,7 +267,7 @@ export default function AreaOfInterest({
             </label>
           )}
           <div className="aoi-tabs" role="tablist" aria-label="Ways to add a shape">
-            {[['draw', 'Draw'], ['paste', 'Paste']].map(([name, label]) => (
+            {[['draw', 'Draw'], ['paste', 'Paste'], ['upload', 'Upload']].map(([name, label]) => (
               <button key={name} type="button" role="tab" aria-selected={tab === name}
                 className={tab === name ? 'aoi-tab on' : 'aoi-tab'} id={`aoi-tab-${name}`}
                 aria-controls={`aoi-pane-${name}`} onClick={() => showTab(name)}>
@@ -266,6 +326,29 @@ export default function AreaOfInterest({
               </div>
               {pasteProblem && <p className="aoi-error" role="alert">{pasteProblem}</p>}
               <p className="aoi-small">{PASTE_HELP}</p>
+            </div>
+          )}
+          {tab === 'upload' && (
+            <div className="aoi-pane" role="tabpanel" id="aoi-pane-upload" aria-labelledby="aoi-tab-upload">
+              {/* The browser's own file input stays hidden: "Choose a file"
+                  opens it, so the tab looks like the other two and the
+                  button is reached with the keyboard like theirs. */}
+              <input ref={fileInput} type="file" accept={UPLOAD_ACCEPT} hidden tabIndex={-1}
+                aria-label="GeoJSON file for the area" onChange={chooseFile} />
+              <div className="aoi-row">
+                <button type="button" className="aoi-button aoi-add" onClick={() => fileInput.current?.click()}
+                  disabled={Boolean(upload?.reading)}>
+                  Choose a file
+                </button>
+              </div>
+              <p className="aoi-small">{UPLOAD_HELP}</p>
+              {upload && (
+                <p className="aoi-small aoi-file" role="status">
+                  {upload.reading ? 'Reading ' : upload.problem ? 'Not used: ' : 'Loaded '}
+                  <strong>{upload.name}</strong>{upload.reading ? '...' : ''}
+                </p>
+              )}
+              {upload?.problem && <p className="aoi-error" role="alert">{upload.problem}</p>}
             </div>
           )}
           {message && !drawing && !polygonActive && (

@@ -165,14 +165,25 @@ function readWkt(text) {
 
 // --- GeoJSON ------------------------------------------------------------------------
 
-// Checks a GeoJSON "crs" (the old way GeoJSON named a coordinate system):
-// throws a PasteProblem unless it names longitude and latitude on WGS 84.
-function checkCrs(crs) {
+// Looks at a GeoJSON "crs" (the old way GeoJSON named a coordinate
+// system): null when there is none or it names longitude and latitude on
+// WGS 84, else { name }, the system it names (null when it names none in a
+// way that can be read). The Paste tab and the Upload tab (areaUpload.js)
+// both use it, so they accept the same systems.
+export function otherCrs(crs) {
   if (crs === undefined || crs === null) {
-    return
+    return null
   }
   const name = crs?.type === 'name' ? crs.properties?.name : null
-  if (!WGS84_NAMES.has(name)) {
+  return WGS84_NAMES.has(name) ? null : { name: name ?? null }
+}
+
+// Checks a GeoJSON "crs": throws a PasteProblem unless it names longitude
+// and latitude on WGS 84 (see otherCrs).
+function checkCrs(crs) {
+  const other = otherCrs(crs)
+  if (other) {
+    const { name } = other
     throw new PasteProblem(`The GeoJSON says its coordinates are in ${name ? `"${name}"` : 'another system'}, not `
       + 'longitude and latitude (WGS 84). Paste longitude and latitude in degrees.')
   }

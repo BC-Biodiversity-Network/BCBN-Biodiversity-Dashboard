@@ -58,11 +58,11 @@ describe('the area of interest panel', () => {
     expect(screen.getByText(DRAW_HELP)).toBeTruthy()
   })
 
-  it('has the Draw and Paste tabs, and Previous area and Clear area off with no shapes', () => {
+  it('has the Draw, Paste and Upload tabs, and Previous area and Clear area off with no shapes', () => {
     // 1. No area yet: the page gives no onBack.
     show({ onBack: null })
     expect(screen.getByText('No area yet')).toBeTruthy()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Draw', 'Paste'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Draw', 'Paste', 'Upload'])
     expect(screen.queryByRole('list')).toBeNull()
     expect(screen.getByRole('button', { name: 'Previous area' }).disabled).toBe(true)
     expect(screen.getByRole('button', { name: 'Clear area' }).disabled).toBe(true)

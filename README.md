@@ -1997,7 +1997,19 @@ about 30 ms. A shape outside the hexagons our data covers (the sea, or
 outside BC) is added like any other: the panel says "0 records of 0
 species" and "No species in this area.", the CSV button is greyed out, and
 the GBIF link still searches the shape, where GBIF may well have records
-(BCBN's data is BC only). "Box" starts drawing: the
+(BCBN's data is BC only). The "Upload" tab (`frontend/src/areaUpload.js`,
+Evan's request of 2026-11-10, GeoJSON only for now) takes a `.geojson` or
+`.json` file, read in the browser only (never sent to the API or stored),
+and puts its text through exactly the same checks as a paste, so a good
+file shows the area at once as one history entry. Before that it refuses
+other file types, files over the same 200,000 characters (suggesting
+simplifying the shape in a GIS program), files that cannot be read as text
+or JSON, and a `crs` other than WGS 84 (coordinates are never converted).
+The tab's "Loaded <file>" or "Not used: <file>" line (with its reason) is
+about the area just after that upload only, and goes as soon as the area
+changes in any other way (Previous area, Clear area, drawing, a paste, a
+shape's x, or the address, such as the browser's back button).
+"Box" starts drawing: the
 map stops panning and zooming by drag (MapLibre's drag pan, rotate, touch
 zoom, box zoom and double-click zoom are switched off), the cursor is a
 crosshair (set through deck.gl's `getCursor`, which would otherwise put its

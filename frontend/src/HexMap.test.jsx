@@ -634,7 +634,7 @@ describe('an area of interest', () => {
     openPanel()
     const panel = screen.getByRole('region', { name: 'Area of interest' })
     expect(panel.querySelector('strong').textContent).toBe('No area yet')
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Draw', 'Paste'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Draw', 'Paste', 'Upload'])
     expect(screen.getByRole('button', { name: 'Previous area' }).disabled).toBe(true)
     expect(screen.getByRole('button', { name: 'Clear area' }).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))

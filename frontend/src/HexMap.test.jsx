@@ -78,7 +78,7 @@ import { cellToLatLng, latLngToCell } from 'h3-js'
 
 import { boxCells } from './area'
 import { SHAPE_OUTLINE, shapesBounds } from './areaLayers'
-import { DRAW_HELP, DRAW_HINT, DRAW_UNAVAILABLE, polygonHint } from './AreaOfInterest'
+import { DRAW_HELP, DRAW_HINT, polygonHint } from './AreaOfInterest'
 import { CROSSING_POINT, POLYGON_HINT } from './areaPolygon'
 import { boxShapeOf, readAreaText } from './areaShapes'
 import { COLOUR_SCHEMES, hexagonColour, outlineOpacity } from './colours'
@@ -617,15 +617,18 @@ describe('an area of interest', () => {
     return mapState.sources['area-box']?.features.map((feature) => feature.geometry.coordinates) ?? []
   }
 
-  it('offers "Create an area of interest" on the overview and a rank map, greyed out with a reason on a species map', () => {
+  it('offers "Create an area of interest" on the overview and on a single species\' map alike', () => {
     stubHexes(() => ({ body: hexes('59PMB', 4, ['8428c9bffffffff'], [3]) }))
     const { rerender } = render(<HexMap overview={OVERVIEW} species={null} />)
     expect(screen.getByRole('button', { name: 'Create an area of interest' }).disabled).toBe(false)
     rerender(<HexMap overview={OVERVIEW} species={ROBIN} />)
     const button = screen.getByRole('button', { name: 'Create an area of interest' })
-    expect(button.disabled).toBe(true)
-    expect(button.closest('[title]').getAttribute('title')).toBe(DRAW_UNAVAILABLE)
-    expect(document.getElementById(button.getAttribute('aria-describedby')).textContent).toBe(DRAW_UNAVAILABLE)
+    expect(button.disabled).toBe(false)
+    expect(button.closest('[title]')).toBeNull()
+    expect(button.getAttribute('aria-describedby')).toBeNull()
+    // Its panel opens there, with Draw, Paste and Upload.
+    openPanel()
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Draw', 'Paste', 'Upload'])
   })
 
   it('opens and closes its panel, listing no shapes yet', () => {
@@ -962,11 +965,20 @@ describe('an area of interest', () => {
     expect(screen.queryByRole('button', { name: 'Show area' })).toBeNull()
   })
 
-  it('shows nothing of the area on a single species map', () => {
-    stubHexes(() => ({ body: hexes('59PMB', 4, ['8428c9bffffffff'], [3]) }))
-    render(<HexMap overview={OVERVIEW} species={ROBIN} onClearArea={vi.fn()} onShowArea={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: 'Show area' })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Area of interest' })).toBeNull()
+  it('shows the area on a single species map: its outline, "Show area", its shapes, and drawing', () => {
+    stubHexes(() => ({ body: hexes('59PMB', 6, ['8628c9b47ffffff'], [3]) }))
+    const onShow = vi.fn()
+    render(<HexMap overview={OVERVIEW} species={ROBIN} selectedArea={AREA} onClearArea={vi.fn()} onShowArea={onShow} />)
+    expect(outlined()).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Show area' }))
+    expect(onShow).toHaveBeenCalledTimes(1)
+    openPanel()
+    expect(screen.getByRole('region', { name: 'Area of interest' }).querySelector('strong').textContent)
+      .toBe('Your area')
+    expect(screen.getByRole('button', { name: 'Clear area' }).disabled).toBe(false)
+    // A box can be drawn there, and opening the species does not stop it.
+    pressBox()
+    expect(screen.getByRole('button', { name: 'Box' }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('hands a paste on (the map\'s zoom plays no part), and shows why it was refused', () => {
@@ -1155,13 +1167,40 @@ describe("the map locked to the area's size", () => {
     expect(visibleLayers()[0]).toMatch(/^rank-Turdus\|genus-.*-r6$/)
   })
 
-  it("leaves a single species' map to follow the zoom", async () => {
-    const urls = stubHexes((url) => ({ body: hexes('59PMB', Number(url.match(/res=(\d)/)[1]), ['8428c9bffffffff'], [3]) }))
+  it("locks a single species' map to the area's size too, the area bright and the rest faded", async () => {
+    // The species in the area's hexagon and in one outside it.
+    const urls = stubHexes((url) => ({
+      body: hexes('59PMB', Number(url.match(/res=(\d)/)[1]), ['8628c9b47ffffff', '862800b37ffffff'], [3, 5]),
+    }))
     render(<HexMap overview={OVERVIEW} species={ROBIN} selectedArea={AREA} />)
+    await settle()
+    zoomTo(4)
+    zoomTo(7)
+    await settle()
+    expect(urls()).toEqual(['/api/species/59PMB/hexes?res=6'])
+    expect(sizeLabel()).toBe("Hexagons ~7 km (the area's size)")
+    // The legend: the species' own numbers for all of BC, and the area's line.
+    expect(legendNote()).toBe(LOCKED_NOTE)
+    expect(document.querySelector('.legend-summary').textContent).toBe('8 records in 2 hexagons')
+    expect(document.querySelector('.legend-caption').textContent).toBe('Records of Turdus migratorius per hexagon')
+    const layer = mapState.layers.find((l) => l.id.startsWith('species-'))
+    const inside = layer.props.data.find((row) => row.h3Cell === '8628c9b47ffffff')
+    const outside = layer.props.data.find((row) => row.h3Cell === '862800b37ffffff')
+    // The species map's own colours, faded outside the area.
+    expect(layer.props.getFillColor(inside)).toEqual(hexagonColour(inside, COLOUR_SCHEMES.speciesMap))
+    expect(layer.props.getFillColor(outside)[3])
+      .toBe(Math.round(hexagonColour(outside, COLOUR_SCHEMES.speciesMap)[3] * FADED_SHARE))
+  })
+
+  it('keeps the species map as before with no area', async () => {
+    const urls = stubHexes((url) => ({ body: hexes('59PMB', Number(url.match(/res=(\d)/)[1]), ['8428c9bffffffff'], [3]) }))
+    render(<HexMap overview={OVERVIEW} species={ROBIN} />)
     await settle()
     expect(urls()).toEqual(['/api/species/59PMB/hexes?res=4'])
     expect(sizeLabel()).toBe('Hexagons ~52 km')
     expect(legendNote()).toBeNull()
+    const layer = mapState.layers.find((l) => l.id.startsWith('species-'))
+    expect(layer.props.getFillColor(layer.props.data[0])).toEqual(hexagonColour(layer.props.data[0], COLOUR_SCHEMES.speciesMap))
   })
 })
 

@@ -28,7 +28,7 @@ function Page({ pasted }) {
     return null
   }
   return (
-    <AreaOfInterest open shapes={shapes} drawing={false} unavailable={false} message={null} onPaste={onPaste}
+    <AreaOfInterest open shapes={shapes} drawing={false} message={null} onPaste={onPaste}
       onOpenChange={() => {}} onDrawBox={() => {}} onRemoveShape={() => {}} onBack={null} onClear={() => setShapes([])}
       onDismissMessage={() => {}} />
   )
@@ -263,7 +263,7 @@ function HistoryPage() {
 
   return (
     <>
-      <AreaOfInterest open shapes={shapes} drawing={false} unavailable={false} message={null} onPaste={onPaste}
+      <AreaOfInterest open shapes={shapes} drawing={false} message={null} onPaste={onPaste}
         onOpenChange={() => {}} onDrawBox={() => moveTo([boxShapeOf({ west: -125, south: 49, east: -124, north: 50 })])}
         onRemoveShape={(index) => moveTo(shapes.filter((_, at) => at !== index))}
         onBack={place > 0 ? () => setPlace(place - 1) : null} onClear={() => moveTo([])}

@@ -18,10 +18,6 @@ import { UPLOAD_ACCEPT, UPLOAD_HELP, readUploadedFile, uploadedAreaText } from '
 // shape at a time (Evan, 2026-11-18): a new box, polygon or paste replaces
 // the current area; one paste may still give several polygons at once.
 
-// What the button says on a single species' map, where an area is not
-// available yet.
-export const DRAW_UNAVAILABLE = "Creating an area of interest is not available on a single species' map yet."
-
 // The tooltip of "Previous area" while it is greyed out: going back would
 // bring back no earlier area that is not empty.
 export const NO_PREVIOUS_AREA = 'No previous area'
@@ -93,13 +89,12 @@ export function shapeLabel(shape, index) {
 // (or null, which greys "Previous area" out with the tooltip
 // NO_PREVIOUS_AREA: going back would bring no earlier area that is not
 // empty) and
-// onClear change the area. unavailable greys the button out (a single species' map). message
+// onClear change the area (on every map, a single species' map too). message
 // (or null) is what was wrong with the last shape drawn, with an x that
 // calls onDismissMessage. onShow (or null) is the "Show area" button beside
 // the main one, which opens the area panel again when it was closed.
 export default function AreaOfInterest({
-  open, onOpenChange, shapes, drawing, onDrawBox, onPaste = () => null, onRemoveShape, onBack, onClear, unavailable,
-  message, onDismissMessage, onShow = null, size = null, onSizeChange = () => {}, polygon = null,
+  open, onOpenChange, shapes, drawing, onDrawBox, onPaste = () => null, onRemoveShape, onBack, onClear, message, onDismissMessage, onShow = null, size = null, onSizeChange = () => {}, polygon = null,
 }) {
   const polygonActive = Boolean(polygon?.active)
   const hasShapes = shapes.length > 0
@@ -214,20 +209,15 @@ export default function AreaOfInterest({
   return (
     <div className="draw-box">
       <div className="draw-box-buttons">
-        <span className="draw-box-wrap" title={unavailable ? DRAW_UNAVAILABLE : undefined}>
-          <button type="button" className={open && !unavailable ? 'draw-box-button drawing' : 'draw-box-button'}
-            disabled={unavailable} aria-expanded={open && !unavailable} aria-controls="area-of-interest"
-            onClick={() => onOpenChange(!open)}
-            aria-describedby={unavailable ? 'draw-box-unavailable' : undefined}>
-            Create an area of interest
-          </button>
-        </span>
+        <button type="button" className={open ? 'draw-box-button drawing' : 'draw-box-button'}
+          aria-expanded={open} aria-controls="area-of-interest" onClick={() => onOpenChange(!open)}>
+          Create an area of interest
+        </button>
         {onShow && !drawing && (
           <button type="button" className="draw-box-button" onClick={onShow}>Show area</button>
         )}
       </div>
-      {unavailable && <span id="draw-box-unavailable" className="visually-hidden">{DRAW_UNAVAILABLE}</span>}
-      {open && !unavailable && (
+      {open && (
         <section id="area-of-interest" className="aoi-panel" aria-label="Area of interest">
           <div className="aoi-head">
             <strong>{shapeCountText(shapes.length)}</strong>

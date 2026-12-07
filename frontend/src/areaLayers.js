@@ -54,11 +54,10 @@ export function shapesBounds(shapes) {
 /**
  * The hexagon size (an H3 resolution) the whole map is locked to, or null
  * when it follows the zoom: the size of the area shown (area, { shapes, res,
- * ... }, or null), unless a single species' map is open (speciesOpen), which
- * never shows the area.
+ * ... }, or null), on every map, a single species' map included.
  */
-export function lockedResolution(area, speciesOpen) {
-  return area && !speciesOpen ? area.res : null
+export function lockedResolution(area) {
+  return area ? area.res : null
 }
 
 /**

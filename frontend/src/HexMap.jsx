@@ -217,8 +217,9 @@ const CLICK_AFTER_DRAW_MS = 400
 // caused hexagons from one zoom tier to show up under another. The outline of
 // the clicked hexagon (selectedCell, or null) comes last, above the rest.
 // While an area is selected (selection, see buildHexagonLayer), every
-// hexagon outside it is faded; the map is then locked to the area's size
-// (see areaLayers.js), so resolution is the area's.
+// hexagon outside it is faded, on every map (the overview, a rank's and a
+// single species'); the map is then locked to the area's size (see
+// areaLayers.js), so resolution is the area's.
 //
 // A rank's map (rankOpen, with rankData its map data from the API, or null
 // while none has arrived; rankId names the rank) takes the overview's place:
@@ -250,9 +251,11 @@ export function buildLayers({
   }
 
   if (speciesOpen && speciesData) {
+    // Faded outside an area as the other maps are; the colour scale stays
+    // the species map's own.
     layers.push(buildHexagonLayer(
       speciesLayerId(speciesData.specieskey, speciesData.resolution),
-      speciesData.rows, true, 'speciesMap', outline))
+      speciesData.rows, true, 'speciesMap', outline, selection))
   }
 
   if (selectedCell) {
@@ -540,8 +543,8 @@ function apiStatus(hexes, what) {
 // x calls onCloseRank. rankId is rankKey(rank) (route.js). id changes every
 // time a rank is opened, so the map moves to it again.
 //
-// An area of interest: the "Create an area of interest" button (not on a
-// single species' map) opens a small panel (AreaOfInterest.jsx) listing the
+// An area of interest: the "Create an area of interest" button (on every
+// map, a single species' map too) opens a small panel (AreaOfInterest.jsx) listing the
 // area's shapes. Its "Box" button starts drawing: the map stops panning and
 // zooming by drag, the cursor is a crosshair, a hint shows, and dragging
 // (mouse or one finger) draws the box; Esc or "Box" again cancels. Letting
@@ -588,7 +591,7 @@ export default function HexMap({
   // none, see lockedResolution), and the size the map shows: the area's
   // while there is one, else the zoom's.
   const [zoomResolution, setResolution] = useState(() => pickResolution(INITIAL_VIEW_STATE.zoom, null))
-  const lockedRes = lockedResolution(selectedArea, Boolean(species))
+  const lockedRes = lockedResolution(selectedArea)
   const resolution = lockedRes ?? zoomResolution
   const [schemeName, setSchemeName] = useState(DEFAULT_SCHEME)
   // How strong the hexagon outline is, 0 to 1, from how big hexagons of the
@@ -649,14 +652,10 @@ export default function HexMap({
       selectedCell, rankOpen, rankData, rankId, selection],
   )
 
-  // Esc cancels drawing; so does opening a single species' map, where
-  // drawing is not available.
+  // Esc cancels drawing a box. (Opening another species, rank, hexagon or
+  // area ends drawing too: see pageKey below.)
   useEffect(() => {
     if (!drawing) {
-      return undefined
-    }
-    if (species) {
-      stopDrawing()
       return undefined
     }
     function cancelOnEscape(event) {
@@ -666,7 +665,7 @@ export default function HexMap({
     }
     window.addEventListener('keydown', cancelOnEscape)
     return () => window.removeEventListener('keydown', cancelOnEscape)
-  }, [drawing, species])
+  }, [drawing])
 
   // Ends drawing whenever the map turns to another page: another species,
   // rank, hexagon or area, whether by Back or Forward, a link, a list or a
@@ -940,6 +939,7 @@ export default function HexMap({
         leftOut={noDateNote(speciesData)}
         status={apiStatus(speciesHexes, 'the map of this species')}
         statusIsError={Boolean(speciesHexes.error)}
+        areaNote={areaNote}
       />
     )
   } else if (overviewFiltered) {
@@ -984,14 +984,14 @@ export default function HexMap({
           {!species && <SchemeToggle current={schemeName} onChange={setSchemeName} />}
           <YearFilter years={years} bounds={yearBounds} onChange={onYearsChange} />
           <AreaOfInterest open={areaPanelOpen} onOpenChange={openAreaPanel}
-            shapes={species ? [] : selectedArea?.shapes ?? []} drawing={drawing} onDrawBox={toggleDrawing}
-            polygon={species ? null : polygon}
+            shapes={selectedArea?.shapes ?? []} drawing={drawing} onDrawBox={toggleDrawing}
+            polygon={polygon}
             onPaste={onAreaPasted}
             size={selectedArea ? { res: selectedArea.res, picked: selectedArea.picked } : null}
             onSizeChange={onAreaSizeChange}
             onRemoveShape={onRemoveShape} onBack={onAreaBack} onClear={onClearArea ?? (() => {})}
-            unavailable={Boolean(species)} message={areaMessage} onDismissMessage={onDismissAreaMessage}
-            onShow={species ? null : onShowArea} />
+            message={areaMessage} onDismissMessage={onDismissAreaMessage}
+            onShow={onShowArea} />
           {reserves?.available && <ReservesSwitch shown={reservesShown} onChange={onReservesShownChange} />}
         </div>
       )}

@@ -175,12 +175,13 @@ export default function App({
   const addressRankList = readList(search)
   const addressCellList = readList(search, CELL_LIST)
   // The area in the address ({ shapes, res }), kept on every map until it is
-  // cleared, and whether its panel is open; the area shown (addressArea):
-  // never on a species map. areaText stands for it, so its hexagons are
-  // worked out again only when the area changes.
+  // cleared, and whether its panel is open; the area shown (addressArea), on
+  // every map, a single species' map too (where its panel is about that
+  // species). areaText stands for it, so its hexagons are worked out again
+  // only when the area changes.
   const keptArea = readArea(search)
   const areaPanelOpen = readAreaPanelOpen(search)
-  const addressArea = addressKey ? null : keptArea
+  const addressArea = keptArea
   const areaText = addressArea ? `${addressArea.res ?? 'auto'}:${writeAreaText(addressArea.shapes)}` : null
   const addressAreaList = readList(search, AREA_LIST)
   // What every move but drawing and clearing keeps of the area, for mapSearch.
@@ -342,10 +343,14 @@ export default function App({
     navigate(mapSearch({ species: key, ...keepArea, ...view }), { replace: true })
   }
 
-  // Closes the card, back to the overview (and the area, when there is one).
+  /**
+   * Closes the card, back to the overview, and to the area's list of species
+   * when there is an area: its panel opens again, as on a species' map it
+   * has to be closed (its x) before the card under it can be.
+   */
   function closeCard() {
     setSpecies(null)
-    navigate(mapSearch({ ...keepArea, ...view }), { replace: true })
+    navigate(mapSearch({ ...keepArea, areaPanelOpen: true, ...view }), { replace: true })
   }
 
   // Changes the year range (null for all years) in place, keeping
@@ -612,6 +617,26 @@ export default function App({
     return mapSearch({ rank: rankRef, rankList: keptListChoices(addressRankList), ...keepArea, ...view })
   }
 
+  /**
+   * The address "Show all species in this area" leads to, from the area
+   * panel on a single species' map: the area's list of every species, with
+   * the same area, its list options and the map's view settings (years, the
+   * reserve layer's switch), without the species.
+   */
+  function areaSpeciesListSearch() {
+    return mapSearch({ ...keepArea, ...view })
+  }
+
+  /**
+   * "Show all species in this area": closes the species and shows the
+   * area's list of every species, as a new address entry, so Back returns
+   * to the species in the area.
+   */
+  function showAllAreaSpecies() {
+    setSpecies(null)
+    navigate(areaSpeciesListSearch())
+  }
+
   // Switches from a species map's hexagon panel to every species in the same
   // hexagon on the overview, as a new address entry, so Back returns to the
   // species panel. It is not marked as a click's entry: the x on the
@@ -746,7 +771,10 @@ export default function App({
                 area={shownArea}
                 cellCount={areaCells.length}
                 years={years}
-                rank={rankOpen}
+                species={species}
+                onShowAllSpecies={species ? showAllAreaSpecies : null}
+                showAllHref={species ? areaSpeciesListSearch() : null}
+                rank={species ? null : rankOpen}
                 list={addressAreaList}
                 onListChange={changeAreaList}
                 onClose={() => setAreaPanelOpen(false)}
@@ -778,8 +806,10 @@ export default function App({
               />
             </div>
           )}
+          {/* The area panel, when open, covers the species card as it does a
+              rank card; its x shows the card again. */}
           {species && (
-            <div className="card-holder" hidden={Boolean(addressCell)}>
+            <div className="card-holder" hidden={panelOpen}>
               <SpeciesCard
                 requestedKey={species.key}
                 years={years}

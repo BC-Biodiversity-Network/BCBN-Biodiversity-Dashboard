@@ -19,11 +19,10 @@ describe('an area on the map', () => {
     expect(shapesBounds(two)).toEqual([[-121, 50], [-119, 51.2]])
   })
 
-  it("locks the map to its size, except on a single species' map", () => {
-    expect(lockedResolution(AREA, false)).toBe(6)
-    expect(lockedResolution({ ...AREA, res: 7 }, false)).toBe(7)
-    expect(lockedResolution(AREA, true)).toBeNull()
-    expect(lockedResolution(null, false)).toBeNull()
+  it("locks the map to its size on every map, a single species' map too", () => {
+    expect(lockedResolution(AREA)).toBe(6)
+    expect(lockedResolution({ ...AREA, res: 7 })).toBe(7)
+    expect(lockedResolution(null)).toBeNull()
   })
 })
 

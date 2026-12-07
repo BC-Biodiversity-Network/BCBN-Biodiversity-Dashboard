@@ -15,7 +15,7 @@ function show(props = {}) {
     onOpenChange: vi.fn(), onDrawBox: vi.fn(), onRemoveShape: vi.fn(), onBack: vi.fn(), onClear: vi.fn(),
     onDismissMessage: vi.fn(),
   }
-  render(<AreaOfInterest open shapes={[]} drawing={false} unavailable={false} message={null} {...handlers}
+  render(<AreaOfInterest open shapes={[]} drawing={false} message={null} {...handlers}
     {...props} />)
   return handlers
 }
@@ -118,12 +118,6 @@ describe('the area of interest panel', () => {
     const again = show()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(again.onOpenChange).toHaveBeenCalledWith(false)
-  })
-
-  it('is greyed out, with no panel, on a single species map', () => {
-    show({ unavailable: true })
-    expect(screen.getByRole('button', { name: 'Create an area of interest' }).disabled).toBe(true)
-    expect(screen.queryByRole('region')).toBeNull()
   })
 
   it('pastes in its Paste tab: Use this shape hands on the text, which goes when added and stays with the reason when not', () => {

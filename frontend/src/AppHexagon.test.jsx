@@ -77,12 +77,14 @@ vi.mock('./HexagonPanel', () => ({
   },
 }))
 vi.mock('./AreaPanel', () => ({
-  // A stand-in area panel: its shapes (as area text), resolution and map,
-  // its x, a species in its list, and a change to its list.
+  // A stand-in area panel: its shapes (as area text), resolution and map
+  // (a species' map: the panel for that species alone), its x, a species in
+  // its list, a change to its list, and "Show all species in this area"
+  // when the page gives it.
   default: function AreaPanel(props) {
     seen.area = props
-    const { area, cellCount, rank, list, onListChange, onClose, onOpenSpecies } = props
-    const map = rank ? `the map of ${rank.rank} ${rank.name}` : 'the overview'
+    const { area, cellCount, rank, species, list, onListChange, onClose, onOpenSpecies, onShowAllSpecies } = props
+    const map = species ? `the map of ${species.key}` : rank ? `the map of ${rank.rank} ${rank.name}` : 'the overview'
     const text = area.shapes.map(({ box, ring }) => (box ? `b:${[box.west, box.south, box.east, box.north].join(',')}`
       : `p:${ring.flat().join(',')}`)).join(';')
     return (
@@ -91,6 +93,7 @@ vi.mock('./AreaPanel', () => ({
         <button type="button" onClick={onClose}>Close the area</button>
         <button type="button" onClick={() => onOpenSpecies('CCCC')}>Open the bumble bee from the area</button>
         <button type="button" onClick={() => onListChange(PANEL_LIST)}>Filter the area's list</button>
+        {onShowAllSpecies && <button type="button" onClick={onShowAllSpecies}>Show all species in this area</button>}
         <p className="stand-in-area-list">{JSON.stringify(list)}</p>
       </div>
     )
@@ -1402,27 +1405,35 @@ describe('an area of interest', () => {
     expect(seen.map.selectedArea).not.toBeNull()
   })
 
-  it('keeps the area while a species map is open, without showing it, and brings it back with the overview', async () => {
+  it('shows the area on a species map, its panel for that species on top of the card, and brings the list back with the overview', async () => {
     await openAt('')
     await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
     fireEvent.click(screen.getByRole('button', { name: 'Open the bumble bee from the area' }))
     await act(async () => {})
     expect(window.location.search).toBe(`?species=CCCC&${KAMLOOPS_SEARCH.slice(1)}`)
-    expect(areaText()).toBeNull()
-    expect(seen.map.selectedArea).toBeNull()
-    expect(seen.map.onClearArea).toBeNull()
-    expect(cardShown()).toBe(true)
+    // The area on the map, and its panel about the bumble bee, over the card.
+    expect(areaText()).toBe(`Area ${KAMLOOPS_TEXT} at 6 (${KAMLOOPS_CELLS} hexagons) on the map of CCCC`)
+    expect(seen.area.species.key).toBe('CCCC')
+    expect(mapAreaText()).toBe(KAMLOOPS_TEXT)
+    expect(seen.map.onClearArea).toBeTypeOf('function')
+    expect(cardShown()).toBe(false)
     expect(screen.getByRole('button', { name: "Back to this area's species" })).toBeTruthy()
     await pressBack(KAMLOOPS_SEARCH)
-    expect(areaText()).not.toBeNull()
-    // Closing a card picked in the search box returns to the area too.
+    expect(areaText()).toBe(`Area ${KAMLOOPS_TEXT} at 6 (${KAMLOOPS_CELLS} hexagons) on the overview`)
+    // A species picked in the search box: the same; its panel's x shows the
+    // card, and closing the card returns to the area's list.
     fireEvent.click(screen.getByRole('button', { name: 'Pick the robin' }))
     await act(async () => {})
     expect(window.location.search).toBe(`?species=59PMB&${KAMLOOPS_SEARCH.slice(1)}`)
+    expect(cardShown()).toBe(false)
+    await closeAreaPanel()
+    expect(window.location.search).toBe(`?species=59PMB&${KAMLOOPS_SEARCH.slice(1)}&area_panel=closed`)
+    expect(cardShown()).toBe(true)
+    expect(mapAreaText()).toBe(KAMLOOPS_TEXT)
     fireEvent.click(screen.getByRole('button', { name: 'Close the card' }))
     await act(async () => {})
     expect(window.location.search).toBe(KAMLOOPS_SEARCH)
-    expect(areaText()).not.toBeNull()
+    expect(areaText()).toBe(`Area ${KAMLOOPS_TEXT} at 6 (${KAMLOOPS_CELLS} hexagons) on the overview`)
   })
 
   describe('a polygon drawn', () => {
@@ -1589,8 +1600,7 @@ describe('an area of interest', () => {
   })
 
   describe('an area on a single species\' map, in the address and the history', () => {
-    // The area stays hidden on a species' map for now; these are the rules
-    // the address and the history follow there, ready for when it shows.
+    // The rules the address and the history follow on a species' map.
     const OVERLAPPING_TEXT = 'b:-120.3,50.7,-119.8,50.95'
 
     // What "Previous area" would do now, as App works it out: how many
@@ -1669,6 +1679,8 @@ describe('an area of interest', () => {
       await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
       fireEvent.click(screen.getByRole('button', { name: 'Open the bumble bee from the area' }))
       await waitFor(() => expect(window.location.search).toBe(`?species=CCCC&area=${PRINCE_GEORGE_TEXT}`))
+      // The area panel covers the card: its x first, then the card's.
+      await closeAreaPanel()
       fireEvent.click(screen.getByRole('button', { name: 'Close the card' }))
       await waitFor(() => expect(window.location.search).toBe(PRINCE_GEORGE_SEARCH))
       await act(async () => {})
@@ -1683,10 +1695,121 @@ describe('an area of interest', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Open the bumble bee from the area' }))
       await waitFor(() => expect(window.location.search).toBe(`?species=CCCC&area=${KAMLOOPS_TEXT}`))
       await drawBoxAndWait(PRINCE_GEORGE, `?species=CCCC&area=${PRINCE_GEORGE_TEXT}`)
+      await closeAreaPanel()
       fireEvent.click(screen.getByRole('button', { name: 'Close the card' }))
       await waitFor(() => expect(window.location.search).toBe(PRINCE_GEORGE_SEARCH))
       await act(async () => {})
       expect(seen.map.onAreaBack).toBeNull()
+    })
+  })
+
+  describe('an area on a single species\' map, on the page', () => {
+    const OVERLAPPING_TEXT = 'b:-120.3,50.7,-119.8,50.95'
+    const VIEW = 'year_from=2000&year_to=2026&reserves=off'
+
+    it('shows the species panel on top of the card after a box, a polygon or a paste on a species map', async () => {
+      await openAt(`?species=59PMB&${VIEW}`)
+      expect(areaText()).toBeNull()
+      expect(cardShown()).toBe(true)
+      await drawBoxAndWait(KAMLOOPS, `?species=59PMB&area=${KAMLOOPS_TEXT}&${VIEW}`)
+      expect(areaText()).toBe(`Area ${KAMLOOPS_TEXT} at 6 (${KAMLOOPS_CELLS} hexagons) on the map of 59PMB`)
+      expect(seen.area.species.key).toBe('59PMB')
+      expect(seen.area.years).toEqual({ from: 2000, to: 2026 })
+      expect(cardShown()).toBe(false)
+      // The map: the area shown and locked to its size.
+      expect(mapAreaText()).toBe(KAMLOOPS_TEXT)
+      expect(seen.map.selectedArea.res).toBe(6)
+      // A polygon, and a paste (an upload goes the same way as a paste).
+      act(() => {
+        expect(seen.map.onAreaPolygon([[-120.6, 50.5], [-120, 50.5], [-120.3, 50.9]])).toBeNull()
+      })
+      await waitFor(() => expect(areaText()).toMatch(/^Area p:-120.6,50.5,-120,50.5,-120.3,50.9 .* on the map of 59PMB$/))
+      act(() => {
+        expect(seen.map.onAreaPasted(PASTE_EXAMPLE)).toBeNull()
+      })
+      await waitFor(() => expect(areaText()).toMatch(/^Area p:-121,50,-119.2,50,-119,51,-120.4,51.2 .* on the map of 59PMB$/))
+      expect(new URLSearchParams(window.location.search).get('species')).toBe('59PMB')
+      expect(cardShown()).toBe(false)
+    })
+
+    it('refuses a box under the minimum on a species map as on the overview, keeping the area and the species', async () => {
+      await openAt(`?species=59PMB&area=${KAMLOOPS_TEXT}`)
+      const before = calls()
+      drawBox(TINY, 6)
+      await act(async () => {})
+      expect(window.location.search).toBe(`?species=59PMB&area=${KAMLOOPS_TEXT}`)
+      expect(calls()).toEqual(before)
+      expect(seen.map.areaMessage).toMatch(
+        /^The box is about .* km², smaller than the minimum of 20\.6 km²\. Draw a larger box\.$/)
+    })
+
+    it("keeps the species with the panel's x and \"Show area\"", async () => {
+      await openAt(`?species=CCCC&area=${KAMLOOPS_TEXT}`)
+      // An old link with both: the area shows now.
+      expect(areaText()).toBe(`Area ${KAMLOOPS_TEXT} at 6 (${KAMLOOPS_CELLS} hexagons) on the map of CCCC`)
+      await closeAreaPanel()
+      expect(window.location.search).toBe(`?species=CCCC&area=${KAMLOOPS_TEXT}&area_panel=closed`)
+      expect(cardShown()).toBe(true)
+      expect(mapAreaText()).toBe(KAMLOOPS_TEXT)
+      await pressMapButton('Show area', `?species=CCCC&area=${KAMLOOPS_TEXT}`)
+      expect(cardShown()).toBe(false)
+      expect(areaText()).not.toBeNull()
+    })
+
+    it('keeps the species with Clear area, for an area drawn there and for one from a link', async () => {
+      await openAt('?species=CCCC')
+      await drawBoxAndWait(KAMLOOPS, `?species=CCCC&area=${KAMLOOPS_TEXT}`)
+      await pressMapButton('Clear area', '?species=CCCC')
+      expect(seen.map.selectedArea).toBeNull()
+      expect(cardShown()).toBe(true)
+      cleanup()
+      await openAt(`?species=CCCC&area=${KAMLOOPS_TEXT}`)
+      await pressMapButton('Clear area', '?species=CCCC')
+      expect(cardShown()).toBe(true)
+    })
+
+    it('follows the species rule when "Previous area" is pressed for real', async () => {
+      await openAt('')
+      await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
+      await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
+      fireEvent.click(screen.getByRole('button', { name: 'Open the bumble bee from the area' }))
+      await waitFor(() => expect(window.location.search).toBe(`?species=CCCC&area=${PRINCE_GEORGE_TEXT}`))
+      await act(async () => {})
+      // Just after switching to the species: greyed out.
+      expect(seen.map.onAreaBack).toBeNull()
+      // After changing the area on its map: offered, and back to B there.
+      await drawBoxAndWait(OVERLAPPING, `?species=CCCC&area=${OVERLAPPING_TEXT}`)
+      expect(seen.map.onAreaBack).toBeTypeOf('function')
+      await pressMapButton('Back', `?species=CCCC&area=${PRINCE_GEORGE_TEXT}`)
+      expect(areaText()).toMatch(/on the map of CCCC$/)
+      expect(seen.map.onAreaBack).toBeNull()
+    })
+
+    it('goes to the list of every species in the area with "Show all species in this area", its link the same', async () => {
+      await openAt(`?species=CCCC&area=${KAMLOOPS_TEXT}&${VIEW}`)
+      const href = seen.area.showAllHref
+      fireEvent.click(screen.getByRole('button', { name: 'Show all species in this area' }))
+      await waitFor(() => expect(window.location.search).toBe(href))
+      await act(async () => {})
+      expect(href).toBe(`?area=${KAMLOOPS_TEXT}&${VIEW}`)
+      expect(areaText()).toBe(`Area ${KAMLOOPS_TEXT} at 6 (${KAMLOOPS_CELLS} hexagons) on the overview`)
+      expect(seen.area.species).toBeNull()
+      expect(seen.map.species).toBeNull()
+      // A new entry: Back returns to the species in the area.
+      await pressBack(`?species=CCCC&area=${KAMLOOPS_TEXT}&${VIEW}`)
+      expect(areaText()).toMatch(/on the map of CCCC$/)
+    })
+
+    it('gives the overview and a rank map their list panel, with no species and no "Show all" link, as before', async () => {
+      await openAt(KAMLOOPS_SEARCH)
+      expect(seen.area.species).toBeNull()
+      expect(seen.area.onShowAllSpecies).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Show all species in this area' })).toBeNull()
+      cleanup()
+      await openAt(`${TURDUS_SEARCH}&area=${KAMLOOPS_TEXT}`)
+      expect(seen.area.species).toBeNull()
+      expect(seen.area.rank.name).toBe('Turdus')
+      expect(cardShown()).toBe(false)
     })
   })
 

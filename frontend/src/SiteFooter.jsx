@@ -2,7 +2,9 @@ import OglBcStatement from './OglBcStatement'
 import { OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
 
 // The small footer along the bottom of every page, below the map, whether
-// or not a species card is open: where the data comes from, that BCBN does
+// or not a species card is open: where the data comes from (with a note that
+// other species lists may name a species differently, and that a GBIF
+// download can use the GBIF Backbone Taxonomy instead), that BCBN does
 // not set conservation statuses, the attribution statement the Open
 // Government Licence – British Columbia asks for (the BCSEE export is under
 // it), where the reserve outlines come from, with the statement the Open
@@ -22,7 +24,9 @@ export default function SiteFooter() {
       and does not assess or set conservation statuses. <OglBcStatement /> Species names and authorship come
       from the{' '}
       <a href="https://www.catalogueoflife.org/" target="_blank" rel="noreferrer">Catalogue of Life</a>,
-      via GBIF. Occurrence records come from{' '}
+      via GBIF. Other species lists, including Canadian and BC ones, sometimes use a different name for the
+      same species. When you download records from GBIF, you can choose the GBIF Backbone Taxonomy instead.
+      Occurrence records come from{' '}
       <a href="https://www.gbif.org/" target="_blank" rel="noreferrer">GBIF.org</a>. First Nations reserve outlines:{' '}
       <a href={RESERVES_DATASET_URL} target="_blank" rel="noreferrer">
         Aboriginal Lands of Canada Legislative Boundaries

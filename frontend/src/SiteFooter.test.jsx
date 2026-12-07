@@ -18,6 +18,16 @@ describe('the page footer', () => {
       'endorse BCBN or this site, and this site is not an official government source.')
   })
 
+  it('says other species lists may name a species differently, right after the names sentence', () => {
+    // Warren asked for this: a species may be found under another name in
+    // other lists, and a GBIF download can use GBIF's own taxonomy.
+    render(<SiteFooter />)
+    expect(screen.getByRole('contentinfo').textContent).toContain('Species names and authorship come from the '
+      + 'Catalogue of Life, via GBIF. Other species lists, including Canadian and BC ones, sometimes use a '
+      + 'different name for the same species. When you download records from GBIF, you can choose the GBIF '
+      + 'Backbone Taxonomy instead. Occurrence records come from GBIF.org.')
+  })
+
   it('carries the OGL-BC attribution statement, worded exactly, with a link to the licence', () => {
     render(<SiteFooter />)
     // Right after the BCSEE sentences, so it is clear which data it is about.

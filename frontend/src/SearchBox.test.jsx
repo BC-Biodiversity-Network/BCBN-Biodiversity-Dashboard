@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import SearchBox, { ranksFirst } from './SearchBox'
+import SearchBox, { NO_MATCH_TEXT, noMatchText, ranksFirst } from './SearchBox'
 
 const COL = 'Catalogue of Life, via GBIF'
 const BCSEE = 'BC Species and Ecosystems Explorer (BCSEE)'
@@ -437,10 +437,17 @@ describe('messages', () => {
   it('says when nothing is found', async () => {
     stubSearch([])
     const { input } = renderBox()
-    type(input, 'zzqqxx')
+    type(input, '  Primula hendersonii ')
     await wait(250)
-    expect(screen.getByText(
-      'No species found for "zzqqxx". Only species recorded in BC can be found.')).toBeTruthy()
+    // The same small message as before, with the search term trimmed and in
+    // quotes, now also saying why a name may not be found (the site's names
+    // follow the Catalogue of Life).
+    const message = screen.getByText('No species found for "Primula hendersonii". Only species recorded in BC can '
+      + 'be found. Names here follow the Catalogue of Life, as used by GBIF, and may differ from other species '
+      + 'lists: try another name you know for it, or its genus.')
+    expect(message.className).toBe('search-message')
+    expect(message.textContent).toBe(noMatchText('Primula hendersonii'))
+    expect(message.textContent.endsWith(NO_MATCH_TEXT)).toBe(true)
   })
 
   it('says when the API cannot be reached', async () => {

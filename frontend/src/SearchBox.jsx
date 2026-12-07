@@ -254,13 +254,31 @@ function RankResult({ result }) {
   )
 }
 
+// What the message says after the search term when a search finds nothing
+// (see noMatchText): only species recorded in BC can be found, and the
+// site's names follow the Catalogue of Life, so another name, or the genus,
+// may find it (Warren, 2026-11-25: someone searching for Primula
+// hendersonii finds nothing, because the site lists it as Dodecatheon
+// hendersonii).
+export const NO_MATCH_TEXT = 'Only species recorded in BC can be found. Names here follow the Catalogue of Life, '
+  + 'as used by GBIF, and may differ from other species lists: try another name you know for it, or its genus.'
+
+/**
+ * The whole message when a search for query finds nothing: the search term,
+ * trimmed, in quotes, then NO_MATCH_TEXT.
+ */
+export function noMatchText(query) {
+  return `No species found for "${query.trim()}". ${NO_MATCH_TEXT}`
+}
+
 // The one-line message above the list: still too short, searching, nothing
-// found, or what went wrong. Shows nothing when there are results.
+// found (noMatchText, for the search term query), or what went wrong. Shows
+// nothing when there are results.
 function SearchMessage({ status, query, errorMessage }) {
   const messages = {
     too_short: `Type at least ${MIN_SEARCH_CHARACTERS} letters or digits to search.`,
     loading: 'Searching...',
-    empty: `No species found for "${query.trim()}". Only species recorded in BC can be found.`,
+    empty: noMatchText(query),
     error: errorMessage,
   }
   if (!messages[status]) {

@@ -1,11 +1,14 @@
 import { useEffect } from 'react'
 
-import { areaExportUrl, fetchArea } from './api'
+import { areaExportUrl, fetchArea, fetchAreaSpecies } from './api'
 import { averageHexagonKm2 } from './area'
 import { areaText, shapeAreaKm2 } from './areaShapes'
 import CsvDownload from './CsvDownload'
 import { AREA_BC_ONLY_NOTE, GBIF_COUNT_NOTE, areaGbifNote, gbifAreaSearchUrl } from './gbifLinks'
-import { PAGE_SIZE, ReserveReminder, SpeciesRow, km2Text, notCountedText, totalsText, useListAnswer } from './HexagonPanel'
+import {
+  InPageLink, NoSpeciesRecords, PAGE_SIZE, ReserveReminder, SpeciesNameText, SpeciesRecords, SpeciesRow, StatusChips,
+  km2Text, notCountedText, totalsText, useListAnswer,
+} from './HexagonPanel'
 import RankName, { rankTitle } from './RankName'
 import SpeciesListControls, { SpeciesListPaging, noMatchText, shownText } from './SpeciesListControls'
 
@@ -40,6 +43,35 @@ export function wholeHexagonsNote(area) {
 export const CSV_LINK_ONCE_NOTE = 'This area is detailed, so the CSV gives the GBIF link once at the top instead of on '
   + 'every row.'
 
+/**
+ * Where one species' records in an area are, as the sentence after its
+ * records says it: "in 12 of the area's 45 hexagons" (hexagons, the
+ * hexagons with its records; total, the area's hexagons), or "in the
+ * area's one hexagon" for an area of a single hexagon.
+ */
+export function hexagonsWithRecordsText(hexagons, total) {
+  if (total === 1) {
+    return "in the area's one hexagon"
+  }
+  return `in ${hexagons.toLocaleString('en-US')} of the area's ${total.toLocaleString('en-US')} hexagons`
+}
+
+/**
+ * Warns in the browser's console when the API counted a different number of
+ * hexagons under the area (data.hexagon_count) than the map outlines
+ * (cellCount): the two should always find exactly the same ones. area is {
+ * shapes, res }. Both area panels use it.
+ */
+function useSameHexagonCount(data, cellCount, area) {
+  useEffect(() => {
+    if (data && data.hexagon_count !== cellCount) {
+      console.warn(`Area search: the API counted ${data.hexagon_count} hexagons under the area `
+        + `${areaText(area.shapes)} at resolution ${area.res}, but the map outlines ${cellCount}. `
+        + 'The two should find exactly the same hexagons (see areaShapes.js and backend/api/area.py).')
+    }
+  }, [data, cellCount])
+}
+
 // The message when the area's answer could not be loaded: the API's own
 // words for a request it refused (a box too small or too big, say), else
 // that the API could not be reached or failed.
@@ -71,7 +103,17 @@ function AreaError({ error }) {
 // address, see SpeciesRow); onClose is the x.
 // Under the list, the reserve reminder when any of the hexagons touches a
 // reserve (onOpenIndigenousPage opens the page it links to).
-export default function AreaPanel({
+// With species (a single species' map), the panel is about that species
+// alone instead (see AreaSpeciesPanel).
+export default function AreaPanel(props) {
+  return props.species ? <AreaSpeciesPanel {...props} /> : <AreaListPanel {...props} />
+}
+
+/**
+ * The area panel with its list of species (see AreaPanel), for the
+ * overview and a rank map.
+ */
+function AreaListPanel({
   area, cellCount, years, rank = null, list, onListChange, onClose, onOpenSpecies, speciesHref,
   onOpenIndigenousPage = () => {},
 }) {
@@ -89,13 +131,7 @@ export default function AreaPanel({
 
   // The API and the map must count the same hexagons; if they ever do not,
   // say so plainly in the browser's console, for whoever looks into it.
-  useEffect(() => {
-    if (data && data.hexagon_count !== cellCount) {
-      console.warn(`Area search: the API counted ${data.hexagon_count} hexagons under the area `
-        + `${areaText(area.shapes)} at resolution ${area.res}, but the map outlines ${cellCount}. `
-        + 'The two should find exactly the same hexagons (see areaShapes.js and backend/api/area.py).')
-    }
-  }, [data, cellCount])
+  useSameHexagonCount(data, cellCount, area)
 
   return (
     <aside className="species-card hexagon-panel area-panel" aria-label="Species in this area" aria-busy={!current}>
@@ -163,6 +199,76 @@ export default function AreaPanel({
             from {data.english_name_source}. Records counted after merging keys, as on the maps.
           </p>
         </>
+      )}
+    </aside>
+  )
+}
+
+/**
+ * The area panel on a single species' map: that species alone in the area
+ * (/api/area with species=, see fetchAreaSpecies), in place of the list.
+ * species is { key, name } (name, the scientific name, or null until the
+ * card has it), area { shapes, res }, cellCount how many hexagons the map
+ * outlined for it and years the year range (null for all years). It shows
+ * the species' names and BC statuses (also for a species whose records are
+ * hidden), the area's size and the whole-hexagon note, then its
+ * records in the area for the years and in how many of the area's hexagons
+ * (or that it has none there, or, for a species the sensitive-species rule
+ * hides at this size, that they are not shown), the first and last year,
+ * the chart by year and the note about records with no date, as the
+ * hexagon panel does for a species (SpeciesRecords); its records in the
+ * area on GBIF (the answer's own link) with the area panel's notes, the
+ * reserve reminder, and "Show all species in this area" when
+ * onShowAllSpecies is given (pointing to showAllHref). No CSV: GBIF gives
+ * the records. While the answer for another area or year range loads, only
+ * a loading line, never the old numbers. onClose is the x;
+ * onOpenIndigenousPage opens the page the reserve reminder links to.
+ */
+export function AreaSpeciesPanel({
+  area, cellCount, years, species, onClose, onShowAllSpecies = null, showAllHref = null,
+  onOpenIndigenousPage = () => {},
+}) {
+  const { current } = useListAnswer(
+    ['area-species', area, species.key, years],
+    (signal) => fetchAreaSpecies(area, species.key, { years, signal }),
+  )
+  const data = current?.data ?? null
+  const asked = data?.species_asked_for ?? null
+  useSameHexagonCount(data, cellCount, area)
+  const oneBox = area.shapes.length === 1 && area.shapes[0].isBox
+
+  return (
+    <aside className="species-card hexagon-panel area-panel" aria-label="This species in this area"
+      aria-busy={!current}>
+      <button type="button" className="card-close" onClick={onClose} aria-label="Close this species in this area">
+        ×
+      </button>
+      <h2 className="hexagon-title">
+        {asked ? <SpeciesNameText item={asked} /> : species.name ? <i>{species.name}</i> : 'This species'} in
+        this area
+      </h2>
+      {asked?.statuses.length > 0 && <p className="hexagon-status"><StatusChips statuses={asked.statuses} /></p>}
+      <p className="hexagon-size">{areaSizeText(area, cellCount)}</p>
+      <p className="hexagon-note">{wholeHexagonsNote(area)}</p>
+      {current?.error && <AreaError error={current.error} />}
+      {!current && <p className="card-message">Loading this species in this area...</p>}
+      {asked && <NoSpeciesRecords asked={asked} place="area" yearsCounted={data.years_counted} />}
+      {asked && asked.records > 0 && (
+        <SpeciesRecords asked={asked} yearsCounted={data.years_counted} place="area"
+          spread={hexagonsWithRecordsText(asked.hexagons_with_records, data.hexagon_count)}
+          gbifHref={asked.gbif_link}
+          gbifNotes={[AREA_BC_ONLY_NOTE, areaGbifNote(area.shapes.length, oneBox), GBIF_COUNT_NOTE]} />
+      )}
+      {onShowAllSpecies && (
+        <p className="hexagon-show-all">
+          <InPageLink href={showAllHref} onFollow={onShowAllSpecies}>Show all species in this area</InPageLink>
+        </p>
+      )}
+      {data && <ReserveReminder names={data.reserve_names} onOpenPage={onOpenIndigenousPage} />}
+      {asked && (
+        <p className="hexagon-sources">
+          Name from the Catalogue of Life, via GBIF. Records counted after merging keys, as on the maps.
+        </p>
       )}
     </aside>
   )

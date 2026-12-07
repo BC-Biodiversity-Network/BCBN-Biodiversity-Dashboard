@@ -354,6 +354,23 @@ export function fetchArea(area, { offset = 0, limit = 50, signal, ...options } =
   return fetchJson(`/area?${areaQuery(area, options, params)}`, signal)
 }
 
+/**
+ * Fetches one species in an area of shapes (/api/area with species=, for a
+ * single species' map): area is { shapes, res }, key the species key (an
+ * old merged key gives the kept species), years the year range (null for
+ * all years; written as every request writes it, see addYears). The area
+ * and years go exactly as for fetchArea (areaQuery), with no list options:
+ * the API refuses them with a species. Returns the area's own fields and
+ * species_asked_for (that species' records in the area, its hexagons with
+ * records, records per year, first and last year, undated records and its
+ * GBIF link), never a list.
+ */
+export function fetchAreaSpecies(area, key, { years = null, signal } = {}) {
+  const params = areaQuery(area, { years })
+  params.set('species', key)
+  return fetchJson(`/area?${params}`, signal)
+}
+
 // The address of the CSV download of an area's species list
 // (/api/export/area): every species the area panel's list has for the same
 // area and options, never a page of them.

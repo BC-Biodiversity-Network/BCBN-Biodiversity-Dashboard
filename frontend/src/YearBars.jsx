@@ -33,11 +33,14 @@ export function fillYears(perYear, span = null) {
   return filled
 }
 
-// A sentence for screen readers: the years shown and the busiest year.
-export function chartSummary(filled) {
+/**
+ * A sentence for screen readers: the years shown and the busiest year, for
+ * the records in this place ("hexagon", or "area" on the area panel).
+ */
+export function chartSummary(filled, place = 'hexagon') {
   const busiest = filled.reduce((best, item) => (item.records > best.records ? item : best), filled[0])
   const span = filled.length === 1 ? String(filled[0].year) : `${filled[0].year} to ${filled[filled.length - 1].year}`
-  return `Records per year in this hexagon, ${span}. Most in ${busiest.year}: ` +
+  return `Records per year in this ${place}, ${span}. Most in ${busiest.year}: ` +
     `${busiest.records.toLocaleString()} ${busiest.records === 1 ? 'record' : 'records'}.`
 }
 
@@ -46,13 +49,14 @@ function yearText(item) {
   return `${item.year}: ${item.records.toLocaleString()} ${item.records === 1 ? 'record' : 'records'}`
 }
 
-// A small bar chart of one species' records per year in a hexagon: one thin
+// A small bar chart of one species' records per year in a hexagon (or, with
+// place "area", in an area): one thin
 // bar per year from the first to the last (or across the year range asked
 // for, span), on one axis from 0 to the busiest year. Hovering a year (its
 // whole column is the target) shows its records above the chart; the same
 // numbers are in a table under it, for screen readers and for reading
 // exact values.
-export default function YearBars({ perYear, span = null }) {
+export default function YearBars({ perYear, span = null, place = 'hexagon' }) {
   const [hovered, setHovered] = useState(null)
   const filled = fillYears(perYear, span)
   if (filled.length === 0) {
@@ -72,7 +76,7 @@ export default function YearBars({ perYear, span = null }) {
       <p className="year-bars-readout" aria-live="polite">
         {shown ? yearText(shown) : 'Records per year (hover a year)'}
       </p>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={chartSummary(filled)}
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={chartSummary(filled, place)}
         onMouseLeave={() => setHovered(null)}>
         <line x1={PLOT.left} x2={WIDTH - PLOT.right} y1={PLOT.top} y2={PLOT.top} className="year-bars-grid" />
         <text x={PLOT.left - 4} y={PLOT.top + 4} textAnchor="end" className="year-bars-label">

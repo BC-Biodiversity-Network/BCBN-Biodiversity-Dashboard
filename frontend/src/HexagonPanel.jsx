@@ -52,8 +52,9 @@ export function notCountedText(count) {
 }
 
 // A species' name for the list: the scientific name in italics, then the
-// English name from BCSEE when it has one.
-function SpeciesNameText({ item }) {
+// English name from BCSEE when it has one. The area panel's heading for one
+// species uses it too.
+export function SpeciesNameText({ item }) {
   return (
     <>
       <i>{item.col_name}</i>
@@ -164,6 +165,20 @@ function LoadError({ error }) {
 }
 
 /**
+ * A species' BC statuses (statuses, as the API gives them, such as
+ * ["Yellow"]) as coloured chips, each named on hover: in a species list's
+ * rows and beside the area panel's heading for one species.
+ */
+export function StatusChips({ statuses }) {
+  return (statuses ?? []).map((status) => (
+    <span key={status} className={`status-chip hexagon-chip ${STATUS_CLASSES[status]}`}
+      title={`BCSEE status: ${status}`}>
+      {status}
+    </span>
+  ))
+}
+
+/**
  * One species in a species list (a hexagon's, the area's or a rank card's):
  * its names (a link that opens its card and map), its BCSEE status chips and
  * its records. onOpen(key) opens it in place of following the link (a plain
@@ -180,12 +195,7 @@ export function SpeciesRow({ item, onOpen, href = speciesMapSearch }) {
           <InPageLink href={href(item.specieskey)} onFollow={() => onOpen(item.specieskey)}>
             <SpeciesNameText item={item} />
           </InPageLink>
-          {item.statuses.map((status) => (
-            <span key={status} className={`status-chip hexagon-chip ${STATUS_CLASSES[status]}`}
-              title={`BCSEE status: ${status}`}>
-              {status}
-            </span>
-          ))}
+          <StatusChips statuses={item.statuses} />
         </span>
         <span className="hexagon-records" title="Records of this species in the hexagon">
           {item.records.toLocaleString()}
@@ -302,10 +312,20 @@ function HexagonGbifLink({ cell, yearsCounted, rank, list }) {
   )
 }
 
-// The records of the species in the hexagon, when it has some: how many
-// and when, the chart by year, the note about records with no date, and the
-// link to the same records on GBIF.
-function SpeciesRecords({ asked, cell, yearsCounted }) {
+/**
+ * The records of one species in a hexagon (or, for the area panel, in an
+ * area), when it has some: how many and when, the chart by year, the note
+ * about records with no date, and the link to the same records on GBIF.
+ * place is the word after "in this" ("hexagon" or "area"); spread, if
+ * given, follows the years in the same sentence ("in 12 of the area's 45
+ * hexagons"); gbifHref is the GBIF link (by default the hexagon's own
+ * search, from cell) and gbifNotes the notes under it (by default the GBIF
+ * count note alone). With the defaults it shows exactly what the hexagon
+ * panel always has.
+ */
+export function SpeciesRecords({
+  asked, cell = null, yearsCounted, place = 'hexagon', spread = null, gbifHref = null, gbifNotes = [GBIF_COUNT_NOTE],
+}) {
   const range = yearsCounted ? yearsLabel(yearsCounted) : 'all years'
   const noDate = asked.records_no_year
   const noDateNote = yearsCounted
@@ -317,8 +337,8 @@ function SpeciesRecords({ asked, cell, yearsCounted }) {
   return (
     <>
       <p className="hexagon-totals">
-        <strong>{asked.records.toLocaleString()}</strong> {asked.records === 1 ? 'record' : 'records'} in this
-        hexagon, {range}.
+        <strong>{asked.records.toLocaleString()}</strong> {asked.records === 1 ? 'record' : 'records'} in
+        this {place}, {range}{spread ? `, ${spread}` : ''}.
       </p>
       {datedRecords > 0 && (
         <p className="hexagon-years">
@@ -327,15 +347,41 @@ function SpeciesRecords({ asked, cell, yearsCounted }) {
             : `First record ${asked.first_year}, last ${asked.last_year}.`}
         </p>
       )}
-      {datedRecords > 0 && <YearBars perYear={asked.records_per_year} span={yearsCounted} />}
+      {datedRecords > 0 && <YearBars perYear={asked.records_per_year} span={yearsCounted} place={place} />}
       {noDateNote && <p className="hexagon-note">{noDateNote}</p>}
       <p className="hexagon-gbif">
-        <a href={gbifCellSearchUrl({ keys: asked.gbif_keys, cell, years: yearsCounted })} target="_blank"
-          rel="noopener noreferrer">
+        <a href={gbifHref ?? gbifCellSearchUrl({ keys: asked.gbif_keys, cell, years: yearsCounted })}
+          target="_blank" rel="noopener noreferrer">
           See these {recordsWord(asked.records)} on GBIF
         </a>
       </p>
-      <p className="hexagon-note">{GBIF_COUNT_NOTE}</p>
+      {gbifNotes.map((note) => <p key={note} className="hexagon-note">{note}</p>)}
+    </>
+  )
+}
+
+/**
+ * What a species' panel says instead of its records: that the
+ * sensitive-species rule hides them at this size (asked.records null), or
+ * that it has none in this place ("hexagon" or "area") for the years, with
+ * the records with no date a year range left out (yearsCounted, or null for
+ * all years). Nothing when it has records.
+ */
+export function NoSpeciesRecords({ asked, place, yearsCounted }) {
+  if (asked.records === null) {
+    return <p className="hexagon-totals">Records of this species are not shown for this {place}.</p>
+  }
+  if (asked.records > 0) {
+    return null
+  }
+  const noDate = yearsCounted ? notCountedText(asked.records_no_year) : null
+  return (
+    <>
+      <p className="hexagon-totals">
+        No records of <i>{asked.col_name}</i> in this {place}
+        {yearsCounted ? `, ${yearsLabel(yearsCounted)}` : ''}.
+      </p>
+      {noDate && <p className="hexagon-note">{noDate}</p>}
     </>
   )
 }
@@ -360,20 +406,7 @@ function SpeciesPanel({ cell, years, species, onClose, onShowAllSpecies, showAll
       <p className="hexagon-size">{hexagonSizeText(cell)}</p>
       {current?.error && <LoadError error={current.error} />}
       {!data && !current?.error && <p className="card-message">Loading this hexagon...</p>}
-      {asked && asked.records === null && (
-        <p className="hexagon-totals">Records of this species are not shown for this hexagon.</p>
-      )}
-      {asked && asked.records === 0 && (
-        <>
-          <p className="hexagon-totals">
-            No records of <i>{asked.col_name}</i> in this hexagon
-            {data.years_counted ? `, ${yearsLabel(data.years_counted)}` : ''}.
-          </p>
-          {data.years_counted && notCountedText(asked.records_no_year) && (
-            <p className="hexagon-note">{notCountedText(asked.records_no_year)}</p>
-          )}
-        </>
-      )}
+      {asked && <NoSpeciesRecords asked={asked} place="hexagon" yearsCounted={data.years_counted} />}
       {asked && asked.records > 0 && <SpeciesRecords asked={asked} cell={cell} yearsCounted={data.years_counted} />}
       {data && data.species > 0 && (
         <p className="hexagon-show-all">

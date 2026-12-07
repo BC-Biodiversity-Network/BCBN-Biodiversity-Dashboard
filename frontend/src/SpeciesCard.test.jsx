@@ -653,3 +653,18 @@ describe('loading, errors and closing', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("the species card's rank links", () => {
+  it("point to the page's address for each rank, as built by the page", async () => {
+    // The page builds the address with the same function as the address a
+    // plain click goes to, here with the reserve layer off and a year range.
+    const VIEW = '&year_from=2000&year_to=2010&reserves=off'
+    stubCard(makeCard())
+    render(<SpeciesCard requestedKey="59PMB" meta={META} onClose={vi.fn()} onOpenRank={vi.fn()}
+      rankHref={(rankRef) => `?rank=${rankRef.rank}&${rankRef.rank}=${rankRef.name}${VIEW}`} />)
+    await screen.findByRole('heading', { level: 2 })
+    expect(screen.getByRole('link', { name: 'Class Aves' }).getAttribute('href')).toBe(`?rank=class&class=Aves${VIEW}`)
+    expect(screen.getByRole('link', { name: 'Genus Turdus' }).getAttribute('href'))
+      .toBe(`?rank=genus&genus=Turdus${VIEW}`)
+  })
+})

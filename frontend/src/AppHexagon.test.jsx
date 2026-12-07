@@ -6,9 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // button behave as in a browser) and stand-ins for its parts: the map
 // records its props, the search box picks the robin, the species card, the
 // rank card and the hexagon panel are a line of text and buttons.
-const seen = vi.hoisted(() => ({ map: null }))
+// seen keeps the props the map and the stand-in panels and cards were last
+// given, so the tests can read the link addresses the page hands them.
+const seen = vi.hoisted(() => ({ map: null, panel: null, area: null, rankCard: null, card: null }))
 // The list options the stand-in panel and rank card change to.
 const PANEL_LIST = vi.hoisted(() => ({ q: 'bee', sort: 'english', status: ['red', 'none'], page: 2 }))
+// The family Turdidae, as the rank card's classification line opens it.
+const TURDIDAE = vi.hoisted(() => ({ rank: 'family', name: 'Turdidae', path: [
+  { rank: 'kingdom', name: 'Animalia' }, { rank: 'phylum', name: 'Chordata' }, { rank: 'class', name: 'Aves' },
+  { rank: 'order', name: 'Passeriformes' }, { rank: 'family', name: 'Turdidae' },
+] }))
 const CARD_LIST = vi.hoisted(() => ({ q: 'thrush', sort: 'scientific', status: ['yellow'], page: 3 }))
 // The genus Turdus, as a rank card opens it.
 const TURDUS = vi.hoisted(() => ({ rank: 'genus', name: 'Turdus', path: [
@@ -38,7 +45,9 @@ vi.mock('./SearchBox', () => ({
 vi.mock('./SpeciesCard', () => ({
   // A stand-in card: its key, a button that closes it, and the genus Turdus
   // in its classification line.
-  default: function SpeciesCard({ requestedKey, onClose, onOpenRank }) {
+  default: function SpeciesCard(props) {
+    seen.card = props
+    const { requestedKey, onClose, onOpenRank } = props
     return (
       <div className="stand-in-card">
         <p>Card of {requestedKey}</p>
@@ -51,7 +60,9 @@ vi.mock('./SpeciesCard', () => ({
 vi.mock('./HexagonPanel', () => ({
   // A stand-in panel: which hexagon on which map, its x, and a species in
   // its list.
-  default: function HexagonPanel({ cell, species, rank, list, onListChange, onClose, onOpenSpecies, onShowAllSpecies }) {
+  default: function HexagonPanel(props) {
+    seen.panel = props
+    const { cell, species, rank, list, onListChange, onClose, onOpenSpecies, onShowAllSpecies } = props
     const map = species ? `the map of ${species.key}` : rank ? `the map of ${rank.rank} ${rank.name}` : 'the overview'
     return (
       <div className="stand-in-panel">
@@ -68,7 +79,9 @@ vi.mock('./HexagonPanel', () => ({
 vi.mock('./AreaPanel', () => ({
   // A stand-in area panel: its shapes (as area text), resolution and map,
   // its x, a species in its list, and a change to its list.
-  default: function AreaPanel({ area, cellCount, rank, list, onListChange, onClose, onOpenSpecies }) {
+  default: function AreaPanel(props) {
+    seen.area = props
+    const { area, cellCount, rank, list, onListChange, onClose, onOpenSpecies } = props
     const map = rank ? `the map of ${rank.rank} ${rank.name}` : 'the overview'
     const text = area.shapes.map(({ box, ring }) => (box ? `b:${[box.west, box.south, box.east, box.north].join(',')}`
       : `p:${ring.flat().join(',')}`)).join(';')
@@ -85,13 +98,16 @@ vi.mock('./AreaPanel', () => ({
 }))
 vi.mock('./RankCard', () => ({
   // A stand-in rank card: its rank, its x, the genus Turdus as the next
-  // rank down, and the robin in its list.
-  default: function RankCard({ rankRef, years, list, onListChange, onClose, onOpenSpecies, onOpenRank }) {
+  // rank down, the family Turdidae above it, and the robin in its list.
+  default: function RankCard(props) {
+    seen.rankCard = props
+    const { rankRef, years, list, onListChange, onClose, onOpenSpecies, onOpenRank } = props
     return (
       <div className="stand-in-rank-card">
         <p>Card of {rankRef.rank} {rankRef.name}</p>
         <button type="button" onClick={onClose}>Close the rank</button>
         <button type="button" onClick={() => onOpenRank(TURDUS)}>Open the genus Turdus</button>
+        <button type="button" onClick={() => onOpenRank(TURDIDAE)}>Open the family Turdidae</button>
         <button type="button" onClick={() => onOpenSpecies('59PMB')}>Open the robin from the rank</button>
         <button type="button" onClick={() => onListChange(CARD_LIST)}>Filter the rank's list</button>
         <p className="stand-in-card-list">{JSON.stringify(list)}</p>
@@ -1722,4 +1738,107 @@ describe('an area of interest', () => {
       expect(viewOf(window.location.search)).toEqual(['2000', '2020', 'off'])
       expect(seen.map.reservesShown).toBe(false)
     })
+})
+
+describe('every link points to the page a plain click opens', () => {
+  // The reserve layer off and a year range set: what a plain click keeps,
+  // and so what each link's address must keep too.
+  const VIEW = 'year_from=2000&year_to=2010&reserves=off'
+
+  // Clicks a stand-in's button (the plain click on a link) and waits for
+  // the address to change from what it was.
+  async function plainClick(name) {
+    const before = window.location.search
+    fireEvent.click(screen.getByRole('button', { name }))
+    await waitFor(() => expect(window.location.search).not.toBe(before))
+    await act(async () => {})
+  }
+
+  // Checks that an address keeps the reserve layer off and the years.
+  function keepsView(search) {
+    const params = new URLSearchParams(search)
+    expect([params.get('reserves'), params.get('year_from'), params.get('year_to')]).toEqual(['off', '2000', '2010'])
+  }
+
+  it("a species in a hexagon's list", async () => {
+    await openAt(`?cell=${CELL_A}&${VIEW}`)
+    const href = seen.panel.speciesHref('CCCC')
+    await plainClick('Open the bumble bee from the list')
+    expect(window.location.search).toBe(href)
+    keepsView(href)
+  })
+
+  it("a species in the area's list", async () => {
+    await openAt(`?area=b:-120.6,50.55,-120.1,50.8&${VIEW}`)
+    const href = seen.area.speciesHref('CCCC')
+    await plainClick('Open the bumble bee from the area')
+    expect(window.location.search).toBe(href)
+    keepsView(href)
+    expect(new URLSearchParams(href).get('area')).toBe('b:-120.6,50.55,-120.1,50.8')
+  })
+
+  it("a species in a rank card's list", async () => {
+    await openAt(`${TURDUS_SEARCH}&${VIEW}`)
+    const href = seen.rankCard.speciesHref('59PMB')
+    await plainClick('Open the robin from the rank')
+    expect(window.location.search).toBe(href)
+    keepsView(href)
+  })
+
+  it("a rank in a rank card (its classification line or the next rank down)", async () => {
+    await openAt(`${TURDUS_SEARCH}&${VIEW}`)
+    const href = seen.rankCard.rankHref(TURDIDAE)
+    await plainClick('Open the family Turdidae')
+    expect(window.location.search).toBe(href)
+    keepsView(href)
+    expect(new URLSearchParams(href).get('rank')).toBe('family')
+  })
+
+  it('the rank already shown, which a plain click leaves where it is', async () => {
+    await openAt(`${TURDUS_SEARCH}&${VIEW}`)
+    const before = window.location.search
+    expect(seen.rankCard.rankHref(TURDUS)).toBe(before)
+    fireEvent.click(screen.getByRole('button', { name: 'Open the genus Turdus' }))
+    await act(async () => {})
+    expect(window.location.search).toBe(before)
+  })
+
+  it("a rank in a species card's classification line", async () => {
+    await openAt(`?species=59PMB&${VIEW}`)
+    const href = seen.card.rankHref(TURDUS)
+    await plainClick('Open the genus from the card')
+    expect(window.location.search).toBe(href)
+    keepsView(href)
+    expect(new URLSearchParams(href).get('genus')).toBe('Turdus')
+  })
+
+  it('"Show all species in this hexagon" on a rank map', async () => {
+    await openAt(`${TURDUS_SEARCH}&cell=${CELL_A}&${VIEW}`)
+    const href = seen.panel.showAllHref
+    await plainClick('Show all species')
+    expect(window.location.search).toBe(href)
+    keepsView(href)
+    expect(new URLSearchParams(href).get('rank')).toBeNull()
+  })
+
+  it('"Show all N species in this hexagon" on a species map', async () => {
+    await openAt(`?species=59PMB&cell=${CELL_A}&${VIEW}`)
+    const href = seen.panel.showAllHref
+    await plainClick('Show all species')
+    expect(window.location.search).toBe(href)
+    keepsView(href)
+    expect(new URLSearchParams(href).get('species')).toBeNull()
+  })
+
+  it('looks as before when no setting has been changed', async () => {
+    await openAt(`?cell=${CELL_A}`)
+    expect(seen.panel.speciesHref('CCCC')).toBe('?species=CCCC')
+    expect(seen.panel.showAllHref).toBe(`?cell=${CELL_A}`)
+    // A fresh visit to a rank's page, with nothing else set.
+    cleanup()
+    await openAt(`${TURDUS_SEARCH}`)
+    expect(seen.rankCard.speciesHref('59PMB')).toBe('?species=59PMB')
+    expect(seen.rankCard.rankHref(TURDIDAE))
+      .toBe('?rank=family&kingdom=Animalia&phylum=Chordata&class=Aves&order=Passeriformes&family=Turdidae')
+  })
 })

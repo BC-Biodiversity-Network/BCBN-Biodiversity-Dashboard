@@ -211,3 +211,24 @@ describe('the area panel', () => {
     expect(onClose).toHaveBeenCalled()
   })
 })
+
+describe("the area panel's species links", () => {
+  it("point to the page's address for each species, as built by the page", async () => {
+    // The page builds the address with the same function as the address a
+    // plain click goes to, here with the reserve layer off and a year range.
+    const VIEW = '&year_from=2000&year_to=2010&reserves=off'
+    stubArea(() => ({ body: answer() }))
+    show({ speciesHref: (key) => `?species=${key}${VIEW}` })
+    await screen.findByText('312,234 records of 2 species, all years')
+    const links = [...document.querySelectorAll('.hexagon-row a')].map((link) => link.getAttribute('href'))
+    expect(links).toEqual([`?species=59PMB${VIEW}`, `?species=CCCC${VIEW}`])
+  })
+
+  it('point to the plain species address when the page gives none, as before', async () => {
+    stubArea(() => ({ body: answer() }))
+    show()
+    await screen.findByText('312,234 records of 2 species, all years')
+    const links = [...document.querySelectorAll('.hexagon-row a')].map((link) => link.getAttribute('href'))
+    expect(links).toEqual(['?species=59PMB', '?species=CCCC'])
+  })
+})

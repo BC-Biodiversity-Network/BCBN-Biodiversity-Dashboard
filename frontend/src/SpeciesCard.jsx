@@ -48,9 +48,12 @@ function AuthorshipHelp({ name }) {
 // citation. onClose returns to the plain overview. onLoaded(card), if
 // given, is called when the card arrives. onOpenDatasets(key), if given,
 // opens the Datasets page for the species, in place of following the link.
-// onOpenRank(rankRef) opens a rank of the classification line.
+// onOpenRank(rankRef) opens a rank of the classification line, and
+// rankHref(rankRef), if given, is the address each rank's link points to,
+// built by the page with the same function as the address onOpenRank goes
+// to (without it, the rank's plain address; see ClassificationLine).
 export default function SpeciesCard({
-  requestedKey, meta, onClose, onLoaded, onOpenDatasets, onOpenRank = () => {},
+  requestedKey, meta, onClose, onLoaded, onOpenDatasets, onOpenRank = () => {}, rankHref,
 }) {
   // The card as { key, card } once it arrives, or { key, error } if it fails.
   // Keeping the key with it means a card is only ever shown for the species
@@ -86,7 +89,8 @@ export default function SpeciesCard({
       {!current && <p className="card-message">Loading the species card...</p>}
       {current?.error && <CardError error={current.error} requestedKey={requestedKey} />}
       {current?.card && (
-        <CardBody card={current.card} meta={meta} onOpenDatasets={onOpenDatasets} onOpenRank={onOpenRank} />
+        <CardBody card={current.card} meta={meta} onOpenDatasets={onOpenDatasets} onOpenRank={onOpenRank}
+          rankHref={rankHref} />
       )}
     </aside>
   )
@@ -104,11 +108,11 @@ function CardError({ error, requestedKey }) {
   return <p className="card-message error">{message}</p>
 }
 
-// Everything on a loaded card, top to bottom.
-function CardBody({ card, meta, onOpenDatasets, onOpenRank }) {
+// Everything on a loaded card, top to bottom (rankHref: see SpeciesCard).
+function CardBody({ card, meta, onOpenDatasets, onOpenRank, rankHref }) {
   return (
     <>
-      <CardTitle card={card} onOpenRank={onOpenRank} />
+      <CardTitle card={card} onOpenRank={onOpenRank} rankHref={rankHref} />
       {card.merged_from && <MergedKeyNote card={card} />}
       <SpeciesImage image={card.image} name={card.name.col_name} />
       <BcseeSection bcsee={card.bcsee} />
@@ -191,11 +195,12 @@ function MergedKeyNote({ card }) {
 // and a "?" explaining what the authorship is (no "?" when the card has no
 // authorship, as 454 of 38,992 cards had in October 2026, since there is
 // then nothing to explain); the classification from
-// kingdom to genus, each rank opening its page (onOpenRank); and the
+// kingdom to genus, each rank opening its page (onOpenRank, its link
+// pointing to rankHref(rankRef), see SpeciesCard); and the
 // species' own common name from BCSEE when there
 // is one. When BCSEE lists separate species on this key, the API sends no
 // common name, so none is shown here; each BCSEE entry shows its own.
-function CardTitle({ card, onOpenRank }) {
+function CardTitle({ card, onOpenRank, rankHref }) {
   const { name } = card
   return (
     <header className="card-title">
@@ -217,7 +222,7 @@ function CardTitle({ card, onOpenRank }) {
           Previously known as: <NameWithAuthor name={merged} />
         </p>
       ))}
-      <ClassificationLine path={taxonomyPath(card.taxonomy)} onOpenRank={onOpenRank} />
+      <ClassificationLine path={taxonomyPath(card.taxonomy)} onOpenRank={onOpenRank} rankHref={rankHref} />
       {card.english_name && (
         <p className="card-common-name">
           {card.english_name}

@@ -78,3 +78,29 @@ describe('the top bar', () => {
     expect(screen.getByRole('link', { name: 'Indigenous data' }).getAttribute('aria-current')).toBe('page')
   })
 })
+
+describe("the top bar's links", () => {
+  it('point to the page a plain click opens: the page shown as it is, the others plain', () => {
+    // The species map with a species open, the reserve layer off and years.
+    const here = '?species=49JFH&year_from=2000&year_to=2010&reserves=off'
+    window.history.replaceState(null, '', `/${here}`)
+    render(<Site />)
+    // A plain click on the page shown changes nothing, so its link (opened
+    // in a new tab or copied) is the address as it is.
+    const speciesMap = screen.getByRole('link', { name: 'Species map' })
+    expect(speciesMap.getAttribute('href')).toBe(here)
+    fireEvent.click(speciesMap)
+    expect(window.location.search).toBe(here)
+    // The other pages open plain, as a plain click opens them.
+    expect(screen.getByRole('link', { name: 'Datasets' }).getAttribute('href')).toBe('?view=datasets')
+    expect(screen.getByRole('link', { name: 'Indigenous data' }).getAttribute('href')).toBe('?view=indigenous')
+    fireEvent.click(screen.getByRole('link', { name: 'Datasets' }))
+    expect(window.location.search).toBe('?view=datasets')
+  })
+
+  it('look as before on a plain page', () => {
+    render(<Site />)
+    expect(screen.getByRole('link', { name: 'Species map' }).getAttribute('href')).toBe('/')
+    expect(screen.getByRole('link', { name: 'Datasets' }).getAttribute('href')).toBe('?view=datasets')
+  })
+})

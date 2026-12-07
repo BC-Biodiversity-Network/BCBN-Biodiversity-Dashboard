@@ -65,11 +65,15 @@ function AreaError({ error }) {
 // reported in the browser's console. On a rank map (rank is { rank, name, path }), only
 // the rank's species. list holds the list's options ({ q, sort, status,
 // page }, from the address) and onListChange(list) changes them;
-// onOpenSpecies(key) opens a species' card and map; onClose is the x.
+// onOpenSpecies(key) opens a species' card and map, and speciesHref(key) is
+// the address its link points to (built by the page with the same function
+// as the address onOpenSpecies goes to; without it, the species' plain map
+// address, see SpeciesRow); onClose is the x.
 // Under the list, the reserve reminder when any of the hexagons touches a
 // reserve (onOpenIndigenousPage opens the page it links to).
 export default function AreaPanel({
-  area, cellCount, years, rank = null, list, onListChange, onClose, onOpenSpecies, onOpenIndigenousPage = () => {},
+  area, cellCount, years, rank = null, list, onListChange, onClose, onOpenSpecies, speciesHref,
+  onOpenIndigenousPage = () => {},
 }) {
   // The list's options: the same ones give the page shown and the CSV
   // download of the whole list.
@@ -125,7 +129,7 @@ export default function AreaPanel({
                 : (
                   <ol className="hexagon-species" start={data.offset + 1}>
                     {data.results.map((item) => (
-                      <SpeciesRow key={item.specieskey} item={item} onOpen={onOpenSpecies} />
+                      <SpeciesRow key={item.specieskey} item={item} onOpen={onOpenSpecies} href={speciesHref} />
                     ))}
                   </ol>
                 )}

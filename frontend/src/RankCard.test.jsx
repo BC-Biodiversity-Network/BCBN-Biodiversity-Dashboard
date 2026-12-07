@@ -324,3 +324,21 @@ describe("the rank card's Download CSV button", () => {
     expect(downloadLink()).toBe(null)
   })
 })
+
+describe("the rank card's links use the page's addresses", () => {
+  // The page builds each link's address with the same function as the
+  // address a plain click goes to; the card must put it on the link as it is.
+  const VIEW = '&year_from=2000&year_to=2010&reserves=off'
+  const rankHref = (rankRef) => `?rank=${rankRef.rank}&${rankRef.rank}=${rankRef.name}${VIEW}`
+  const speciesHref = (key) => `?species=${key}${VIEW}`
+
+  it('points the classification line, the next rank down and the species to them', async () => {
+    stubRank(() => ({ body: answer() }))
+    const { container } = show({ rankHref, speciesHref })
+    await screen.findByText('Species (3)')
+    expect(screen.getByRole('link', { name: 'Class Aves' }).getAttribute('href')).toBe(`?rank=class&class=Aves${VIEW}`)
+    const child = container.querySelector('.rank-children li a')
+    expect(child.getAttribute('href')).toBe(`?rank=genus&genus=Turdus${VIEW}`)
+    expect(container.querySelector('.hexagon-row a').getAttribute('href')).toBe(`?species=59PMB${VIEW}`)
+  })
+})

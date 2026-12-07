@@ -498,3 +498,39 @@ describe("the hexagon panel's Download CSV button", () => {
     expect(downloadLink()).toBe(null)
   })
 })
+
+describe("the hexagon panel's links use the page's addresses", () => {
+  // The page builds each link's address with the same function as the
+  // address a plain click goes to; the panel must put it on the link as it
+  // is, so a link opened in a new tab keeps the reserve layer and the years.
+  const VIEW = '&year_from=2000&year_to=2010&reserves=off'
+  const speciesHref = (key) => `?species=${key}${VIEW}`
+  const showAllHref = `?cell=${CELL}${VIEW}`
+  // The genus Turdus, as a rank map gives it.
+  const TURDUS = { rank: 'genus', name: 'Turdus', path: [
+    { rank: 'kingdom', name: 'Animalia' }, { rank: 'phylum', name: 'Chordata' }, { rank: 'class', name: 'Aves' },
+    { rank: 'order', name: 'Passeriformes' }, { rank: 'family', name: 'Turdidae' }, { rank: 'genus', name: 'Turdus' },
+  ] }
+
+  it("points each species' link to the page's address for it", async () => {
+    stubCell(() => answer())
+    const { container } = show({ speciesHref })
+    await screen.findByText('6 records of 2 species, all years')
+    const links = [...container.querySelectorAll('.hexagon-row a')].map((link) => link.getAttribute('href'))
+    expect(links).toEqual([`?species=59PMB${VIEW}`, `?species=CCCC${VIEW}`])
+  })
+
+  it('points "Show all species in this hexagon" on a rank map to the page\'s address', async () => {
+    stubCell(() => answer())
+    show({ rank: TURDUS, onShowAllSpecies: vi.fn(), showAllHref })
+    const link = await screen.findByText('Show all species in this hexagon')
+    expect(link.getAttribute('href')).toBe(showAllHref)
+  })
+
+  it('points "Show all N species in this hexagon" on a species map to the page\'s address', async () => {
+    stubCell(() => answer({ species_asked_for: robin() }))
+    showOnRobinMap({ showAllHref })
+    const link = await screen.findByRole('link', { name: 'Show all 2 species in this hexagon' })
+    expect(link.getAttribute('href')).toBe(showAllHref)
+  })
+})

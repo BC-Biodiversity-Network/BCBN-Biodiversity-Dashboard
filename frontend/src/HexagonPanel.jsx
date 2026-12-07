@@ -163,15 +163,21 @@ function LoadError({ error }) {
   )
 }
 
-// One species in the all-species list: its names (a link that opens its
-// card and map), its BCSEE status chips and its records in the hexagon.
-// onOpen(key) opens it in place of following the link.
-export function SpeciesRow({ item, onOpen }) {
+/**
+ * One species in a species list (a hexagon's, the area's or a rank card's):
+ * its names (a link that opens its card and map), its BCSEE status chips and
+ * its records. onOpen(key) opens it in place of following the link (a plain
+ * click); href(key) is the address the link points to, which the page builds
+ * with the same function as the address onOpen goes to, so the link opened
+ * in a new tab shows the same page. Without href, the species' plain map
+ * address.
+ */
+export function SpeciesRow({ item, onOpen, href = speciesMapSearch }) {
   return (
     <li className="hexagon-row">
       <div className="hexagon-row-line">
         <span className="hexagon-row-names">
-          <InPageLink href={speciesMapSearch(item.specieskey)} onFollow={() => onOpen(item.specieskey)}>
+          <InPageLink href={href(item.specieskey)} onFollow={() => onOpen(item.specieskey)}>
             <SpeciesNameText item={item} />
           </InPageLink>
           {item.statuses.map((status) => (
@@ -194,13 +200,15 @@ export function SpeciesRow({ item, onOpen }) {
 // filter by name and by BC status and a choice of order (see
 // SpeciesListControls.jsx). list holds those options ({ q, sort, status,
 // page }, from the address) and onListChange(list) changes them.
-// onOpenSpecies(key) opens a species' card and map. On a rank map (rank is
-// { rank, name, path }), only the rank's species, with a link to every
-// species in the hexagon (onShowAllSpecies). Under the list, the reserve
-// reminder when the hexagon touches a reserve (onOpenIndigenousPage opens
-// the page it links to).
+// onOpenSpecies(key) opens a species' card and map, and speciesHref(key) is
+// the address its link points to. On a rank map (rank is { rank, name,
+// path }), only the rank's species, with a link to every species in the
+// hexagon (onShowAllSpecies, pointing to showAllHref). Under the list, the
+// reserve reminder when the hexagon touches a reserve (onOpenIndigenousPage
+// opens the page it links to).
 function AllSpeciesPanel({
-  cell, years, rank = null, list, onListChange, onClose, onOpenSpecies, onShowAllSpecies, onOpenIndigenousPage,
+  cell, years, rank = null, list, onListChange, onClose, onOpenSpecies, speciesHref, onShowAllSpecies, showAllHref,
+  onOpenIndigenousPage,
 }) {
   // The list's options: the same ones give the page shown and the CSV
   // download of the whole list.
@@ -242,7 +250,7 @@ function AllSpeciesPanel({
                 : (
                   <ol className="hexagon-species" start={data.offset + 1}>
                     {data.results.map((item) => (
-                      <SpeciesRow key={item.specieskey} item={item} onOpen={onOpenSpecies} />
+                      <SpeciesRow key={item.specieskey} item={item} onOpen={onOpenSpecies} href={speciesHref} />
                     ))}
                   </ol>
                 )}
@@ -257,7 +265,7 @@ function AllSpeciesPanel({
           <ReserveReminder names={data.reserve_names} onOpenPage={onOpenIndigenousPage} />
           {rank && (
             <p className="hexagon-show-all">
-              <InPageLink href={mapSearch({ cell })} onFollow={onShowAllSpecies}>
+              <InPageLink href={showAllHref} onFollow={onShowAllSpecies}>
                 Show all species in this hexagon
               </InPageLink>
             </p>
@@ -336,9 +344,9 @@ function SpeciesRecords({ asked, cell, yearsCounted }) {
 // records for the chosen years (or that it has none, or, when the
 // sensitive-species rule hides it at this size, nothing about them), and a
 // link to show every species in the hexagon on the overview
-// (onShowAllSpecies), then the reserve reminder when the hexagon touches a
-// reserve.
-function SpeciesPanel({ cell, years, species, onClose, onShowAllSpecies, onOpenIndigenousPage }) {
+// (onShowAllSpecies, pointing to showAllHref), then the reserve reminder
+// when the hexagon touches a reserve.
+function SpeciesPanel({ cell, years, species, onClose, onShowAllSpecies, showAllHref, onOpenIndigenousPage }) {
   const { current, data } = useCellAnswer(cell, { years, species: species.key, limit: 1 })
   const asked = data?.species_asked_for ?? null
   const name = asked?.col_name ?? species.name
@@ -369,7 +377,7 @@ function SpeciesPanel({ cell, years, species, onClose, onShowAllSpecies, onOpenI
       {asked && asked.records > 0 && <SpeciesRecords asked={asked} cell={cell} yearsCounted={data.years_counted} />}
       {data && data.species > 0 && (
         <p className="hexagon-show-all">
-          <InPageLink href={speciesMapSearch(null, cell)} onFollow={onShowAllSpecies}>
+          <InPageLink href={showAllHref} onFollow={onShowAllSpecies}>
             Show all {data.species.toLocaleString()} species in this hexagon
           </InPageLink>
         </p>
@@ -391,24 +399,30 @@ function SpeciesPanel({ cell, years, species, onClose, onShowAllSpecies, onOpenI
 // map (rank is { rank, name, path }) it lists that rank's species in the
 // hexagon, with a link to every species there. onOpenSpecies(key) opens a
 // species' card and map, onShowAllSpecies switches to the overview's panel
-// for the same hexagon, and onClose closes the panel. list and
+// for the same hexagon, and onClose closes the panel. speciesHref(key) and
+// showAllHref are the addresses those two links point to: the page builds
+// them with the same functions as the addresses a plain click goes to, so a
+// link opened in a new tab or copied shows the same page (the area, the
+// years, the reserve layer's switch). Without them, the plain addresses of
+// the species' map and of the hexagon on the overview. list and
 // onListChange are the options of its species list (see AllSpeciesPanel).
 // onOpenIndigenousPage opens the Indigenous data page, from the reserve
 // reminder. The page gives the panel the hexagon id as its React key, so
 // each hexagon starts afresh.
 export default function HexagonPanel({
   cell, years, species, rank = null, list = NO_LIST, onListChange = () => {}, onClose, onOpenSpecies,
-  onShowAllSpecies, onOpenIndigenousPage = () => {},
+  speciesHref = speciesMapSearch, onShowAllSpecies, showAllHref = null, onOpenIndigenousPage = () => {},
 }) {
+  const showAll = showAllHref ?? mapSearch({ cell })
   if (species) {
     return (
       <SpeciesPanel cell={cell} years={years} species={species} onClose={onClose} onShowAllSpecies={onShowAllSpecies}
-        onOpenIndigenousPage={onOpenIndigenousPage} />
+        showAllHref={showAll} onOpenIndigenousPage={onOpenIndigenousPage} />
     )
   }
   return (
     <AllSpeciesPanel key={rank ? rankKey(rank) : 'all'} cell={cell} years={years} rank={rank} list={list}
-      onListChange={onListChange} onClose={onClose} onOpenSpecies={onOpenSpecies} onShowAllSpecies={onShowAllSpecies}
-      onOpenIndigenousPage={onOpenIndigenousPage} />
+      onListChange={onListChange} onClose={onClose} onOpenSpecies={onOpenSpecies} speciesHref={speciesHref}
+      onShowAllSpecies={onShowAllSpecies} showAllHref={showAll} onOpenIndigenousPage={onOpenIndigenousPage} />
   )
 }

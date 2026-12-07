@@ -34,12 +34,24 @@ export function rankTotalsText(card) {
   return `${speciesWord(card.species_count)} in BC, ${recordsWord(card.record_count)}${years}.`
 }
 
+/**
+ * The plain address of a rank's page (rankRef, { rank, name, path }), with
+ * nothing else set: where a rank's link points when the page gives no
+ * rankHref (a card shown on its own, as in the tests).
+ */
+export function plainRankHref(rankRef) {
+  return mapSearch({ rank: rankRef })
+}
+
 // A classification line, kingdom first, on a species card (the whole path
 // to the genus) and a rank card (the ranks above it). Each named rank is a
 // link that opens that rank (onOpenRank(rankRef), with its own path up to
 // it), named on hover ("Class Aves"); a rank GBIF leaves out is shown as
-// "no order", not a link, since there is no such rank to open.
-export function ClassificationLine({ path, onOpenRank }) {
+// "no order", not a link, since there is no such rank to open. rankHref(rankRef)
+// is the address each link points to: the page builds it with the same
+// function as the address onOpenRank goes to, so the link opened in a new
+// tab or copied shows the same page.
+export function ClassificationLine({ path, onOpenRank, rankHref = plainRankHref }) {
   if (path.length === 0) {
     return null
   }
@@ -52,7 +64,7 @@ export function ClassificationLine({ path, onOpenRank }) {
             {index > 0 && ' › '}
             {step.name
               ? (
-                <InPageLink href={mapSearch({ rank: rankRef })} onFollow={() => onOpenRank(rankRef)}
+                <InPageLink href={rankHref(rankRef)} onFollow={() => onOpenRank(rankRef)}
                   title={`${rankTitle(step.rank)} ${step.name}`} aria-label={`${rankTitle(step.rank)} ${step.name}`}>
                   <RankName rank={step.rank} name={step.name} />
                 </InPageLink>
@@ -66,10 +78,11 @@ export function ClassificationLine({ path, onOpenRank }) {
 }
 
 // The next rank down, most records first: each name with its species and
-// records, a link that opens that rank (onOpenRank), and the species missing
+// records, a link that opens that rank (onOpenRank, pointing to
+// rankHref(rankRef), as in ClassificationLine), and the species missing
 // that rank in GBIF, not a link. More than SHOWN_CHILDREN are folded behind
 // "Show all".
-function Children({ card, onOpenRank }) {
+function Children({ card, onOpenRank, rankHref }) {
   const [all, setAll] = useState(false)
   const shown = all ? card.children : card.children.slice(0, SHOWN_CHILDREN)
   return (
@@ -88,7 +101,7 @@ function Children({ card, onOpenRank }) {
             path: [...card.path, { rank: card.children_rank, name: child.name }] }
           return (
             <li key={child.name}>
-              <InPageLink href={mapSearch({ rank: childRef })} onFollow={() => onOpenRank(childRef)}>
+              <InPageLink href={rankHref(childRef)} onFollow={() => onOpenRank(childRef)}>
                 <RankName rank={card.children_rank} name={child.name} />
               </InPageLink>
               <span className="rank-child-count">
@@ -130,9 +143,13 @@ function CardError({ error }) {
 // page }, from the address) and onListChange(list) changes them; onClose
 // closes the rank. years is the year range of the map ({ from, to }, or
 // null for all years): every number on the card then counts only those
-// years, as the map does, and the card says so.
+// years, as the map does, and the card says so. speciesHref(key) and
+// rankHref(rankRef) are the addresses the species' and the ranks' links
+// point to, built by the page with the same functions as the addresses
+// onOpenSpecies and onOpenRank go to (without them, the plain addresses).
 export default function RankCard({
   rankRef, years = null, list = NO_LIST, onListChange = () => {}, onClose, onOpenSpecies, onOpenRank,
+  speciesHref, rankHref = plainRankHref,
 }) {
   const [loaded, setLoaded] = useState(null)
   const offset = (list.page - 1) * PAGE_SIZE
@@ -170,7 +187,7 @@ export default function RankCard({
       <header className="card-title">
         <h2>{rankTitle(rankRef.rank)} <RankName rank={rankRef.rank} name={rankRef.name} /></h2>
       </header>
-      <ClassificationLine path={rankRef.path.slice(0, -1)} onOpenRank={onOpenRank} />
+      <ClassificationLine path={rankRef.path.slice(0, -1)} onOpenRank={onOpenRank} rankHref={rankHref} />
       {current?.error && <CardError error={current.error} />}
       {!card && !current?.error && <p className="card-message">Loading the card...</p>}
       {card && (
@@ -199,7 +216,7 @@ export default function RankCard({
                 ? 'record with no date is' : 'records with no date are'} not counted.
             </p>
           )}
-          {card.children && card.children.length > 0 && <Children card={card} onOpenRank={onOpenRank} />}
+          {card.children && card.children.length > 0 && <Children card={card} onOpenRank={onOpenRank} rankHref={rankHref} />}
           {card.species_count > 0 && (
             <section className="card-section">
               <h3>Species ({card.species_count.toLocaleString()})</h3>
@@ -217,7 +234,7 @@ export default function RankCard({
                   <ol className="hexagon-species" start={card.offset + 1}>
                     {card.members.map((member) => (
                       <SpeciesRow key={member.specieskey} item={{ ...member, records: member.record_count }}
-                        onOpen={onOpenSpecies} />
+                        onOpen={onOpenSpecies} href={speciesHref} />
                     ))}
                   </ol>
                 )}

@@ -557,13 +557,58 @@ export default function App({
       { replace: true, state: historyState() })
   }
 
+  // The addresses the links in the panels and cards lead to. Each link's
+  // href and its plain click both come from the same function below, so a
+  // link opened in a new tab (or copied) shows exactly what a plain click
+  // shows: the area, the year range, the reserve layer's switch and the
+  // list choices a plain click keeps.
+
+  /**
+   * The address a species opened from a list (a hexagon's, the area's or a
+   * rank card's) leads to: its card and map, keeping the area and the map's
+   * view settings.
+   */
+  function speciesSearch(key) {
+    return mapSearch({ species: key, ...keepArea, ...view })
+  }
+
+  /**
+   * The address "Show all species in this hexagon" leads to: the open
+   * hexagon's panel on the overview, with the list's order and statuses
+   * kept, and the area and the map's view settings.
+   */
+  function showAllSpeciesSearch() {
+    return mapSearch({ cell: addressCell, cellList: keptListChoices(addressCellList), ...keepArea, ...view })
+  }
+
+  /**
+   * Whether opening rankRef would only move the map to it again: it is the
+   * rank already shown, with no hexagon's panel open (see openRank).
+   */
+  function rankShownAlready(rankRef) {
+    return rankKey(rankRef) === addressRankKey && !addressCell
+  }
+
+  /**
+   * The address opening a rank (rankRef) leads to: its rank page, with the
+   * rank list's order and statuses kept, and the area and the map's view
+   * settings; for the rank already shown, the address as it is now, since
+   * the page stays where it is.
+   */
+  function rankSearch(rankRef) {
+    if (rankShownAlready(rankRef)) {
+      return search
+    }
+    return mapSearch({ rank: rankRef, rankList: keptListChoices(addressRankList), ...keepArea, ...view })
+  }
+
   // Switches from a species map's hexagon panel to every species in the same
   // hexagon on the overview, as a new address entry, so Back returns to the
   // species panel. It is not marked as a click's entry: the x on the
   // overview's panel then closes it in place rather than going back to the
   // species panel.
   function showAllSpecies() {
-    navigate(mapSearch({ cell: addressCell, cellList: keptListChoices(addressCellList), ...keepArea, ...view }))
+    navigate(showAllSpeciesSearch())
   }
 
   // Changes the options of the rank card's species list, or of the hexagon
@@ -587,21 +632,20 @@ export default function App({
     picks.current += 1
     setSpecies({ key, name: null, id: picks.current })
     setOpenedFrom({ key, rank: from, area: fromArea })
-    navigate(mapSearch({ species: key, ...keepArea, ...view }))
+    navigate(speciesSearch(key))
   }
 
   // Opens a rank's page (see the top of this component), as a new address
   // entry that remembers the address it came from; for the rank already
   // shown, only moves the map to it again.
   function openRank(rankRef) {
-    if (rankKey(rankRef) === addressRankKey && !addressCell) {
+    if (rankShownAlready(rankRef)) {
       picks.current += 1
       const id = picks.current
       setRankOpen((open) => ({ ...open, id }))
       return
     }
-    navigate(mapSearch({ rank: rankRef, rankList: keptListChoices(addressRankList), ...keepArea, ...view }),
-      { state: { rankOpenedFrom: search } })
+    navigate(rankSearch(rankRef), { state: { rankOpenedFrom: search } })
   }
 
   // Closes the rank, back to all species (see the top of this component).
@@ -677,7 +721,9 @@ export default function App({
               onListChange={changeCellList}
               onClose={closeCell}
               onOpenSpecies={(key) => openSpeciesFrom(key)}
+              speciesHref={speciesSearch}
               onShowAllSpecies={showAllSpecies}
+              showAllHref={showAllSpeciesSearch()}
               onOpenIndigenousPage={openIndigenousPage}
             />
           )}
@@ -695,6 +741,7 @@ export default function App({
                 onListChange={changeAreaList}
                 onClose={() => setAreaPanelOpen(false)}
                 onOpenSpecies={(key) => openSpeciesFrom(key, null, true)}
+                speciesHref={speciesSearch}
                 onOpenIndigenousPage={openIndigenousPage}
               />
             </div>
@@ -715,7 +762,9 @@ export default function App({
                 onListChange={changeRankList}
                 onClose={closeRank}
                 onOpenSpecies={(key) => openSpeciesFrom(key, rankOpen)}
+                speciesHref={speciesSearch}
                 onOpenRank={openRank}
+                rankHref={rankSearch}
               />
             </div>
           )}
@@ -728,6 +777,7 @@ export default function App({
                 onLoaded={cardLoaded}
                 onOpenDatasets={(key) => navigate(speciesDatasetsSearch(key))}
                 onOpenRank={openRank}
+                rankHref={rankSearch}
               />
             </div>
           )}

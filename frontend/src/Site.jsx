@@ -14,17 +14,37 @@ const PAGES = [
 // The page shown for each view.
 const PAGE_COMPONENTS = { species: App, datasets: DatasetsPage, indigenous: IndigenousDataPage }
 
+/**
+ * Where a top-bar link to page leads when the page shown is view and the
+ * address is search: the page's own plain address, or, for the page already
+ * shown (a plain click on it does nothing), the address as it is now. The
+ * link's href and its plain click both use this, so the link opened in a
+ * new tab or copied shows the same page as a plain click.
+ */
+export function topBarTarget(page, view, search) {
+  return page.view === view ? search : page.search
+}
+
+/**
+ * A query string as a link's href: the page's own path for no query (''
+ * or '?'), so the link does not end in a bare "?".
+ */
+function hrefOf(search) {
+  return search === '?' || search === '' ? window.location.pathname : search
+}
+
 // The bar along the top of every page: the site name and a link to each
 // page, the current one marked. The links are real links (they work when
-// opened in a new tab) that switch page without reloading it.
-function TopBar({ view, onNavigate }) {
+// opened in a new tab) that switch page without reloading it; the link to
+// the page shown points to the address as it is (see topBarTarget).
+function TopBar({ view, search, onNavigate }) {
   return (
     <nav className="top-bar" aria-label="Pages">
       <span className="top-bar-name">BC Biodiversity</span>
       {PAGES.map((page) => (
         <a
           key={page.view}
-          href={page.search === '?' ? window.location.pathname : page.search}
+          href={hrefOf(topBarTarget(page, view, search))}
           className={page.view === view ? 'top-bar-link current' : 'top-bar-link'}
           aria-current={page.view === view ? 'page' : undefined}
           onClick={(event) => {
@@ -33,7 +53,7 @@ function TopBar({ view, onNavigate }) {
             }
             event.preventDefault()
             if (page.view !== view) {
-              onNavigate(page.search)
+              onNavigate(topBarTarget(page, view, search))
             }
           }}
         >
@@ -54,7 +74,7 @@ export default function Site() {
 
   return (
     <div className="site">
-      <TopBar view={view} onNavigate={navigate} />
+      <TopBar view={view} search={search} onNavigate={navigate} />
       <Page search={search} navigate={navigate} />
     </div>
   )

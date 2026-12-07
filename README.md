@@ -2406,10 +2406,9 @@ route and API tests.
 
 One year control, under the scale toggle (`frontend/src/YearFilter.jsx`),
 applies to whichever map is shown. It starts on all years, so the site looks
-as it always has until it is changed. It is two year boxes and an "All years"
-button: typing is the main way in, because the data runs from 1784 but almost
-all of it is from after 2000, so a slider would make the useful years hard to
-hit. The boxes are applied on Enter or when the control is left, not on every
+as it always has until it is changed. It is two year boxes, an "All years"
+button and, under them, a year slider with two handles (see below). The
+boxes are applied on Enter or when the control is left, not on every
 key; an empty box is an open end; a year outside the data or a backwards
 range gets a message instead of a request. With a range set, the overview
 comes from `GET /api/overview/hexes` instead of the shipped files, and the
@@ -2433,6 +2432,33 @@ the GBIF datasets with the most records, the records from merged keys)
 stay for all years: the API lists them in `all_years` and the card marks
 them "(all years)". With no range the card is exactly as before.
 The colour bins stay fixed, so maps for different years can be compared.
+
+**The year slider** (asked for on 2026-11-25, built 2026-12-06;
+`YearSlider` in `frontend/src/YearFilter.jsx`, positions in
+`frontend/src/yearRange.js`) sits under the boxes: a first-year and a
+last-year handle on one track, two native range inputs on top of each
+other (no library). The data runs from 1784, but 99.4% of the records are
+from 1950 on (96% from 1980, 89% from 2000; checked 2026-12-06), so the
+track's leftmost stop is "Earliest" (no start limit, as an empty first
+box), then one stop a year, evenly, from 1950 (`SLIDER_FIRST_YEAR`) to the
+data's last year from `/api/meta`, whose stop is no end limit. Earlier
+years are typed in the boxes: a first year before 1950 puts its handle on
+"Earliest", and the line above the track shows the real years ("1900 to
+2020"); a last year before 1950 puts its handle on 1950. Boxes and slider
+follow each other both ways, and "All years" puts the handles at the two
+ends. While a handle is dragged only that line changes; letting go applies
+the range once, exactly as Enter in a box does (the address entry
+replaced, the map, the legend, the panels and the cards asked once). With
+the keyboard (arrow keys one year, PageUp and PageDown ten, Home and End
+the two ends) it is applied 0.4 s after the last key. The handles never
+cross; where they overlap, the first movement decides which one moves
+(left the first year, right the last). Each handle is named "First year"
+or "Last year" with its year as its value ("Earliest" at the left end).
+The incomplete years (the note's rule below) are striped lighter on the
+track. There is no live preview while dragging: an area's species list
+takes up to about 1.2 s and the overview at about 3 km up to about 0.6 s
+per range (measured 2026-12-06), and changing the address on every step
+would be throttled by browsers.
 
 A note under the year boxes says the most recent years are incomplete,
 because records reach GBIF late. Which years it names is set in

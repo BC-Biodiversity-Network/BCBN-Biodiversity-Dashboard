@@ -208,6 +208,133 @@ body {
   color: #a3261b;
 }
 
+/* The year slider under the boxes (YearSlider in YearFilter.jsx): the
+   range it shows, a track with two round handles, and its two ends named
+   under it. The two range inputs lie on top of each other across the
+   whole track; only their handles take the pointer, so either can be
+   dragged. The rail is inset by half a handle on each side, so a stop's
+   place on the rail is where a handle's centre sits. */
+.year-slider {
+  margin-top: 6px;
+}
+
+.year-slider-label {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.year-slider-track {
+  position: relative;
+  height: 20px;
+}
+
+.year-slider-rail {
+  position: absolute;
+  top: 8px;
+  left: 7px;
+  right: 7px;
+  height: 4px;
+  border-radius: 2px;
+  background: #d4d4d4;
+}
+
+/* The years chosen, between the handles. */
+.year-slider-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: #4a4a4a;
+}
+
+/* The years whose records are still incomplete (see the note under the
+   slider): lighter, with pale stripes over whatever is under them. */
+.year-slider-incomplete {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 0 2px 2px 0;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.75) 0 2px, rgba(255, 255, 255, 0.35) 2px 4px);
+}
+
+.year-slider-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.year-slider-input::-webkit-slider-runnable-track {
+  height: 20px;
+  background: transparent;
+}
+
+.year-slider-input::-moz-range-track {
+  height: 20px;
+  background: transparent;
+}
+
+.year-slider-input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  background: #fff;
+  box-sizing: border-box;
+  cursor: grab;
+  pointer-events: auto;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.year-slider-input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  background: #fff;
+  box-sizing: border-box;
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.year-slider-input:active::-webkit-slider-thumb {
+  cursor: grabbing;
+}
+
+.year-slider-input:active::-moz-range-thumb {
+  cursor: grabbing;
+}
+
+/* A ring round the handle that has the keyboard. */
+.year-slider-input:focus {
+  outline: none;
+}
+
+.year-slider-input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(30, 100, 200, 0.55);
+}
+
+.year-slider-input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px rgba(30, 100, 200, 0.55);
+}
+
+.year-slider-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #666;
+}
+
 /* The colour key, bottom left. The basemap credit sits bottom right, so this
    is kept narrow enough that the two never meet. */
 .legend {

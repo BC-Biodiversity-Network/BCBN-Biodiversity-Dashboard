@@ -71,3 +71,99 @@ export function readYearBoxes(fromText, toText, firstYear, lastYear) {
 export function sameYears(a, b) {
   return yearsKey(a) === yearsKey(b)
 }
+
+// The year slider (YearFilter.jsx): two handles on one track. Its leftmost
+// stop is "Earliest", no start limit (as an empty first-year box); the rest
+// runs evenly, one stop a year, from SLIDER_FIRST_YEAR to the data's last
+// year, and its rightmost stop is no end limit (as an empty last-year box),
+// shown as that last year. Years before SLIDER_FIRST_YEAR are typed in the
+// boxes.
+
+// The first year with a stop of its own on the slider. 99.4% of the records
+// are from 1950 on (40.5 of 40.8 million in species_hex, checked 2026-12-06),
+// while the data starts in 1784: a track running evenly from 1784 would give
+// four fifths of its length to under 4% of the records.
+export const SLIDER_FIRST_YEAR = 1950
+
+// The step PageUp and PageDown move a handle by, in years.
+export const SLIDER_PAGE_STEP = 10
+
+/**
+ * The slider's last position for data ending in lastYear: 0 is "Earliest",
+ * 1 is SLIDER_FIRST_YEAR, and one more for each year up to lastYear.
+ */
+export function sliderMax(lastYear) {
+  return lastYear - SLIDER_FIRST_YEAR + 1
+}
+
+/**
+ * The position of a year on the slider, ignoring open ends: 0 for a year
+ * before SLIDER_FIRST_YEAR, else 1 for SLIDER_FIRST_YEAR and one more each
+ * year.
+ */
+function yearPosition(year) {
+  return year < SLIDER_FIRST_YEAR ? 0 : year - SLIDER_FIRST_YEAR + 1
+}
+
+/**
+ * Where the first-year handle sits for a range's first year (from, null for
+ * no start limit): "Earliest" (0) for no limit or a year before
+ * SLIDER_FIRST_YEAR (typed in the box), else that year's position.
+ */
+export function startPosition(from) {
+  return from === null || from === undefined ? 0 : yearPosition(from)
+}
+
+/**
+ * Where the last-year handle sits for a range's last year (to, null for no
+ * end limit) in data ending in lastYear: the right end for no limit, else
+ * that year's position, never "Earliest" (a last year typed before
+ * SLIDER_FIRST_YEAR puts it on SLIDER_FIRST_YEAR).
+ */
+export function endPosition(to, lastYear) {
+  return to === null || to === undefined ? sliderMax(lastYear) : Math.max(yearPosition(to), 1)
+}
+
+/**
+ * The first year a position of the first-year handle stands for: null (no
+ * start limit) on "Earliest", else its year.
+ */
+export function startYear(position) {
+  return position <= 0 ? null : SLIDER_FIRST_YEAR + position - 1
+}
+
+/**
+ * The last year a position of the last-year handle stands for, in data
+ * ending in lastYear: null (no end limit) on the right end, else its year.
+ */
+export function endYear(position, lastYear) {
+  return position >= sliderMax(lastYear) ? null : SLIDER_FIRST_YEAR + position - 1
+}
+
+/**
+ * The line above the slider: the range it shows, with the real years (a
+ * first year typed before SLIDER_FIRST_YEAR shows as itself), "Earliest"
+ * for no start limit and lastYear for no end limit: "Earliest to 2026",
+ * "2000 to 2020", or one year on its own.
+ */
+export function sliderLabel(from, to, lastYear) {
+  const first = from ?? 'Earliest'
+  const last = to ?? lastYear
+  return first === last ? String(last) : `${first} to ${last}`
+}
+
+/**
+ * The part of the slider's track to mark as incomplete, as shares of its
+ * length ({ left, width }, 0 to 1), for data ending in lastYear: from
+ * INCOMPLETE_FROM_YEAR to the end, by the same rule as incompleteYearsNote;
+ * null when the data ends before INCOMPLETE_FROM_YEAR.
+ */
+export function incompleteShare(lastYear) {
+  if (lastYear < INCOMPLETE_FROM_YEAR) {
+    return null
+  }
+  const max = sliderMax(lastYear)
+  // Half a stop before the first incomplete year, so its own stop is inside.
+  const left = (yearPosition(INCOMPLETE_FROM_YEAR) - 0.5) / max
+  return { left, width: 1 - left }
+}

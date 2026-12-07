@@ -617,6 +617,61 @@ describe('a rank map', () => {
     expect(mapState.fitBounds).toHaveBeenCalledTimes(1)
   })
 
+  describe('with an area shown', () => {
+    // A box near Kamloops at about 7 km; the rank's hexagons are elsewhere,
+    // so a move to the rank would leave the area.
+    const KAMLOOPS_AREA = { shapes: [boxShapeOf({ west: -120.6, south: 50.55, east: -120.1, north: 50.8 })], res: 6,
+      cells: [] }
+    // The family Turdidae, the rank above Turdus.
+    const TURDIDAE = { rank: 'family', name: 'Turdidae', id: 3, path: TURDUS.path.slice(0, 5) }
+    const TURDIDAE_ID = 'Animalia|Chordata|Aves|Passeriformes|Turdidae|family'
+
+    it('does not move the map to a rank opened over it, nor to the next one opened', async () => {
+      stubHexes((url) => ({ body: rankAnswer(Number(url.match(/res=(\d)/)[1])) }))
+      const { rerender } = render(<HexMap overview={OVERVIEW} species={null} selectedArea={KAMLOOPS_AREA} />)
+      act(() => mapState.onLoad())
+      mapState.fitBounds = vi.fn()
+      // A rank opened from a classification line or the next-rank list.
+      renderRankOver(rerender, TURDUS, TURDUS_ID)
+      await settle()
+      expect(mapState.fitBounds).not.toHaveBeenCalled()
+      renderRankOver(rerender, TURDIDAE, TURDIDAE_ID)
+      await settle()
+      expect(mapState.fitBounds).not.toHaveBeenCalled()
+      // Clearing the area afterwards does not jump to the rank either.
+      rerender(<HexMap overview={OVERVIEW} species={null} rank={TURDIDAE} rankId={TURDIDAE_ID} />)
+      await settle()
+      expect(mapState.fitBounds).not.toHaveBeenCalled()
+    })
+
+    it('fits a fresh link with a rank and an area to the area, not to the rank', async () => {
+      stubHexes((url) => ({ body: rankAnswer(Number(url.match(/res=(\d)/)[1])) }))
+      renderRank({ selectedArea: KAMLOOPS_AREA })
+      act(() => mapState.onLoad())
+      await settle()
+      expect(mapState.fitBounds).toHaveBeenCalledTimes(1)
+      const [bounds, options] = mapState.fitBounds.mock.calls[0]
+      expect(bounds).toEqual(shapesBounds(KAMLOOPS_AREA.shapes))
+      expect(options.duration).toBe(0)
+    })
+
+    it('still moves the map to a rank opened with no area', async () => {
+      stubHexes((url) => ({ body: rankAnswer(Number(url.match(/res=(\d)/)[1])) }))
+      const { rerender } = render(<HexMap overview={OVERVIEW} species={null} />)
+      act(() => mapState.onLoad())
+      mapState.fitBounds = vi.fn()
+      rerender(<HexMap overview={OVERVIEW} species={null} rank={TURDUS} rankId={TURDUS_ID} />)
+      await settle()
+      expect(mapState.fitBounds).toHaveBeenCalledTimes(1)
+      expect(mapState.fitBounds.mock.calls[0][1]).toMatchObject({ maxZoom: 8, duration: 900 })
+    })
+
+    // Shows the map with rank (and its id, rankId) over the area.
+    function renderRankOver(rerender, rank, rankId) {
+      rerender(<HexMap overview={OVERVIEW} species={null} rank={rank} rankId={rankId} selectedArea={KAMLOOPS_AREA} />)
+    }
+  })
+
   it('goes back to the overview when the rank closes', async () => {
     stubHexes((url) => ({ body: rankAnswer(Number(url.match(/res=(\d)/)[1])) }))
     const { rerender } = renderRank()

@@ -707,7 +707,11 @@ export default function HexMap({
   }, [species, speciesData, selectedCell, selectedArea])
 
   // Moves the map to a newly opened rank once its first hexagons arrive, the
-  // same way as for a species (and not while a hexagon's panel is open).
+  // same way as for a species: not while a hexagon's panel is open, and not
+  // while an area is shown (Lucia, 2026-12-06), whether the rank came from a
+  // classification line, the next-rank list or a link with an area (which
+  // handleLoad fits to the area). The rank counts as moved to then too, so
+  // clearing the area later does not jump.
   const rankFittedFor = useRef(null)
   useEffect(() => {
     const map = mapRef.current
@@ -715,7 +719,7 @@ export default function HexMap({
       return
     }
     rankFittedFor.current = rank.id
-    if (selectedCell) {
+    if (selectedCell || selectedArea) {
       return
     }
     const container = map.getContainer()
@@ -724,7 +728,7 @@ export default function HexMap({
       maxZoom: FIT_MAX_ZOOM,
       duration: 900,
     })
-  }, [rankOpen, rank, rankData, selectedCell])
+  }, [rankOpen, rank, rankData, selectedCell, selectedArea])
 
   // Whether the map has loaded (handleLoad has run), and the resolution of
   // the hexagons it draws now, for the effect below without making it run on

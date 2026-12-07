@@ -68,8 +68,22 @@ page of species, filtered by name and BC status, in the order asked for,
 optionally only a rank's species. Species sensitive.py hides at this
 resolution are left out of all of it. Each species in the list has
 gbif_link, the GBIF search for its keys (its card key and every key merged
-into it) inside the box for the years counted. A single species' map is not
-covered yet (species= gives 400).
+into it) inside the box for the years counted.
+
+One species (species=, for a single species' map, as /api/hexes/{cell}
+takes it, see cells.py): the answer keeps the area's own fields but gives
+no species list, and species_asked_for holds that species alone in the
+area (area_asked_species): its names and BC statuses, its records in the
+area for the years, how many of the area's hexagons hold them, its records
+per year, the first and last year among them, its records with no year
+and, with a year range, the records it left out (with no year, or outside
+the range), as the species card gives them; and its GBIF keys and its GBIF
+search inside the area's shapes for the years. A species hidden at this
+resolution (sensitive.py) keeps its names, everything else null. The list's
+options (q, status, sort) and a rank cannot be given with a species (400),
+and a key with no card gives 404, as for a hexagon. There is no CSV for one
+species in an area: the download refuses species= and the GBIF link gives
+the records.
 
 Reserves: reserve_names lists every First Nations reserve that any of the
 hexagons touches, sorted, for the reserve reminder (see reserves.py). It
@@ -84,10 +98,13 @@ from dataclasses import dataclass
 
 import h3
 
-from api.cells import DEFAULT_PAGE_SIZE, cards_gbif_keys, hexagons_list
+from api.cells import (
+    DEFAULT_PAGE_SIZE, HIDDEN_RECORDS, asked_species_names, card_gbif_keys, cards_gbif_keys, hexagons_list,
+    hexagons_with_records, records_by_year,
+)
 from api.gbif_links import gbif_area_link_maker, gbif_rings_search_url
 from api.hexes import HexesRequestError, year_range
-from api.ranks import require_rank
+from api.ranks import RankRequestError, require_rank
 from api.reserves import reserve_names
 from api.sensitive import hidden_species
 from api.settings import RESOLUTIONS
@@ -685,8 +702,112 @@ def csv_link_once(row_count, link_length):
     return row_count * (CSV_ROW_BYTES_BESIDE_LINK + link_length) > CSV_ROW_LINKS_MAX_BYTES
 
 
+def refuse_with_species(q, statuses, sort, rank):
+    """Stop with a clear message when a request for one species (species=)
+    also gives what only the species list takes: a name filter, a status
+    filter, an order or a rank (worded as the hexagon's "give a species or
+    a rank, not both."). Nothing is checked when none of them is given."""
+    if rank:
+        raise RankRequestError("give a species or a rank, not both.")
+    given = [what for what, value in (("a name filter (q)", q is not None),
+                                      ("a status filter (status)", bool(statuses)),
+                                      ("an order (sort)", sort is not None)) if value]
+    if given:
+        raise AreaRequestError(f"give a species or {given[0]}, not both.")
+
+
+def area_asked_species(cursor, block, column, cells, years, hidden, rings):
+    """Return species_asked_for for an area (see the top of this file):
+    block is the species' names (asked_species_names in cells.py), column
+    the hexagon column (h3_r4 to h3_r7, checked), cells the area's
+    hexagons, years (from, to) or None, hidden the species hidden at this
+    resolution and rings the area's shapes for the GBIF link. The records
+    count every record with no year range (records with no year included,
+    as on the maps), else only the records from those years."""
+    card_key = block["specieskey"]
+    if card_key in hidden:
+        # Hidden: the same nulls as a hexagon's, for the area's own numbers too.
+        nulls = {**HIDDEN_RECORDS, "hexagons_with_records": None, "gbif_link": None}
+        if years:
+            nulls.update(records_no_year_left_out=None, records_outside_years=None)
+        return {**block, **nulls}
+    by_year = records_by_year(cursor, column, cells, card_key)
+    no_year = sum(records for year, records in by_year if year is None)
+    per_year = [{"year": year, "records": records} for year, records in by_year
+                if year is not None and (years is None or years[0] <= year <= years[1])]
+    records = sum(item["records"] for item in per_year) + (0 if years else no_year)
+    keys = card_gbif_keys(cursor, card_key)
+    answer = {
+        **block,
+        "records": records,
+        # How many of the area's hexagons hold any of those records (none to
+        # look for when there are no records).
+        "hexagons_with_records": hexagons_with_records(cursor, column, cells, card_key, years) if records else 0,
+        "records_per_year": per_year,
+        "first_year": per_year[0]["year"] if per_year else None,
+        "last_year": per_year[-1]["year"] if per_year else None,
+        "records_no_year": no_year,
+        "gbif_keys": keys,
+        # GBIF's search for this species inside the area's shapes (one
+        # geometry per shape), for the years counted, made as the area's
+        # own link is.
+        "gbif_link": gbif_rings_search_url(keys, rings, years),
+    }
+    if years:
+        # What the year range left out, named as on the species card.
+        answer["records_no_year_left_out"] = no_year
+        answer["records_outside_years"] = sum(
+            count for year, count in by_year if year is not None and not years[0] <= year <= years[1])
+    return answer
+
+
+def area_fields(data, shapes, res, area, box, cells, years, year_from, year_to, link_once=None):
+    """Return the area's own fields of the answer, the same with or without
+    a species: the box (one box only), the resolution, the shapes' area,
+    the smallest shape allowed, the hexagon count, the shapes, the area's
+    GBIF link, the years and the reserve names. link_once (the species
+    list's csv_link_once) is put in its place when given; the answer for
+    one species has no list, so it has none."""
+    rings = [shape.ring for shape in shapes]
+    fields = {
+        "box": dict(zip(("west", "south", "east", "north"), box)) if box else None,
+        "res": res,
+        "box_area_km2": round(area, 1),
+        # The smallest shape allowed, the same at every resolution.
+        "minimum_area_km2": round(MIN_AREA_KM2, 1),
+        # How many hexagons at this resolution overlap the area: the front
+        # end finds the same ones with h3-js to outline them.
+        "hexagon_count": len(cells),
+        # The area's shapes: how many, and each one's type, corners and the
+        # box around it, in the order given.
+        "shape_count": len(shapes),
+        "shapes": shapes_summary(shapes),
+        # GBIF's search for every species in the area's shapes (one
+        # geometry per shape), for the years counted: the panel's "See
+        # these records on GBIF" (gbifAreaSearchUrl in gbifLinks.js gives
+        # the same link).
+        "area_gbif_link": gbif_rings_search_url([], rings, years),
+    }
+    if link_once is not None:
+        # Whether the CSV of this list gives that link once, in its header,
+        # instead of a link on every row (see csv_link_once).
+        fields["csv_link_once"] = link_once
+    return {
+        **fields,
+        "year_from": year_from,
+        "year_to": year_to,
+        # The years actually counted (a missing bound filled in), or null
+        # when every record is counted.
+        "years_counted": list(years) if years else None,
+        # The names of every reserve any of these hexagons touches, sorted,
+        # for the reminder (reserves.py; empty when there are none or the
+        # rule gives none at this size).
+        "reserve_names": reserve_names(data.reserves, data.settings.reserve_reminder_rule, res, cells),
+    }
+
+
 def area_species(data, shapes, res, year_from=None, year_to=None, q=None, offset=0,
-                 limit=DEFAULT_PAGE_SIZE, rank=None, rank_given=None, statuses=None, sort=None):
+                 limit=DEFAULT_PAGE_SIZE, rank=None, rank_given=None, statuses=None, sort=None, species=None):
     """Return the answer for the hexagons under an area (see the top of this
     file): shapes is a list of AreaShape (area_request). The answer gives
     the box (for an area of one box, else None) and the shapes' area (the
@@ -696,20 +817,34 @@ def area_species(data, shapes, res, year_from=None, year_to=None, q=None, offset
     one geometry per shape), the totals for the years and one page of
     species (offset, limit; limit None for all of them, for the CSV
     download), each with its GBIF link. res comes as given in the address.
+    With species (a species key), the area's own fields and
+    species_asked_for in place of the list (see the top of this file).
     Raises
     AreaRequestError (and HexesRequestError for a bad year range) for a bad
     area or resolution, ListRequestError for an unknown sort or status,
     QueryTooShort for a name filter too short, RankRequestError for a
-    request that does not name a rank, and UnknownRank for a rank with no
-    species."""
+    request that does not name a rank or names a species too, UnknownRank
+    for a rank with no species, and UnknownSpecies (cells.py) for a species
+    key with no card."""
     res = read_resolution(res)
     area = sum(check_shape_sizes(shapes, res))
+    if species:
+        refuse_with_species(q, statuses, sort, rank)
     sort, statuses = check_list_options(sort, statuses)
     years = year_range(year_from, year_to, data.meta["first_year"], data.meta["last_year"])
     hidden = hidden_species(data.settings, res)
     box = shapes[0].box if len(shapes) == 1 and shapes[0].is_box else None
 
     cursor = data.cursor()
+    if species:
+        # An unknown key is refused before the area's hexagons are found.
+        block = asked_species_names(data, cursor, species)
+        cells = area_cells(shapes, res)
+        rings = [shape.ring for shape in shapes]
+        return {
+            **area_fields(data, shapes, res, area, box, cells, years, year_from, year_to),
+            "species_asked_for": area_asked_species(cursor, block, f"h3_r{res}", cells, years, hidden, rings),
+        }
     path = require_rank(data, cursor, rank, rank_given or {}) if rank else None
     cells = area_cells(shapes, res)
     _, part = hexagons_list(data, cursor, res, cells, years, hidden, q, statuses, sort, offset, limit, path)
@@ -729,34 +864,6 @@ def area_species(data, shapes, res, year_from=None, year_to=None, q=None, offset
         result["gbif_link"] = None if link_once and limit is None else area_link(result["taxon_keys"])
 
     return {
-        "box": dict(zip(("west", "south", "east", "north"), box)) if box else None,
-        "res": res,
-        "box_area_km2": round(area, 1),
-        # The smallest shape allowed, the same at every resolution.
-        "minimum_area_km2": round(MIN_AREA_KM2, 1),
-        # How many hexagons at this resolution overlap the area: the front
-        # end finds the same ones with h3-js to outline them.
-        "hexagon_count": len(cells),
-        # The area's shapes: how many, and each one's type, corners and the
-        # box around it, in the order given.
-        "shape_count": len(shapes),
-        "shapes": shapes_summary(shapes),
-        # GBIF's search for every species in the area's shapes (one
-        # geometry per shape), for the years counted: the panel's "See
-        # these records on GBIF" (gbifAreaSearchUrl in gbifLinks.js gives
-        # the same link).
-        "area_gbif_link": gbif_rings_search_url([], rings, years),
-        # Whether the CSV of this list gives that link once, in its header,
-        # instead of a link on every row (see csv_link_once).
-        "csv_link_once": link_once,
-        "year_from": year_from,
-        "year_to": year_to,
-        # The years actually counted (a missing bound filled in), or null
-        # when every record is counted.
-        "years_counted": list(years) if years else None,
-        # The names of every reserve any of these hexagons touches, sorted,
-        # for the reminder (reserves.py; empty when there are none or the
-        # rule gives none at this size).
-        "reserve_names": reserve_names(data.reserves, data.settings.reserve_reminder_rule, res, cells),
+        **area_fields(data, shapes, res, area, box, cells, years, year_from, year_to, link_once),
         **part,
     }

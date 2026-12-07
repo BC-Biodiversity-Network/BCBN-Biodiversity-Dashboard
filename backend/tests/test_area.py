@@ -223,8 +223,6 @@ def test_the_download_matches_the_list(client):
     ({"q": "a"}, "at least 2"),
     ({"year_from": 2021, "year_to": 2019}, "year"),
     ({"rank": "kingdom"}, "give the kingdom's name"),
-    ({"species": "AAAA"}, "does not take species="),
-    ({"species": ""}, "does not take species="),
 ])
 def test_bad_requests_give_400_with_a_clear_message(client, changes, message):
     params = {key: value for key, value in {**BOTH, **changes}.items() if value is not None}

@@ -149,15 +149,30 @@ HIDDEN_RECORDS = {"records": None, "records_per_year": None, "first_year": None,
                   "records_no_year": None, "gbif_keys": None}
 
 
-def records_by_year(cursor, column, cell, card_key):
-    """Return [(year, records)] for one species in one hexagon, every year
-    with records in order, the records with no year as year None (last)."""
+def records_by_year(cursor, column, cells, card_key):
+    """Return [(year, records)] for one species in a list of hexagons
+    together (one hexagon, or every hexagon under an area), every year with
+    records in order, the records with no year as year None (last). column
+    is h3_r4 to h3_r7, checked by the caller."""
     return cursor.execute(
         f"""SELECT year, sum(occurrences)::BIGINT
             FROM species_hex
-            WHERE {column} = ? AND specieskey = ?
+            WHERE specieskey = ? AND {column} IN (SELECT unnest(CAST(? AS VARCHAR[])))
             GROUP BY year
-            ORDER BY year NULLS LAST""", [cell, card_key]).fetchall()
+            ORDER BY year NULLS LAST""", [card_key, list(cells)]).fetchall()
+
+
+def hexagons_with_records(cursor, column, cells, card_key, years):
+    """Return how many of the hexagons in cells hold at least one record of
+    one species: for the year range (years, (from, to)) when there is one,
+    else any record, including records with no year (as the maps count
+    them). column is h3_r4 to h3_r7, checked by the caller."""
+    year_filter = "AND year BETWEEN ? AND ?" if years else ""
+    return cursor.execute(
+        f"""SELECT count(DISTINCT {column})
+            FROM species_hex
+            WHERE specieskey = ? AND {column} IN (SELECT unnest(CAST(? AS VARCHAR[]))) {year_filter}""",
+        [card_key, list(cells), *(years or [])]).fetchone()[0]
 
 
 def cards_gbif_keys(cursor, card_keys):
@@ -176,19 +191,29 @@ def card_gbif_keys(cursor, card_key):
     return cards_gbif_keys(cursor, [card_key])[card_key]
 
 
+def asked_species_names(data, cursor, key):
+    """Return the start of the block for a species asked for (key, which may
+    be an old merged key): its kept key, the key asked for, merged_from and
+    its names and BC statuses as the lists show them (species_details).
+    Raises UnknownSpecies for a key with no card. The hexagon's block and
+    the area's (area.py) both start with it."""
+    card_key, merged_from = resolve_key(key, data.merged_keys)
+    details = species_details(cursor, [card_key])
+    if card_key not in details:
+        raise UnknownSpecies(key)
+    return {"specieskey": card_key, "requested_key": key, "merged_from": merged_from, **details[card_key]}
+
+
 def asked_species(data, cursor, key, column, cell, years, counts, hidden):
     """Return the block for the species asked for: its kept key, the key
     asked for, merged_from, its names and its records in this hexagon (see
     the top of this file; HIDDEN_RECORDS if it is hidden here, so a hidden
     species is not revealed). Raises UnknownSpecies for a key with no card."""
-    card_key, merged_from = resolve_key(key, data.merged_keys)
-    details = species_details(cursor, [card_key])
-    if card_key not in details:
-        raise UnknownSpecies(key)
-    block = {"specieskey": card_key, "requested_key": key, "merged_from": merged_from, **details[card_key]}
+    block = asked_species_names(data, cursor, key)
+    card_key = block["specieskey"]
     if card_key in hidden:
         return {**block, **HIDDEN_RECORDS}
-    by_year = records_by_year(cursor, column, cell, card_key)
+    by_year = records_by_year(cursor, column, [cell], card_key)
     per_year = [{"year": year, "records": records} for year, records in by_year
                 if year is not None and (years is None or years[0] <= year <= years[1])]
     return {

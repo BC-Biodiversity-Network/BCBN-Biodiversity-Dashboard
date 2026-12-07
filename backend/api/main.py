@@ -343,17 +343,20 @@ def create_app(settings=None):
              q: str | None = Query(None, max_length=200), rank: str | None = Query(None, max_length=20),
              status: list[str] = Query([], max_length=20), sort: str | None = Query(None, max_length=20),
              offset: int = Query(0, ge=0),
-             limit: int = Query(CELL_PAGE_SIZE, ge=1, le=CELL_MAX_PAGE_SIZE)):
+             limit: int = Query(CELL_PAGE_SIZE, ge=1, le=CELL_MAX_PAGE_SIZE),
+             species: str | None = Query(None, max_length=50)):
         """Return the species in every hexagon under an area, a page at a
         time, with the hexagon panel's filters, order and rank (see
         area.py). The area is the area text (area=) or, as before, a box's
         west, south, east and north; they and res are read as text, so a
-        missing or bad one gets area.py's own clear message (400)."""
-        refuse_species(request, "The area search")
+        missing or bad one gets area.py's own clear message (400). species
+        is a species key, as for /api/hexes/{cell}: the answer is then about
+        that species alone in the area (no list; with q, status, sort or a
+        rank it is a 400, and a key with no card a 404)."""
         given = {name: request.query_params.get(name) for name in RANKS}
-        return answer_hexagon(rank, given, None, lambda: area_species(
+        return answer_hexagon(rank, given, species, lambda: area_species(
             request.app.state.data, area_request(area, west, south, east, north), res, year_from, year_to, q,
-            offset, limit, rank, given, status, sort))
+            offset, limit, rank, given, status, sort, species))
 
     @app.get("/api/ranks/{rank}/hexes")
     def rank_map(rank: str, request: Request, res: int = Query(...),

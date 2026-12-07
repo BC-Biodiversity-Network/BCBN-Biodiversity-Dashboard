@@ -1971,7 +1971,10 @@ view, however far apart (`fitMapToShapes` in `frontend/src/HexMap.jsx`, from
 at the top left and the panel at the right, as measured on the page
 (`panelsCover`, `areaFitPadding`; on a screen too narrow for both, the usual
 small margins). It does not move after a box or polygon is drawn (already
-in view), nor on Back or Forward.
+in view), nor on the browser's own Back or Forward. After "Previous area",
+the map moves the same way to show the area it brought back (`fitMapTo` and
+`backFrom` in `frontend/src/App.jsx`); "Clear area" leaves the map where it
+is.
 
 The "Paste" tab (`frontend/src/areaPaste.js`) takes polygons as WKT
 (`POLYGON`, `MULTIPOLYGON`, optionally `SRID=4326;` and a Z or M number,

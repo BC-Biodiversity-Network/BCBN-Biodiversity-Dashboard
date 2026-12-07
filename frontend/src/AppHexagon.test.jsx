@@ -1572,6 +1572,107 @@ describe('an area of interest', () => {
     })
   })
 
+  describe('the map and "Previous area"', () => {
+    // Two polygons far apart, near Kamloops and near Prince George (about
+    // 400 km), as a paste gives them, and the area text they become.
+    const FAR_APART = 'MULTIPOLYGON(((-121 50, -119.2 50, -119 51, -120.4 51.2, -121 50)), '
+      + '((-123.5 53.5, -122 53.5, -122 54.5, -123.5 54.5)))'
+    const FAR_TEXT = 'p:-121,50,-119.2,50,-119,51,-120.4,51.2;p:-123.5,53.5,-122,53.5,-122,54.5,-123.5,54.5'
+
+    // The area text of the shapes the map was last asked to fit in view, or
+    // null when it has not been asked.
+    function fitText() {
+      return seen.map.fitArea ? areaTextOfShapes(seen.map.fitArea.shapes) : null
+    }
+
+    it('fits the map to the one shape "Previous area" brings back', async () => {
+      await openAt('')
+      await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
+      await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
+      // Boxes drawn are on screen already: no request yet.
+      expect(seen.map.fitArea).toBeNull()
+      await pressMapButton('Back', KAMLOOPS_SEARCH)
+      expect(mapAreaText()).toBe(KAMLOOPS_TEXT)
+      expect(fitText()).toBe(KAMLOOPS_TEXT)
+    })
+
+    it('fits the map to both shapes, far apart, of the area "Previous area" brings back', async () => {
+      await openAt('')
+      await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
+      act(() => {
+        expect(seen.map.onAreaPasted(FAR_APART)).toBeNull()
+      })
+      await waitFor(() => expect(window.location.search).toBe(`?area=${FAR_TEXT}`))
+      await act(async () => {})
+      const afterPaste = seen.map.fitArea
+      await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
+      await pressMapButton('Back', `?area=${FAR_TEXT}`)
+      // A new request (the map moves again, even to the shapes of the
+      // paste), with both shapes in it, as after the paste itself.
+      expect(seen.map.fitArea).not.toBe(afterPaste)
+      expect(seen.map.fitArea.id).toBe(afterPaste.id + 1)
+      expect(seen.map.fitArea.shapes).toHaveLength(2)
+      expect(fitText()).toBe(FAR_TEXT)
+      expect(seen.map.fitArea.shapes).toEqual(seen.map.selectedArea.shapes)
+    })
+
+    it('leaves the map where it is when "Previous area" brings back no area', async () => {
+      // An entry with no area, then one whose history state says the area
+      // changed from it (areaSince 0), which "Previous area" goes back to.
+      // The page itself never offers this (it greys the button out), but
+      // the map must stay put if it ever happens.
+      window.history.replaceState(null, '', '/')
+      window.history.pushState({ areaSince: 0 }, '', `/${KAMLOOPS_SEARCH}`)
+      render(<Page />)
+      await act(async () => {})
+      expect(seen.map.onAreaBack).toBeTypeOf('function')
+      await pressMapButton('Back', '')
+      expect(mapAreaText()).toBeNull()
+      expect(seen.map.fitArea).toBeNull()
+      // A box drawn afterwards is no arrival of "Previous area": no request.
+      await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
+      expect(seen.map.fitArea).toBeNull()
+    })
+
+    it('leaves the map where it is for "Clear area"', async () => {
+      await openAt('')
+      await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
+      act(() => {
+        expect(seen.map.onAreaPasted(FAR_APART)).toBeNull()
+      })
+      await waitFor(() => expect(window.location.search).toBe(`?area=${FAR_TEXT}`))
+      await act(async () => {})
+      const afterPaste = seen.map.fitArea
+      // "Clear area" goes back in the history too, but asks for no move.
+      await pressMapButton('Clear area', '')
+      expect(mapAreaText()).toBeNull()
+      expect(seen.map.fitArea).toBe(afterPaste)
+    })
+
+    it("leaves the map where it is for the browser's own Back and Forward", async () => {
+      await openAt('')
+      await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
+      await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
+      await pressBack(KAMLOOPS_SEARCH)
+      expect(mapAreaText()).toBe(KAMLOOPS_TEXT)
+      expect(seen.map.fitArea).toBeNull()
+      act(() => window.history.forward())
+      await waitFor(() => expect(window.location.search).toBe(PRINCE_GEORGE_SEARCH))
+      await act(async () => {})
+      expect(seen.map.fitArea).toBeNull()
+      // After "Previous area" has moved the map once, the browser's Back
+      // and Forward still ask for nothing more.
+      await pressMapButton('Back', KAMLOOPS_SEARCH)
+      const afterPrevious = seen.map.fitArea
+      expect(fitText()).toBe(KAMLOOPS_TEXT)
+      act(() => window.history.forward())
+      await waitFor(() => expect(window.location.search).toBe(PRINCE_GEORGE_SEARCH))
+      await act(async () => {})
+      await pressBack(KAMLOOPS_SEARCH)
+      expect(seen.map.fitArea).toBe(afterPrevious)
+    })
+  })
+
   it('keeps the list options of the area when its list changes, in place', async () => {
     await openAt('')
     await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)

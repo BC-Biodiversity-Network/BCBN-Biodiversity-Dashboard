@@ -200,11 +200,40 @@ export default function App({
   const mapArea = useMemo(() => (shownArea ? { ...shownArea, cells: areaCells } : null), [areaText])
   // What was wrong with the last shape drawn (the API's words), or null.
   const [areaMessage, setAreaMessage] = useState(null)
-  // The shapes of the last paste taken as the area, for the map to fit them
-  // in view ({ shapes, id }, id new for each paste; see fitArea in
-  // HexMap.jsx), or null. Only a paste sets it: a box or polygon drawn is in
-  // view already, and Back or Forward leave the map where it is.
+  // The shapes the map was last asked to fit in view ({ shapes, id }, id new
+  // for each request; see fitArea in HexMap.jsx), or null. Only a paste (an
+  // upload is one too) and the panel's "Previous area" ask (see fitMapTo):
+  // a box or polygon drawn is in view already, "Clear area" leaves the map
+  // where it is, and so do the browser's own Back and Forward buttons.
   const [areaFit, setAreaFit] = useState(null)
+  // The address "Previous area" left from, while the page waits for the
+  // browser to finish going back (it does so a moment later, see
+  // useLocationSearch in route.js), or null. Only "Previous area" sets it,
+  // so the browser's own Back and Forward never move the map.
+  const backFrom = useRef(null)
+
+  /**
+   * Asks the map to fit shapes in view, clear of the panels, with the same
+   * margins and the same 900 ms move every time (fitMapToShapes in
+   * HexMap.jsx): after a paste or an upload, and after "Previous area".
+   * Each call is a new request, even for the same shapes.
+   */
+  function fitMapTo(shapes) {
+    setAreaFit((last) => ({ shapes, id: (last?.id ?? 0) + 1 }))
+  }
+
+  // Once "Previous area" has arrived (the address is no longer the one it
+  // left from), fits the area it brought back in view, as after a paste. If
+  // it brought back no area, the map stays where it is.
+  useEffect(() => {
+    if (backFrom.current === null || search === backFrom.current) {
+      return
+    }
+    backFrom.current = null
+    if (shownArea) {
+      fitMapTo(shownArea.shapes)
+    }
+  }, [search])
   // Whether the area panel is open and on screen (a hexagon's panel covers
   // it), and whether either panel takes the side panel (covering the cards).
   const areaPanelShown = Boolean(shownArea && areaPanelOpen && !addressCell)
@@ -437,7 +466,7 @@ export default function App({
    * GeoJSON, see areaPaste.js) in place of the area, all at once as one new
    * entry, so the back button brings the area before the paste back; a
    * MULTIPOLYGON or a FeatureCollection gives several shapes. The map then
-   * moves so that all of them are in view (areaFit). Returns null,
+   * moves so that all of them are in view (fitMapTo). Returns null,
    * or why nothing was put in its place (shown under the text box).
    */
   function pasteArea(text) {
@@ -445,7 +474,7 @@ export default function App({
     const refused = problem ?? replaceArea(shapes)
     if (!refused) {
       // The map moves to the pasted shapes, which may be anywhere.
-      setAreaFit((last) => ({ shapes, id: (last?.id ?? 0) + 1 }))
+      fitMapTo(shapes)
     }
     return refused
   }
@@ -487,10 +516,12 @@ export default function App({
    * or removed, or the size picked), as the browser's back button would, so
    * Forward brings the change back. That entry keeps its own view settings
    * (reserves=off, the years) as they were. Only offered when there is
-   * such an area (areaBack is not null).
+   * such an area (areaBack is not null). Once there, the map moves to show
+   * the area it brought back, as after a paste (see backFrom).
    */
   function goBackArea() {
     setAreaMessage(null)
+    backFrom.current = search
     navigateTo(null, { back: areaBack })
   }
 

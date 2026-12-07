@@ -564,9 +564,10 @@ function apiStatus(hexes, what) {
 // or null when there is no earlier area to go back to) and
 // onClearArea (or null when there is no area) change the area; onShowArea (or null when the area panel is open or covered) is
 // the "Show area" button that opens the area panel again. fitArea (or
-// null) is the shapes of the last paste, { shapes, id }: each new one moves
-// the map so they are all in view (fitMapToShapes); a shared link's area is
-// fitted the same way when the map loads.
+// null) is the shapes of the last paste (or upload) or of the area "Previous
+// area" brought back, { shapes, id }: each new one moves the map so they are
+// all in view (fitMapToShapes); a shared link's area is fitted the same way
+// when the map loads.
 //
 // Reserves: reserves is the /api/reserves answer (null while it loads or if
 // it failed). When it is available, the outlines are drawn above the
@@ -758,12 +759,13 @@ export default function HexMap({
     }
   }, [selectedCell, species?.id])
 
-  // Moves the map to the shapes of a paste (fitArea, { shapes, id }, a new
-  // id for each paste; see App.jsx) once they are the area, so all of them
-  // are in view even when far apart, clear of the panels. Nothing else sets
-  // fitArea: a box or polygon drawn is on screen already, and Back or
-  // Forward leave the map where it is. Before the map has loaded,
-  // handleLoad fits the area instead.
+  // Moves the map to the shapes of a paste or an upload, or of the area the
+  // panel's "Previous area" brought back (fitArea, { shapes, id }, a new id
+  // for each; see fitMapTo in App.jsx), so all of them are in view even when
+  // far apart, clear of the panels. Nothing else sets fitArea: a box or
+  // polygon drawn is on screen already, and "Clear area" and the browser's
+  // own Back and Forward leave the map where it is. Before the map has
+  // loaded, handleLoad fits the area instead.
   useEffect(() => {
     const map = mapRef.current
     if (!fitArea || !map || !mapReady.current) {

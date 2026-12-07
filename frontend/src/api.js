@@ -141,11 +141,34 @@ export function searchSpecies(query, { limit = 20, rankLimit = null, signal } = 
   return fetchJson(`/search?${params}`, signal)
 }
 
-// Fetches one species card. key can be an old merged key: the API then sends
-// the kept key's card with merged_from set. A key with no card fails with an
-// ApiError of kind 'rejected' and status 404.
-export function fetchSpecies(key, { signal } = {}) {
-  return fetchJson(`/species/${encodeURIComponent(key)}`, signal)
+/**
+ * Adds a year range to a query string's parameters (params) the way every
+ * endpoint takes it: year_from and year_to, each only when set. years is
+ * null for all years (nothing added), or { from, to } where either may be
+ * null for an open end (the API fills it in from the data). Returns params.
+ */
+function addYears(params, years) {
+  if (years?.from != null) {
+    params.set('year_from', String(years.from))
+  }
+  if (years?.to != null) {
+    params.set('year_to', String(years.to))
+  }
+  return params
+}
+
+/**
+ * Fetches one species card, for a range of years if years is set (see
+ * addYears): the record count and the first and last year then count only
+ * those years, and the card lists in all_years the numbers that stay for
+ * all years. key can be an old merged key: the API then sends the kept
+ * key's card with merged_from set. A key with no card fails with an
+ * ApiError of kind 'rejected' and status 404. With no years the address
+ * is exactly as before (no "?").
+ */
+export function fetchSpecies(key, { signal, years = null } = {}) {
+  const query = addYears(new URLSearchParams(), years).toString()
+  return fetchJson(`/species/${encodeURIComponent(key)}${query ? `?${query}` : ''}`, signal)
 }
 
 // Fetches what the data is and where it comes from (/api/meta), including
@@ -167,12 +190,7 @@ export function fetchReserves({ signal } = {}) {
 // may be null for an open end (the API fills it in from the data).
 function mapParams(resolution, years) {
   const params = new URLSearchParams({ res: String(resolution) })
-  if (years?.from != null) {
-    params.set('year_from', String(years.from))
-  }
-  if (years?.to != null) {
-    params.set('year_to', String(years.to))
-  }
+  addYears(params, years)
   return params
 }
 
@@ -293,12 +311,7 @@ function cellQuery({ years = null, q = '', status = [], sort = null, species = n
     params.set('rank', rank.rank)
     addRankPath(params, rank)
   }
-  if (years?.from != null) {
-    params.set('year_from', String(years.from))
-  }
-  if (years?.to != null) {
-    params.set('year_to', String(years.to))
-  }
+  addYears(params, years)
   addListOptions(params, { q, status, sort })
   if (species) {
     params.set('species', species)
@@ -395,12 +408,7 @@ export function fetchRank(rank, { years = null, list = null, offset = 0, limit =
 // (rankExportUrl).
 function rankQuery(rank, { years = null, list = null } = {}) {
   const params = addRankPath(new URLSearchParams(), rank)
-  if (years?.from != null) {
-    params.set('year_from', String(years.from))
-  }
-  if (years?.to != null) {
-    params.set('year_to', String(years.to))
-  }
+  addYears(params, years)
   return addListOptions(params, list)
 }
 

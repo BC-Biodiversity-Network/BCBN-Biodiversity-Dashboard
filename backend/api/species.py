@@ -14,6 +14,17 @@ Where each part comes from:
         of the default group (bc_data, as the Datasets page shows by
         default) have a name linked to it
 
+Years: with no year range the card is exactly as stored. With one (years,
+checked by year_range in hexes.py, as for every other endpoint), the record
+count and the first and last year count only the records from those years,
+from species_year (each species' records per year, summed from
+species_hex.parquet when the API starts, see prepare_rank_cards in
+ranks.py; its totals are the card's own); records with no year are left out and counted
+(records_no_year_left_out). The rest has no per-year counts in the data, so
+it stays for all years, and the card lists those numbers in all_years: the
+number of GBIF datasets, the GBIF datasets with the most records, the
+records from merged keys and the extent.
+
 A key that was merged into another (listed in a card's merged_keys) gets
 the kept key's card, with merged_from saying which key was asked for.
 name.merged_names lists the merged keys whose Catalogue of Life name is not
@@ -215,14 +226,47 @@ def species_details(cursor, keys):
             for key, col_name, name_source, entries, statuses in rows}
 
 
+# The numbers of a card that stay for all years when a year range is asked
+# for, because the data has no per-year counts for them, as the card lists
+# them in all_years (a field of the card, "records.n_datasets" for one
+# inside records).
+ALL_YEARS_FIELDS = ["records.n_datasets", "records.merged_record_count", "top_datasets", "extent"]
+
+
+def records_in_years(cursor, card_key, years):
+    """Return one species' records for a year range (years, (from, to)) from
+    species_year (as the rank card counts them): {record_count, first_year, last_year} for the records with
+    a year in the range (first and last year None when there are none), and
+    records_no_year_left_out and records_outside_years, the records that
+    range leaves out (with no year, or with a year outside it)."""
+    low, high = years
+    count, first, last, no_year, outside = cursor.execute(
+        """SELECT coalesce(sum(records) FILTER (WHERE year BETWEEN ? AND ?), 0),
+                  min(year) FILTER (WHERE year BETWEEN ? AND ?),
+                  max(year) FILTER (WHERE year BETWEEN ? AND ?),
+                  coalesce(sum(records) FILTER (WHERE year IS NULL), 0),
+                  coalesce(sum(records) FILTER (
+                      WHERE year IS NOT NULL AND (year < ? OR year > ?)), 0)
+           FROM species_year
+           WHERE specieskey = ?""",
+        [low, high, low, high, low, high, low, high, card_key]).fetchone()
+    return {"record_count": int(count), "first_year": first, "last_year": last,
+            "records_no_year_left_out": int(no_year), "records_outside_years": int(outside)}
+
+
 # What a result shows for a key with no card (the API's checks make every
 # key in species_hex have one, so this is only a guard).
 NO_CARD = {"col_name": None, "name_source": None, "english_name": None, "statuses": []}
 
 
-def build_species_card(data, key):
+def build_species_card(data, key, years=None, year_from=None, year_to=None):
     """Return the species card for a requested key, or None if the key is
-    neither a card key nor a key merged into one. data is the ApiData."""
+    neither a card key nor a key merged into one. data is the ApiData.
+    years is the year range to count ((from, to), checked by year_range in
+    hexes.py), or None for all years, which gives the card exactly as
+    stored; year_from and year_to are the bounds as asked for (one may be
+    None), returned as they are, as the map's answer does (see the top of
+    this file)."""
     card_key, merged_from = resolve_key(key, data.merged_keys)
     cursor = data.cursor()
     row = read_species_row(cursor, card_key)
@@ -236,7 +280,7 @@ def build_species_card(data, key):
         "status_pulled_on": statuses["status_pulled_on"],
     }
 
-    return {
+    card = {
         "specieskey": row["specieskey"],
         "requested_key": key,
         "merged_from": merged_from,
@@ -273,3 +317,14 @@ def build_species_card(data, key):
         # datasets of its records, which are in records.n_datasets).
         "mentioned_in_datasets": mentioning_datasets(cursor, card_key),
     }
+    if years is None:
+        return card
+
+    # A year range: the record count and the first and last year count only
+    # those years; the numbers listed in all_years stay for all years.
+    card["records"].update(records_in_years(cursor, card_key, years))
+    card["year_from"] = year_from
+    card["year_to"] = year_to
+    card["years_counted"] = list(years)
+    card["all_years"] = list(ALL_YEARS_FIELDS)
+    return card

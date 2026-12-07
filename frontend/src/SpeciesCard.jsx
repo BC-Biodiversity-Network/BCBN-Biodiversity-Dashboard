@@ -5,9 +5,11 @@ import { BCSEE_LIST_HELP_URL, bcseeDefinition } from './bcseeDefinitions'
 import InfoTip from './InfoTip'
 import { ClassificationLine } from './RankCard'
 import OglBcStatement from './OglBcStatement'
+import { yearsKey, yearsLabel } from './yearRange'
 import { RANKS, speciesDatasetsSearch } from './route'
 import { BCSEE_URL, bcseeCitation, bcseeCitationEnd, citationDate, colRelease } from './sources'
 import { GBIF_COUNT_NOTE, gbifBcSearchUrl } from './gbifLinks'
+import { notCountedText } from './HexagonPanel'
 
 // The BCSEE values that are conservation statuses, each with its own chip
 // colour. Every other value (Not Reviewed, Unknown, Accidental, No Status,
@@ -51,37 +53,51 @@ function AuthorshipHelp({ name }) {
 // onOpenRank(rankRef) opens a rank of the classification line, and
 // rankHref(rankRef), if given, is the address each rank's link points to,
 // built by the page with the same function as the address onOpenRank goes
-// to (without it, the rank's plain address; see ClassificationLine).
+// to (without it, the rank's plain address; see ClassificationLine). years
+// is the map's year range ({ from, to }, or null for all years): the card
+// asks for it, so its record numbers count only those years, as the map
+// does (see RecordsSection).
 export default function SpeciesCard({
-  requestedKey, meta, onClose, onLoaded, onOpenDatasets, onOpenRank = () => {}, rankHref,
+  requestedKey, meta, onClose, onLoaded, onOpenDatasets, onOpenRank = () => {}, rankHref, years = null,
 }) {
-  // The card as { key, card } once it arrives, or { key, error } if it fails.
-  // Keeping the key with it means a card is only ever shown for the species
-  // that was asked for, never a previous one.
+  // The card as { request, key, card } once it arrives, or { request, key,
+  // error } if it fails; request is the species and the years asked for.
+  // Keeping them with it means a card is only ever shown for the species
+  // that was asked for, never a previous one, and its record numbers only
+  // for the years asked for.
   const [loaded, setLoaded] = useState(null)
+  const request = JSON.stringify([requestedKey, yearsKey(years)])
 
-  // Fetches the card whenever a different species is asked for, and cancels
-  // the request for the previous one if it has not arrived yet.
+  // Fetches the card whenever a different species or year range is asked
+  // for, and cancels the request for the previous one if it has not
+  // arrived yet.
   useEffect(() => {
     const controller = new AbortController()
-    fetchSpecies(requestedKey, { signal: controller.signal })
+    fetchSpecies(requestedKey, { signal: controller.signal, years })
       .then((card) => {
-        setLoaded({ key: requestedKey, card })
+        setLoaded({ request, key: requestedKey, card })
         onLoaded?.(card)
       })
       .catch((error) => {
         if (error.name !== 'AbortError') {
           console.error(error)
-          setLoaded({ key: requestedKey, error })
+          setLoaded({ request, key: requestedKey, error })
         }
       })
     return () => controller.abort()
-  }, [requestedKey])
+    // request holds the species and the years, all the fetch depends on.
+  }, [request])
 
-  const current = loaded?.key === requestedKey ? loaded : null
+  const loadedHere = loaded?.request === request ? loaded : null
+  // While another year range loads for the same species, the card stays
+  // (its name, photo and status do not depend on the years), but its
+  // records section says it is loading rather than show the old numbers.
+  const sameSpecies = loaded?.key === requestedKey && loaded.card ? loaded : null
+  const current = loadedHere ?? sameSpecies
+  const recordsLoading = !loadedHere
 
   return (
-    <aside className="species-card" aria-label="Species card" aria-busy={!current}>
+    <aside className="species-card" aria-label="Species card" aria-busy={recordsLoading}>
       <button type="button" className="card-close" onClick={onClose}
         aria-label="Close the species card and return to the overview">
         ×
@@ -90,7 +106,7 @@ export default function SpeciesCard({
       {current?.error && <CardError error={current.error} requestedKey={requestedKey} />}
       {current?.card && (
         <CardBody card={current.card} meta={meta} onOpenDatasets={onOpenDatasets} onOpenRank={onOpenRank}
-          rankHref={rankHref} />
+          rankHref={rankHref} recordsLoading={recordsLoading} />
       )}
     </aside>
   )
@@ -109,7 +125,9 @@ function CardError({ error, requestedKey }) {
 }
 
 // Everything on a loaded card, top to bottom (rankHref: see SpeciesCard).
-function CardBody({ card, meta, onOpenDatasets, onOpenRank, rankHref }) {
+// recordsLoading is true while the card for a new year range loads (see
+// RecordsSection).
+function CardBody({ card, meta, onOpenDatasets, onOpenRank, rankHref, recordsLoading = false }) {
   return (
     <>
       <CardTitle card={card} onOpenRank={onOpenRank} rankHref={rankHref} />
@@ -117,7 +135,7 @@ function CardBody({ card, meta, onOpenDatasets, onOpenRank, rankHref }) {
       <SpeciesImage image={card.image} name={card.name.col_name} />
       <BcseeSection bcsee={card.bcsee} />
       <DatasetsLine card={card} onOpen={onOpenDatasets} />
-      <RecordsSection card={card} />
+      <RecordsSection card={card} loading={recordsLoading} />
       <SourcesSection card={card} meta={meta} />
     </>
   )
@@ -425,6 +443,27 @@ function ScopeLine({ entry, scope }) {
   )
 }
 
+/**
+ * " (all years)" after a number of the card that stays for all years while
+ * a year range is set (field, as the API names it in all_years, such as
+ * "records.n_datasets"), or "" when the card has no year range or the
+ * number follows it.
+ */
+export function allYearsMark(card, field) {
+  return card.all_years?.includes(field) ? ' (all years)' : ''
+}
+
+/**
+ * The line at the top of the records section when a year range is set,
+ * worded like the rank card's, or null for all years.
+ */
+export function cardYearsText(card) {
+  return card.years_counted
+    ? `Record numbers on this card count only the records from ${yearsLabel(card.years_counted)}, as on the map; `
+      + 'dataset numbers are for all years.'
+    : null
+}
+
 // The sentence about records with no date, or nothing when there are none.
 export function noDateSentence(count) {
   if (!count) {
@@ -461,7 +500,8 @@ function MergedRecordsNote({ card }) {
   const count = (
     <>
       Includes {records.merged_record_count.toLocaleString()}{' '}
-      {records.merged_record_count === 1 ? 'record' : 'records'} filed under{' '}
+      {records.merged_record_count === 1 ? 'record' : 'records'}
+      {allYearsMark(card, 'records.merged_record_count')} filed under{' '}
     </>
   )
   const keys = `${sameName.length === 1 ? 'key' : 'keys'} ${sameName.join(', ')}`
@@ -496,27 +536,45 @@ function MergedRecordsNote({ card }) {
 // The records section: how many, over which years, from how many datasets,
 // how many have no date, and the GBIF datasets with the most records of the
 // species. Says how many records came from keys merged into this one, and
-// links to all of the species' BC records on GBIF (see BcRecordsOnGbif).
+// links to the species' BC records on GBIF (see BcRecordsOnGbif).
 // The GBIF download the records were counted from is cited in the Sources
-// section, so it is not repeated here.
-function RecordsSection({ card }) {
+// section, so it is not repeated here. With a year range (the card's
+// years_counted), the record count and the years count only those years,
+// a line at the top says so, records with no date are said not to be
+// counted, and the numbers the API lists in all_years get "(all years)".
+// While the card for a new year range loads (loading), only the heading
+// and a loading line, never the old numbers.
+function RecordsSection({ card, loading = false }) {
   const { records } = card
+  if (loading) {
+    return (
+      <section className="card-section" aria-label="Records">
+        <h3>Records in BC</h3>
+        <p className="card-message">Loading the records for these years...</p>
+      </section>
+    )
+  }
   const years = records.first_year === null ? '' : `, ${records.first_year} to ${records.last_year}`
-  const noDate = noDateSentence(records.records_no_year)
+  const noDate = card.years_counted
+    ? notCountedText(records.records_no_year_left_out)
+    : noDateSentence(records.records_no_year)
+  const yearsLine = cardYearsText(card)
   return (
     <section className="card-section" aria-label="Records">
       <h3>Records in BC</h3>
+      {yearsLine && <p className="rank-years">{yearsLine}</p>}
       <p>
         <strong>{records.record_count.toLocaleString()}</strong>{' '}
         {records.record_count === 1 ? 'record' : 'records'}{years}, from{' '}
-        {records.n_datasets.toLocaleString()} GBIF {records.n_datasets === 1 ? 'dataset' : 'datasets'}.
+        {records.n_datasets.toLocaleString()} GBIF {records.n_datasets === 1 ? 'dataset' : 'datasets'}
+        {allYearsMark(card, 'records.n_datasets')}.
         {noDate && ` ${noDate}`}
       </p>
       {records.merged_keys.length > 0 && <MergedRecordsNote card={card} />}
       <BcRecordsOnGbif card={card} />
       {card.top_datasets.length > 0 && (
         <>
-          <h4>GBIF datasets with the most records of this species</h4>
+          <h4>GBIF datasets with the most records of this species{allYearsMark(card, 'top_datasets')}</h4>
           <ul className="card-datasets">
             {card.top_datasets.map((dataset) => (
               <li key={dataset.datasetkey}>
@@ -534,18 +592,21 @@ function RecordsSection({ card }) {
   )
 }
 
-// The link to every BC record of the species on GBIF, in a new tab: a GBIF
+// The link to the species' BC records on GBIF, in a new tab: a GBIF
 // search for the card's own key and every key merged into it (the same
 // keys the hexagon panel's link uses), inside the polygon our GBIF
-// download used, every year. Under it, the same note as the hexagon
-// panel's: GBIF's count is its current one, without our cleaning.
+// download used, every year, or the card's year range when it has one
+// (years_counted, as the hexagon panel's link carries its years), which
+// the link then names. Under it, the same note as the hexagon panel's:
+// GBIF's count is its current one, without our cleaning.
 function BcRecordsOnGbif({ card }) {
   const keys = [card.specieskey, ...card.records.merged_keys]
+  const years = card.years_counted ?? null
   return (
     <>
       <p className="card-gbif-link">
-        <a href={gbifBcSearchUrl({ keys })} target="_blank" rel="noopener noreferrer">
-          See this species&apos; BC records on GBIF
+        <a href={gbifBcSearchUrl({ keys, years })} target="_blank" rel="noopener noreferrer">
+          See this species&apos; BC records {years ? `from ${yearsLabel(years)} ` : ''}on GBIF
         </a>
       </p>
       <p className="card-gbif-note">{GBIF_COUNT_NOTE}</p>

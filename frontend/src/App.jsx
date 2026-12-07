@@ -772,6 +772,7 @@ export default function App({
             <div className="card-holder" hidden={Boolean(addressCell)}>
               <SpeciesCard
                 requestedKey={species.key}
+                years={years}
                 meta={meta}
                 onClose={closeCard}
                 onLoaded={cardLoaded}

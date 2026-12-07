@@ -148,7 +148,7 @@ from api.datasets import (DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, DatasetsRequestError
                           list_datasets, prepare_datasets)
 from api.db import open_data
 from api.export import csv_file, export_area, export_datasets, export_date, export_hexagon, export_rank
-from api.hexes import HexesRequestError, species_hexes
+from api.hexes import HexesRequestError, species_hexes, year_range
 from api.ranks import DEFAULT_PAGE_SIZE as RANK_PAGE_SIZE
 from api.ranks import MAX_PAGE_SIZE as RANK_MAX_PAGE_SIZE
 from api.ranks import RANKS, RankRequestError, UnknownRank, prepare_rank_cards, rank_card, rank_hexes
@@ -274,11 +274,19 @@ def create_app(settings=None):
         return Response(content=request.app.state.data.reserves.layer, media_type="application/json")
 
     @app.get("/api/species/{key}")
-    def species(key: str, request: Request):
+    def species(key: str, request: Request, year_from: int | None = None, year_to: int | None = None):
         """Return the species card for key, following a merged key to the
         key it was merged into. A species with no records in BC has no
-        card, even if BCSEE lists it, so it also gives 404."""
-        card = build_species_card(request.app.state.data, key)
+        card, even if BCSEE lists it, so it also gives 404. year_from and
+        year_to, as for the map (checked by the same year_range, a bad
+        range giving 400), make the record count and the first and last
+        year count only those years (see species.py)."""
+        data = request.app.state.data
+        try:
+            years = year_range(year_from, year_to, data.meta["first_year"], data.meta["last_year"])
+        except HexesRequestError as error:
+            raise HTTPException(status_code=400, detail=str(error))
+        card = build_species_card(data, key, years, year_from, year_to)
         if card is None:
             raise unknown_key(key)
         return card

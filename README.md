@@ -2347,8 +2347,16 @@ date were left out. The range is in the address (`year_from` and
 `year_to`, an open end left out), so a shared link or Back shows the same
 years; it stays when a card, a rank or a hexagon is opened or closed, and
 changing it replaces the address entry rather than adding one, like the
-species list options. The hexagon panel and the rank card follow it; the
-species card does not yet (its numbers are for all years).
+species list options. The hexagon panel, the rank card and the species
+card follow it. The species card (`GET /api/species/{key}` with the same
+`year_from` and `year_to`, counted from the same per-year table as the
+rank card, `species_year`, summed from `species_hex.parquet`) then counts
+its records and its first and last year for those years only, says that
+records with no date are not counted, and its GBIF link searches those
+years. The numbers the data has no per-year counts for (the GBIF datasets,
+the GBIF datasets with the most records, the records from merged keys)
+stay for all years: the API lists them in `all_years` and the card marks
+them "(all years)". With no range the card is exactly as before.
 The colour bins stay fixed, so maps for different years can be compared.
 
 A note under the year boxes says the most recent years are incomplete,

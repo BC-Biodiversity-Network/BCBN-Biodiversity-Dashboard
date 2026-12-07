@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { gbifBcSearchUrl } from './gbifLinks'
 import SpeciesCard, { entryScope, noDateSentence, scopeSummary } from './SpeciesCard'
 
 // The BC polygon file the species card's GBIF link must carry unchanged
@@ -666,5 +667,119 @@ describe("the species card's rank links", () => {
     expect(screen.getByRole('link', { name: 'Class Aves' }).getAttribute('href')).toBe(`?rank=class&class=Aves${VIEW}`)
     expect(screen.getByRole('link', { name: 'Genus Turdus' }).getAttribute('href'))
       .toBe(`?rank=genus&genus=Turdus${VIEW}`)
+  })
+})
+
+describe('the species card and the year range', () => {
+  // The robin's card as the API sends it for 2000 to 2026: the record count
+  // and years for those years only, the records with no date left out, and
+  // the numbers that stay for all years listed.
+  function rangedCard(overrides = {}) {
+    const card = makeCard({
+      records: { record_count: 128289, records_no_year: 18, first_year: 2000, last_year: 2026, n_datasets: 41,
+                 merged_keys: ['OLD1'], merged_record_count: 670, records_no_year_left_out: 18,
+                 records_outside_years: 836494 },
+      year_from: 2000, year_to: 2026, years_counted: [2000, 2026],
+      all_years: ['records.n_datasets', 'records.merged_record_count', 'top_datasets', 'extent'],
+      ...overrides,
+    })
+    return card
+  }
+
+  // A pretend fetch answering each card request with answerFor(url), and
+  // the addresses asked for.
+  function stubCards(answerFor) {
+    const fetchMock = vi.fn(async (url) => {
+      const body = answerFor(url)
+      return { ok: true, status: 200, json: async () => body }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return () => fetchMock.mock.calls.map(([url]) => url)
+  }
+
+  // The card for the robin, at years (null for all years).
+  function renderCard(years) {
+    return render(<SpeciesCard requestedKey="59PMB" meta={META} onClose={vi.fn()} years={years} />)
+  }
+
+  // The records section's text.
+  function recordsText() {
+    return screen.getByRole('region', { name: 'Records' }).textContent
+  }
+
+  it('asks for the year range, and for nothing more with all years', async () => {
+    const urls = stubCards((url) => (url.includes('year_from') ? rangedCard() : makeCard()))
+    renderCard({ from: 2000, to: 2026 })
+    await screen.findByRole('heading', { level: 2 })
+    cleanup()
+    renderCard(null)
+    await screen.findByRole('heading', { level: 2 })
+    expect(urls()).toEqual(['/api/species/59PMB?year_from=2000&year_to=2026', '/api/species/59PMB'])
+  })
+
+  it('asks again when the range changes, never showing the old numbers meanwhile', async () => {
+    let answer
+    const urls = stubCards((url) => (url.includes('year_from') ? new Promise((resolve) => {
+      answer = () => resolve(rangedCard())
+    }) : makeCard()))
+    const { rerender } = renderCard(null)
+    await screen.findByText('964,801')
+    rerender(<SpeciesCard requestedKey="59PMB" meta={META} onClose={vi.fn()} years={{ from: 2000, to: 2026 }} />)
+    // The name and the photo stay; the records say they are loading.
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Turdus migratorius')
+    expect(recordsText()).toBe('Records in BCLoading the records for these years...')
+    expect(screen.queryByText('964,801')).toBeNull()
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    await act(async () => answer())
+    expect(await screen.findByText('128,289')).toBeTruthy()
+    expect(urls()).toEqual(['/api/species/59PMB', '/api/species/59PMB?year_from=2000&year_to=2026'])
+  })
+
+  it('says which years the records count and marks the numbers for all years, only with a range', async () => {
+    stubCards(() => rangedCard())
+    renderCard({ from: 2000, to: 2026 })
+    await screen.findByText('128,289')
+    const section = screen.getByRole('region', { name: 'Records' })
+    expect(section.querySelector('.rank-years').textContent).toBe('Record numbers on this card count only the '
+      + 'records from 2000 to 2026, as on the map; dataset numbers are for all years.')
+    expect(section.querySelector('p:not(.rank-years)').textContent).toBe('128,289 records, 2000 to 2026, from 41 '
+      + 'GBIF datasets (all years). 18 records with no date are not counted.')
+    expect(screen.getByRole('heading', { name: 'GBIF datasets with the most records of this species (all years)' }))
+      .toBeTruthy()
+    expect(section.querySelector('.card-note').textContent).toMatch(/^Includes 670 records \(all years\) filed under/)
+  })
+
+  it('says nothing about years and marks nothing with all years, as before', async () => {
+    stubCards(() => makeCard({ records: { ...makeCard().records, merged_keys: ['OLD1'], merged_record_count: 670 } }))
+    renderCard(null)
+    await screen.findByText('964,801')
+    const section = screen.getByRole('region', { name: 'Records' })
+    expect(section.querySelector('.rank-years')).toBeNull()
+    expect(recordsText()).not.toContain('all years')
+    expect(section.querySelector('p').textContent).toBe('964,801 records, 1861 to 2026, from 41 GBIF datasets. '
+      + '18 of these records have no date.')
+    expect(screen.getByRole('heading', { name: 'GBIF datasets with the most records of this species' })).toBeTruthy()
+    expect(section.querySelector('.card-note').textContent).toMatch(/^Includes 670 records filed under/)
+    const link = screen.getByRole('link', { name: "See this species' BC records on GBIF" })
+    expect(new URL(link.href).searchParams.has('year')).toBe(false)
+  })
+
+  it("carries the years in the GBIF link, and names them", async () => {
+    stubCards(() => rangedCard())
+    renderCard({ from: 2000, to: 2026 })
+    await screen.findByText('128,289')
+    const link = screen.getByRole('link', { name: "See this species' BC records from 2000 to 2026 on GBIF" })
+    expect(link.href).toBe(gbifBcSearchUrl({ keys: ['59PMB', 'OLD1'], years: [2000, 2026] }))
+    expect(new URL(link.href).searchParams.get('year')).toBe('2000,2026')
+  })
+
+  it('says "No date" records are not counted in the singular too, and gives no years with no records', async () => {
+    stubCards(() => rangedCard({ records: { ...rangedCard().records, record_count: 0, first_year: null,
+      last_year: null, records_no_year_left_out: 1 } }))
+    renderCard({ from: 2000, to: 2026 })
+    await screen.findByText('0')
+    const section = screen.getByRole('region', { name: 'Records' })
+    expect(section.querySelector('p:not(.rank-years)').textContent).toBe('0 records, from 41 GBIF datasets '
+      + '(all years). 1 record with no date is not counted.')
   })
 })

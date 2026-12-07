@@ -76,12 +76,15 @@ export function gbifLeftOutNote({ place, rank = null, list = null }) {
   return `GBIF shows every species in the ${place}: the link leaves out this list's ${named}.`
 }
 
-// The address of a GBIF occurrence search for some species keys (a card's
-// own key and every key merged into it) anywhere in BC: inside the polygon
-// our GBIF download used, PRESENT records only, every year. The same
-// parameters as the hexagon's link, with BC's boundary as the geometry.
-export function gbifBcSearchUrl({ keys }) {
-  return gbifSearchUrl({ keys, geometry: BC_BOUNDARY_WKT })
+/**
+ * The address of a GBIF occurrence search for some species keys (a card's
+ * own key and every key merged into it) anywhere in BC: inside the polygon
+ * our GBIF download used, PRESENT records only, every year, or the years
+ * ([from, to]) when given. The same parameters as the hexagon's link, with
+ * BC's boundary as the geometry.
+ */
+export function gbifBcSearchUrl({ keys, years = null }) {
+  return gbifSearchUrl({ keys, geometry: BC_BOUNDARY_WKT, years })
 }
 
 // The note under the area panel's GBIF link for an area of one box: the

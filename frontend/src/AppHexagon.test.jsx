@@ -1842,3 +1842,13 @@ describe('every link points to the page a plain click opens', () => {
       .toBe('?rank=family&kingdom=Animalia&phylum=Chordata&class=Aves&order=Passeriformes&family=Turdidae')
   })
 })
+
+describe('the species card and the year range', () => {
+  it("gives the card the map's year range, and none for all years", async () => {
+    await openAt('?species=59PMB&year_from=2000&year_to=2010')
+    expect(seen.card.years).toEqual({ from: 2000, to: 2010 })
+    cleanup()
+    await openAt('?species=59PMB')
+    expect(seen.card.years).toBeNull()
+  })
+})

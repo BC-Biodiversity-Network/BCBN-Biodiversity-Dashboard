@@ -683,6 +683,11 @@ export default function HexMap({
   // hexagons are used to move the map; no coordinates are shown anywhere.
   // While a hexagon's panel is open the map stays on the hexagon instead
   // (the species counts as moved to, so closing the panel does not jump).
+  // While an area is shown (selectedArea) the map stays where it is, with
+  // the area in view (Lucia, 2026-12-06): the visitor is looking at that
+  // area, whether the species came from the area's list, the search box or
+  // a link with an area (which handleLoad fits to the area). The species
+  // counts as moved to then too, so clearing the area later does not jump.
   useEffect(() => {
     const map = mapRef.current
     if (!species || !speciesData || speciesData.rows.length === 0 || !map
@@ -690,7 +695,7 @@ export default function HexMap({
       return
     }
     fittedFor.current = species.id
-    if (selectedCell) {
+    if (selectedCell || selectedArea) {
       return
     }
     const container = map.getContainer()
@@ -699,7 +704,7 @@ export default function HexMap({
       maxZoom: FIT_MAX_ZOOM,
       duration: 900,
     })
-  }, [species, speciesData, selectedCell])
+  }, [species, speciesData, selectedCell, selectedArea])
 
   // Moves the map to a newly opened rank once its first hexagons arrive, the
   // same way as for a species (and not while a hexagon's panel is open).

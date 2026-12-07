@@ -230,6 +230,55 @@ describe('the species map', () => {
     expect(mapState.fitBounds).toHaveBeenCalledTimes(2)
   })
 
+  describe('with an area shown', () => {
+    // A box near Kamloops at about 7 km, and the robin's hexagon far away
+    // to the north west, so a move to the species would leave the area.
+    const KAMLOOPS_AREA = { shapes: [boxShapeOf({ west: -120.6, south: 50.55, east: -120.1, north: 50.8 })], res: 6,
+      cells: [] }
+
+    it('does not move the map to a species opened over it, from a list or the search box', async () => {
+      stubHexes(() => ({ body: hexes('59PMB', 6, ['8628c9b47ffffff'], [3]) }))
+      const { rerender } = render(<HexMap overview={OVERVIEW} species={null} selectedArea={KAMLOOPS_AREA} />)
+      act(() => mapState.onLoad())
+      mapState.fitBounds = vi.fn()
+      // A species opened from the area's list.
+      rerender(<HexMap overview={OVERVIEW} species={ROBIN} selectedArea={KAMLOOPS_AREA} />)
+      await settle()
+      expect(mapState.fitBounds).not.toHaveBeenCalled()
+      // Another species picked in the search box (a new pick, a new id).
+      rerender(<HexMap overview={OVERVIEW} species={{ key: 'CCCC', name: 'Bombus vosnesenskii', id: 2 }}
+        selectedArea={KAMLOOPS_AREA} />)
+      await settle()
+      expect(mapState.fitBounds).not.toHaveBeenCalled()
+      // Clearing the area afterwards does not jump to the species either.
+      rerender(<HexMap overview={OVERVIEW} species={{ key: 'CCCC', name: 'Bombus vosnesenskii', id: 2 }} />)
+      await settle()
+      expect(mapState.fitBounds).not.toHaveBeenCalled()
+    })
+
+    it('fits a fresh link with a species and an area to the area, not to the species', async () => {
+      stubHexes(() => ({ body: hexes('59PMB', 6, ['8628c9b47ffffff'], [3]) }))
+      render(<HexMap overview={OVERVIEW} species={ROBIN} selectedArea={KAMLOOPS_AREA} />)
+      act(() => mapState.onLoad())
+      await settle()
+      expect(mapState.fitBounds).toHaveBeenCalledTimes(1)
+      const [bounds, options] = mapState.fitBounds.mock.calls[0]
+      expect(bounds).toEqual(shapesBounds(KAMLOOPS_AREA.shapes))
+      expect(options.duration).toBe(0)
+    })
+
+    it('still moves the map to a species opened with no area', async () => {
+      stubHexes(() => ({ body: hexes('59PMB', 4, ['8428c9bffffffff'], [3]) }))
+      const { rerender } = render(<HexMap overview={OVERVIEW} species={null} />)
+      act(() => mapState.onLoad())
+      mapState.fitBounds = vi.fn()
+      rerender(<HexMap overview={OVERVIEW} species={ROBIN} />)
+      await settle()
+      expect(mapState.fitBounds).toHaveBeenCalledTimes(1)
+      expect(mapState.fitBounds.mock.calls[0][1]).toMatchObject({ maxZoom: 8, duration: 900 })
+    })
+  })
+
   it('works with an old merged key', async () => {
     const urls = stubHexes(() => ({ body: hexes('79DVG', 4, ['8428c9bffffffff'], [714]) }))
     render(<HexMap overview={OVERVIEW} species={{ key: 'VM8MB', name: 'Salix scouleriana', id: 1 }} />)

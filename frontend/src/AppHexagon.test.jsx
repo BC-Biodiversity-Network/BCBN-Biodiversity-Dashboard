@@ -1785,6 +1785,16 @@ describe('an area of interest', () => {
       expect(seen.map.onAreaBack).toBeNull()
     })
 
+    it('fits the map to the area "Previous area" brings back on a species map, as on the overview', async () => {
+      await openAt('?species=CCCC')
+      await drawBoxAndWait(KAMLOOPS, `?species=CCCC&area=${KAMLOOPS_TEXT}`)
+      await drawBoxAndWait(PRINCE_GEORGE, `?species=CCCC&area=${PRINCE_GEORGE_TEXT}`)
+      expect(seen.map.fitArea).toBeNull()
+      await pressMapButton('Back', `?species=CCCC&area=${KAMLOOPS_TEXT}`)
+      expect(areaTextOfShapes(seen.map.fitArea.shapes)).toBe(KAMLOOPS_TEXT)
+      expect(seen.map.species.key).toBe('CCCC')
+    })
+
     it('goes to the list of every species in the area with "Show all species in this area", its link the same', async () => {
       await openAt(`?species=CCCC&area=${KAMLOOPS_TEXT}&${VIEW}`)
       const href = seen.area.showAllHref

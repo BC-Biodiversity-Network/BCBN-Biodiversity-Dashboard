@@ -56,7 +56,8 @@ export const OGL_CANADA_URL = 'https://open.canada.ca/en/open-government-licence
 // page of its text found in the November 2026 licence and source checks:
 // Canada's own page, the PDF Prince George's records link to, Port Moody's
 // terms of use, and Surrey's licence page on its ArcGIS open data site.
-// Squamish is named without a link (Lucia's decision, November 2026).
+// Squamish's was found on 6 December 2026: the Terms of Use page of the
+// District of Squamish Open Data Hub.
 export const DATASETS_OGL_LICENCES = [
   { name: 'Open Government Licence – British Columbia', url: OGL_BC_URL },
   { name: 'Open Government Licence – Canada', url: OGL_CANADA_URL },
@@ -65,7 +66,7 @@ export const DATASETS_OGL_LICENCES = [
     url: 'https://pgmap.princegeorge.ca/opendata/CityofPrinceGeorge_Open_Government_License_Open_Data.pdf',
   },
   { name: 'Open Government Licence – Port Moody', url: 'https://www.portmoody.ca/opendatatou' },
-  { name: 'Open Government Licence – Squamish', url: null },
+  { name: 'Open Government Licence – Squamish', url: 'https://data.squamish.ca/pages/terms-of-use' },
   {
     name: 'Open Government License – City of Surrey',
     url: 'https://opendata-surrey.hub.arcgis.com/pages/55089a19491a4fe59a41e059fd8af708',

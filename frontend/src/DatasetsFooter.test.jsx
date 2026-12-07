@@ -57,7 +57,7 @@ describe('the Datasets page footer', () => {
     vi.restoreAllMocks()
   })
 
-  it('gives the attribution the Open Government Licences ask for, each linked but Squamish', async () => {
+  it('gives the attribution the Open Government Licences ask for, each linked to its text', async () => {
     stubMeta()
     const text = await footerText()
     expect(text).toContain('harvested 18 November 2026. Contains information licensed under the Open Government '
@@ -71,12 +71,12 @@ describe('the Datasets page footer', () => {
       'Open Government License – City of Prince George':
         'https://pgmap.princegeorge.ca/opendata/CityofPrinceGeorge_Open_Government_License_Open_Data.pdf',
       'Open Government Licence – Port Moody': 'https://www.portmoody.ca/opendatatou',
+      'Open Government Licence – Squamish': 'https://data.squamish.ca/pages/terms-of-use',
       'Open Government License – City of Surrey':
         'https://opendata-surrey.hub.arcgis.com/pages/55089a19491a4fe59a41e059fd8af708',
     }
     for (const [name, url] of Object.entries(links)) {
       expect(screen.getByRole('link', { name }).href).toBe(url)
     }
-    expect(screen.queryByRole('link', { name: 'Open Government Licence – Squamish' })).toBeNull()
   })
 })

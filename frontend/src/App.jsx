@@ -398,16 +398,19 @@ export default function App({
     }
   }
 
-  // Moves to the area made of shapes (at the hexagon size picked, res, or
-  // Auto, res null; no shapes for no area) as a new address entry, so the
-  // browser's back button undoes it, keeping a rank map's rank, the area
-  // list's order and statuses and the map's view settings (years, the
-  // reserve layer's switch), and closing an open hexagon panel. navigate
-  // records the area's place in the history (see withAreaHistory in
-  // route.js), so "Clear area" can still take the whole area out of it.
+  /**
+   * Moves to the area made of shapes (at the hexagon size picked, res, or
+   * Auto, res null; no shapes for no area) as a new address entry, so the
+   * browser's back button undoes it, keeping a single species' map (its
+   * species), a rank map's rank, the area list's order and statuses and the
+   * map's view settings (years, the reserve layer's switch), and closing an
+   * open hexagon panel. navigate records the area's place in the history
+   * (see withAreaHistory in route.js), so "Clear area" can still take the
+   * whole area out of it.
+   */
   function moveToShapes(shapes, res) {
     navigate(mapSearch({
-      rank: addressRank, rankList: addressRankList, area: shapes.length ? { shapes, res } : null,
+      species: addressKey, rank: addressRank, rankList: addressRankList, area: shapes.length ? { shapes, res } : null,
       areaList: keptListChoices(addressAreaList), ...view,
     }))
   }
@@ -508,7 +511,7 @@ export default function App({
   // How many entries the area panel's "Previous area" goes back (see
   // areaBackSteps in route.js), or null when there is no earlier area that
   // is not empty to go back to, which greys the button out.
-  const areaBack = shownArea ? areaBackSteps(historyState()) : null
+  const areaBack = shownArea ? areaBackSteps(historyState(), addressKey) : null
 
   /**
    * The area panel's "Previous area": goes back in the history to the
@@ -541,20 +544,27 @@ export default function App({
     navigateTo(move.search, { back: move.back, replace: move.replace, state: move.state })
   }
 
-  // Closes the area panel (its x) or opens it again (the map's "Show
-  // area"), keeping the area on the map, in place of the current entry.
+  /**
+   * Closes the area panel (its x) or opens it again (the map's "Show
+   * area"), keeping the area on the map, and the species' map, rank or
+   * hexagon panel under it, in place of the current entry.
+   */
   function setAreaPanelOpen(open) {
     navigate(mapSearch({
-      rank: addressRank, rankList: addressRankList, cell: addressCell, cellList: addressCellList,
-      ...keepArea, areaPanelOpen: open, ...view,
+      species: addressKey, rank: addressRank, rankList: addressRankList, cell: addressCell,
+      cellList: addressCellList, ...keepArea, areaPanelOpen: open, ...view,
     }), { replace: true, state: historyState() })
   }
 
-  // Changes the options of the area panel's list (name filter, order, BC
-  // statuses, page), in place of the current entry.
+  /**
+   * Changes the options of the area panel's list (name filter, order, BC
+   * statuses, page), in place of the current entry, keeping the species'
+   * map or rank it is on.
+   */
   function changeAreaList(list) {
-    navigate(mapSearch({ rank: addressRank, rankList: addressRankList, ...keepArea, areaList: list, ...view }),
-      { replace: true, state: historyState() })
+    navigate(mapSearch({
+      species: addressKey, rank: addressRank, rankList: addressRankList, ...keepArea, areaList: list, ...view,
+    }), { replace: true, state: historyState() })
   }
 
   // The addresses the links in the panels and cards lead to. Each link's

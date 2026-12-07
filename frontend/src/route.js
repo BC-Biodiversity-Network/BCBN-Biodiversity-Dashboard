@@ -178,8 +178,15 @@ function withoutCell(search) {
 //               out when there is no earlier area to go back to: the area
 //               came with the page (a shared link) and has not changed, or
 //               it is the first area after none (going back would only show
-//               no area, which "Clear area" already does).
-const AREA_HISTORY_KEYS = ['areaDepth', 'areaBefore', 'areaSince']
+//               no area, which "Clear area" already does);
+//   areaSinceSpecies  the species key of the entry "Previous area" would go
+//               back to (the entry just before the area's last change), or
+//               '' when that entry shows no species: recorded with
+//               areaSince, so "Previous area" is offered only when going
+//               back stays on the same species, or on no species, as now
+//               (see areaBackSteps). Left out with areaSince; an entry from
+//               before it was recorded counts as ''.
+const AREA_HISTORY_KEYS = ['areaDepth', 'areaBefore', 'areaSince', 'areaSinceSpecies']
 
 // A history state without the area's place in it: null when nothing else is
 // left.
@@ -221,6 +228,9 @@ export function areaKey(search) {
 //     one; left out for the first area after none, when the current entry
 //     has none (the area came with the page), or when the area changed in
 //     place.
+//   - areaSinceSpecies: with areaSince 0, the species the current entry
+//     shows (the entry "Previous area" will go back to; '' for none); kept
+//     along with areaSince, whatever species later entries show.
 export function withAreaHistory(state, { target, replace, currentSearch, currentState }) {
   const own = withoutAreaHistory(state)
   if (!readArea(target)) {
@@ -241,9 +251,11 @@ export function withAreaHistory(state, { target, replace, currentSearch, current
     if (areaKey(target) !== areaKey(currentSearch)) {
       if (!replace) {
         place.areaSince = 0
+        place.areaSinceSpecies = readSpeciesKey(currentSearch) ?? ''
       }
     } else if (since !== undefined) {
       place.areaSince = replace ? since : since + 1
+      place.areaSinceSpecies = currentState.areaSinceSpecies ?? ''
     }
   }
   return { ...own, ...place }
@@ -257,10 +269,21 @@ export function withAreaHistory(state, { target, replace, currentSearch, current
  * an area that is not empty. null when there is no such area (no area yet,
  * the first area after none, or an area from a shared link not changed
  * since), so the button is greyed out.
+ *
+ * The species is part of the area's context (Lucia, 2026-12-06): going back
+ * must show the same species as now (species, the current address's
+ * species key, or null for none), never take the visitor off a species' map
+ * or onto one. So when the entry it would go back to shows another species
+ * (areaSinceSpecies), it is null too: after switching species the button is
+ * greyed out until the area changes on that species' map. Without a species
+ * on either side this is exactly as before.
  */
-export function areaBackSteps(currentState) {
+export function areaBackSteps(currentState, species = null) {
   const since = currentState?.areaSince
-  return since === undefined ? null : since + 1
+  if (since === undefined || (currentState.areaSinceSpecies ?? '') !== (species ?? '')) {
+    return null
+  }
+  return since + 1
 }
 
 // How "Clear area" moves through the history, so that no entry is left

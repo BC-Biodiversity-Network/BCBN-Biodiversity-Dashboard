@@ -225,7 +225,7 @@ describe("an area's place in the history", () => {
       { target: `?cell=${CELL}&${AREA.slice(1)}`, replace: false, currentSearch: AREA, currentState: drawn }))).toBeNull()
     // 4. A new area in place of the first: one step back, to it.
     const replaced = withAreaHistory(null, { target: OTHER, replace: false, currentSearch: AREA, currentState: drawn })
-    expect(replaced).toEqual({ areaDepth: 1, areaBefore: '', areaSince: 0 })
+    expect(replaced).toEqual({ areaDepth: 1, areaBefore: '', areaSince: 0, areaSinceSpecies: '' })
     expect(areaBackSteps(replaced)).toBe(1)
     // Back at the first area its own state is drawn's again: greyed out.
     expect(areaBackSteps(drawn)).toBeNull()
@@ -247,6 +247,48 @@ describe("an area's place in the history", () => {
     expect(areaBackSteps(shared)).toBeNull()
     expect(areaBackSteps(withAreaHistory(null,
       { target: OTHER, replace: false, currentSearch: AREA, currentState: shared }))).toBe(1)
+  })
+
+  it('keeps "Previous area" on the same species: greyed out after a switch until the area changes there', () => {
+    // The example: area A, then B, then a species opened over B (a new
+    // entry), then C on the species' map. Previous area once: back to B on
+    // the species' map; there it is greyed out, as going back again would
+    // leave the species' map.
+    const A = '?area=b:-120.6,50.55,-120.1,50.8'
+    const B = '?area=b:-123,53.8,-122.5,54'
+    const SPECIES_B = '?species=CCCC&area=b:-123,53.8,-122.5,54'
+    const SPECIES_C = '?species=CCCC&area=b:-120.3,50.7,-119.8,50.95'
+    const atA = withAreaHistory(null, { target: A, replace: false, currentSearch: '', currentState: null })
+    const atB = withAreaHistory(null, { target: B, replace: false, currentSearch: A, currentState: atA })
+    expect(atB.areaSinceSpecies).toBe('')
+    expect(areaBackSteps(atB, null)).toBe(1)
+    // The species opened: the same area, but going back would leave it.
+    const speciesAtB = withAreaHistory(null, { target: SPECIES_B, replace: false, currentSearch: B, currentState: atB })
+    expect(speciesAtB).toEqual({ areaDepth: 2, areaBefore: '', areaSince: 1, areaSinceSpecies: '' })
+    expect(areaBackSteps(speciesAtB, 'CCCC')).toBeNull()
+    // C on the species' map: offered, one step back, to B on that map.
+    const speciesAtC = withAreaHistory(null,
+      { target: SPECIES_C, replace: false, currentSearch: SPECIES_B, currentState: speciesAtB })
+    expect(speciesAtC.areaSinceSpecies).toBe('CCCC')
+    expect(areaBackSteps(speciesAtC, 'CCCC')).toBe(1)
+    // Back at B on the species' map (its own state again): greyed out.
+    expect(areaBackSteps(speciesAtB, 'CCCC')).toBeNull()
+    // Another species picked in place (the search box): greyed out too.
+    const otherAtC = withAreaHistory(null,
+      { target: '?species=59PMB&area=b:-120.3,50.7,-119.8,50.95', replace: true, currentSearch: SPECIES_C,
+        currentState: speciesAtC })
+    expect(otherAtC.areaSince).toBe(0)
+    expect(areaBackSteps(otherAtC, '59PMB')).toBeNull()
+    // The card closed over C (in place, no species now): going back would
+    // open the species' map, so greyed out as well.
+    expect(areaBackSteps(speciesAtC, null)).toBeNull()
+    // With no species on either side it is as before.
+    expect(areaBackSteps(speciesAtB, null)).toBe(2)
+  })
+
+  it('reads an entry recorded before the species was kept as one with no species', () => {
+    expect(areaBackSteps({ areaDepth: 1, areaSince: 0 })).toBe(1)
+    expect(areaBackSteps({ areaDepth: 1, areaSince: 0 }, 'CCCC')).toBeNull()
   })
 
   it('clears an area by going back past every entry that holds it', () => {

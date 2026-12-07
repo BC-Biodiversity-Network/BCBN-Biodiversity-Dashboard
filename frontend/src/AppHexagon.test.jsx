@@ -126,7 +126,7 @@ import App from './App'
 import { boxCells } from './area'
 import { PASTE_EXAMPLE } from './areaPaste'
 import { areaText as areaTextOfShapes, boxShapeOf, shapesCells } from './areaShapes'
-import { PANEL_FROM_CLICK, useLocationSearch } from './route'
+import { PANEL_FROM_CLICK, areaBackSteps, useLocationSearch } from './route'
 
 const CELL_A = '872800b30ffffff'
 const CELL_B = '8728c9b40ffffff'
@@ -860,7 +860,7 @@ describe('an area of interest', () => {
     await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH, 4)
     expect(calls()).toEqual({ added: 2, replaced: 0 })
     expect(history.goes).not.toHaveBeenCalled()
-    expect(window.history.state).toEqual({ areaDepth: 1, areaBefore: '', areaSince: 0 })
+    expect(window.history.state).toEqual({ areaDepth: 1, areaBefore: '', areaSince: 0, areaSinceSpecies: '' })
     expect(mapAreaText()).toBe(PRINCE_GEORGE_TEXT)
     expect(areaText()).toBe(`Area ${PRINCE_GEORGE_TEXT} at 6 (${boxCells(PRINCE_GEORGE, 6).length} hexagons) on `
       + 'the overview')
@@ -898,7 +898,7 @@ describe('an area of interest', () => {
     // A box drawn then replaces all three shapes; the panel's Back brings
     // them back.
     await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
-    expect(window.history.state).toEqual({ areaDepth: 1, areaSince: 0 })
+    expect(window.history.state).toEqual({ areaDepth: 1, areaSince: 0, areaSinceSpecies: '' })
     await pressMapButton('Back', `?area=${KAMLOOPS_TEXT};${overlapText};${PRINCE_GEORGE_TEXT}`)
     expect(seen.map.selectedArea.shapes).toHaveLength(3)
   })
@@ -924,7 +924,7 @@ describe('an area of interest', () => {
     await pressMapButton('x', PRINCE_GEORGE_SEARCH, 0)
     expect(mapAreaText()).toBe(PRINCE_GEORGE_TEXT)
     expect(calls()).toEqual({ added: 1, replaced: 0 })
-    expect(window.history.state).toEqual({ areaDepth: 1, areaSince: 0 })
+    expect(window.history.state).toEqual({ areaDepth: 1, areaSince: 0, areaSinceSpecies: '' })
     await pressBack(BOTH_SEARCH)
     expect(mapAreaText()).toBe(`${KAMLOOPS_TEXT};${PRINCE_GEORGE_TEXT}`)
   })
@@ -1069,7 +1069,7 @@ describe('an area of interest', () => {
     // at the size it picked.
     await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
     expect(seen.map.selectedArea.picked).toBe(false)
-    expect(window.history.state).toEqual({ areaDepth: 1, areaSince: 0 })
+    expect(window.history.state).toEqual({ areaDepth: 1, areaSince: 0, areaSinceSpecies: '' })
     await pressMapButton('Back', '?area=-120.6,50.55,-120.1,50.8&area_res=6')
     expect(mapAreaText()).toBe(KAMLOOPS_TEXT)
     expect([seen.map.selectedArea.res, seen.map.selectedArea.picked]).toEqual([6, true])
@@ -1585,6 +1585,108 @@ describe('an area of interest', () => {
       expect(calls()).toEqual(before)
       expect(paste('POINT(-121 50)')).toBe('Only polygons can be added; this is a POINT.')
       expect(window.location.search).toBe(KAMLOOPS_SEARCH)
+    })
+  })
+
+  describe('an area on a single species\' map, in the address and the history', () => {
+    // The area stays hidden on a species' map for now; these are the rules
+    // the address and the history follow there, ready for when it shows.
+    const OVERLAPPING_TEXT = 'b:-120.3,50.7,-119.8,50.95'
+
+    // What "Previous area" would do now, as App works it out: how many
+    // entries back, or null when it is greyed out (species, the address's).
+    function previousAreaSteps(species) {
+      return areaBackSteps(window.history.state, species)
+    }
+
+    // Presses "Previous area" as App does (going back that many entries) and
+    // waits for the address.
+    async function pressPreviousArea(species, expectedSearch) {
+      const steps = previousAreaSteps(species)
+      act(() => window.history.go(-steps))
+      await waitFor(() => expect(window.location.search).toBe(expectedSearch))
+      await act(async () => {})
+    }
+
+    it('keeps the species when a box, a polygon or a paste replaces the area, or a size or a shape changes', async () => {
+      await openAt(`?species=59PMB&area=${KAMLOOPS_TEXT}`)
+      await drawBoxAndWait(PRINCE_GEORGE, `?species=59PMB&area=${PRINCE_GEORGE_TEXT}`)
+      act(() => {
+        expect(seen.map.onAreaPolygon([[-120.6, 50.5], [-120, 50.5], [-120.3, 50.9]])).toBeNull()
+      })
+      await waitFor(() => expect(window.location.search).toBe('?species=59PMB&area=p:-120.6,50.5,-120,50.5,-120.3,50.9'))
+      act(() => {
+        expect(seen.map.onAreaPasted(PASTE_EXAMPLE)).toBeNull()
+      })
+      await waitFor(() => expect(window.location.search).toBe('?species=59PMB&area=p:-121,50,-119.2,50,-119,51,-120.4,51.2'))
+      act(() => seen.map.onAreaSizeChange(6))
+      await waitFor(() => expect(window.location.search)
+        .toBe('?species=59PMB&area=p:-121,50,-119.2,50,-119,51,-120.4,51.2&area_res=6'))
+      cleanup()
+      await openAt(`?species=59PMB&${BOTH_SEARCH.slice(1)}`)
+      act(() => seen.map.onRemoveShape(0))
+      await waitFor(() => expect(window.location.search).toBe(`?species=59PMB&area=${PRINCE_GEORGE_TEXT}`))
+      expect(screen.getByText('Card of 59PMB')).toBeTruthy()
+    })
+
+    it('greys "Previous area" out after a species opens, offers it after the area changes there, and never leaves the species', async () => {
+      // Area A, then B in its place: offered, back to A.
+      await openAt('')
+      await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
+      await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
+      expect(previousAreaSteps(null)).toBe(1)
+      // A species opened from the area's list: greyed out.
+      fireEvent.click(screen.getByRole('button', { name: 'Open the bumble bee from the area' }))
+      await waitFor(() => expect(window.location.search).toBe(`?species=CCCC&area=${PRINCE_GEORGE_TEXT}`))
+      await act(async () => {})
+      expect(previousAreaSteps('CCCC')).toBeNull()
+      // C on the species' map: offered, and back to B on the same map.
+      await drawBoxAndWait(OVERLAPPING, `?species=CCCC&area=${OVERLAPPING_TEXT}`)
+      expect(previousAreaSteps('CCCC')).toBe(1)
+      await pressPreviousArea('CCCC', `?species=CCCC&area=${PRINCE_GEORGE_TEXT}`)
+      expect(screen.getByText('Card of CCCC')).toBeTruthy()
+      // Pressed again: greyed out, as it would leave the species' map.
+      expect(previousAreaSteps('CCCC')).toBeNull()
+    })
+
+    it('greys it out after another species is picked in the search box, which keeps the area', async () => {
+      await openAt('')
+      await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
+      fireEvent.click(screen.getByRole('button', { name: 'Open the bumble bee from the area' }))
+      await waitFor(() => expect(window.location.search).toBe(`?species=CCCC&area=${KAMLOOPS_TEXT}`))
+      await drawBoxAndWait(PRINCE_GEORGE, `?species=CCCC&area=${PRINCE_GEORGE_TEXT}`)
+      expect(previousAreaSteps('CCCC')).toBe(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Pick the robin' }))
+      await waitFor(() => expect(window.location.search).toBe(`?species=59PMB&area=${PRINCE_GEORGE_TEXT}`))
+      expect(previousAreaSteps('59PMB')).toBeNull()
+    })
+
+    it('closes the card back to the area\'s list, where "Previous area" works as before', async () => {
+      // A, then B, a species opened and its card closed: back to B's list,
+      // and Previous area goes back to A, as it always has.
+      await openAt('')
+      await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
+      await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
+      fireEvent.click(screen.getByRole('button', { name: 'Open the bumble bee from the area' }))
+      await waitFor(() => expect(window.location.search).toBe(`?species=CCCC&area=${PRINCE_GEORGE_TEXT}`))
+      fireEvent.click(screen.getByRole('button', { name: 'Close the card' }))
+      await waitFor(() => expect(window.location.search).toBe(PRINCE_GEORGE_SEARCH))
+      await act(async () => {})
+      expect(screen.getByText(/^Area b:-123,53.8,-122.5,54/)).toBeTruthy()
+      expect(seen.map.onAreaBack).toBeTypeOf('function')
+      await pressMapButton('Back', KAMLOOPS_SEARCH)
+      // After a change on the species' map, the closed card's overview
+      // would go back onto that species' map: greyed out.
+      cleanup()
+      await openAt('')
+      await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
+      fireEvent.click(screen.getByRole('button', { name: 'Open the bumble bee from the area' }))
+      await waitFor(() => expect(window.location.search).toBe(`?species=CCCC&area=${KAMLOOPS_TEXT}`))
+      await drawBoxAndWait(PRINCE_GEORGE, `?species=CCCC&area=${PRINCE_GEORGE_TEXT}`)
+      fireEvent.click(screen.getByRole('button', { name: 'Close the card' }))
+      await waitFor(() => expect(window.location.search).toBe(PRINCE_GEORGE_SEARCH))
+      await act(async () => {})
+      expect(seen.map.onAreaBack).toBeNull()
     })
   })
 

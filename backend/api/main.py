@@ -216,8 +216,10 @@ def answer_hexagon(rank, given, species, work):
 
 
 def refuse_species(request, what):
-    """Stop with 400 when the request names a species: what (an area search,
-    a hexagon download) is a list of species, not about one species."""
+    """Stop with 400 when the request names a species: what (a hexagon's or
+    an area's download) is a list of species, not about one species. (The
+    area search itself takes species= since 2026-12-06; its download does
+    not: there is no CSV for one species in an area.)"""
     if "species" in request.query_params:
         raise HTTPException(status_code=400, detail=(
             f"{what} is a list of species; it does not take species=."))

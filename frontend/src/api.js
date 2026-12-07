@@ -334,7 +334,8 @@ export function cellExportUrl(cell, options = {}) {
 // (areaExportUrl). area is { shapes, res } (see readArea in route.js); its
 // shapes go as the area text (area=, areaText in areaShapes.js), so the API
 // reads exactly the shapes the page holds. The other options are those of
-// fetchCell (years, q, status, sort, rank), never a species. params is where
+// fetchCell (years, q, status, sort, rank), never a species (fetchAreaSpecies
+// adds one after, for a single species' map). params is where
 // to add them (a new, empty query string when not given).
 function areaQuery(area, { years = null, q = '', status = [], sort = null, rank = null } = {},
   params = new URLSearchParams()) {

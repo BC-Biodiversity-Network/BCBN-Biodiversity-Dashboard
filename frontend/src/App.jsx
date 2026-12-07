@@ -96,8 +96,9 @@ const HEX_DATA_URLS = {
 // Auto again (see areaSize.js). It opens the area panel listing their species. The area
 // stays, on the map and in the address (area=<area text>, area_res,
 // area_q, ...; see readArea in route.js), until "Clear area" removes it; every other move (a hexagon, a
-// species, a rank, the years) keeps it. On a single species' map it stays in
-// the address but is not shown, and it is back when the card closes.
+// species, a rank, the years) keeps it. On a single species' map it is shown
+// too, its panel about that species alone (on top of the card), and closing
+// the card returns to the area's list.
 // History:
 //   - the area is one shape at a time (Evan, 2026-11-18): each box or
 //     polygon drawn, and each paste, replaces the whole area as a new entry
@@ -113,7 +114,8 @@ const HEX_DATA_URLS = {
 //     as it was before the last shape drawn, pasted or removed or the last
 //     size picked; it is greyed out when that would bring back no earlier
 //     area that is not empty (no area yet, the first area after none, a
-//     shared link's area not changed since);
+//     shared link's area not changed since), or would show another species
+//     than now (it never moves between a species' map and the overview);
 //   - clicking a hexagon opens its panel on top of the area panel, by the
 //     hexagon rules above (a new entry for the first click), so its x or
 //     Back returns to the area panel;

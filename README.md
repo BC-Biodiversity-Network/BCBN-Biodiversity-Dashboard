@@ -1658,8 +1658,33 @@ shapes counts once.
   GBIF search for its keys (its card key and every key merged into it)
   inside the area's shapes for the years counted (`gbif_rings_search_url`
   in `backend/api/gbif_links.py`; a single box gives exactly the closed,
-  counter-clockwise 5-point polygon of `box_wkt`, as before). `species=` gives 400 for now: a single
-  species' map is not covered yet.
+  counter-clockwise 5-point polygon of `box_wkt`, as before).
+- **One species** (`species=`, since 2026-12-06, for an area on a single
+  species' map), taken as `/api/hexes/{cell}` takes it (an old merged key
+  gives the kept species, with `merged_from`). The answer keeps the area's
+  own fields (`box`, `res`, `box_area_km2`, `minimum_area_km2`,
+  `hexagon_count`, `shape_count`, `shapes`, `area_gbif_link`, the years
+  and `reserve_names`), gives no species list, and adds
+  `species_asked_for`: the species' names and BC statuses as a hexagon
+  gives them, its `records` in the area for the years (with no year range
+  every record, the ones with no date included, as on the maps),
+  `hexagons_with_records` (how many of the area's hexagons hold them),
+  `records_per_year`, `first_year` and `last_year` among them,
+  `records_no_year`, and with a year range `records_no_year_left_out` and
+  `records_outside_years`, named as on the species card; then `gbif_keys`
+  (its card key and every key merged into it) and `gbif_link`, the GBIF
+  search for those keys inside the area's shapes for the years counted,
+  made as the area's own link is (`area_asked_species` in
+  `backend/api/area.py`). A species `backend/api/sensitive.py` hides at
+  that resolution keeps its names, everything else null. `q`, `status`,
+  `sort` or a rank with `species=` give 400 ("give a species or a name
+  filter (q), not both.", worded as the hexagon's "give a species or a
+  rank, not both."), and a key with no card gives the hexagon's 404. For
+  Turdus migratorius in a box over southern BC at resolution 7 (32,271
+  hexagons) it gave 596,414 records in 7,300 hexagons, 1861 to 2026, and
+  571,371 in 7,140 hexagons for 2000 to 2026, each in about 0.1 s on a
+  laptop (2026-12-06). Without `species=` the answer is exactly as
+  before.
 - **Which hexagons.** The h3 package's polygon to cells search in its
   "overlap" mode. The answer gives their number (`hexagon_count`), the box,
   its area (`box_area_km2`) and the smallest allowed (`minimum_area_km2`,
@@ -1714,10 +1739,12 @@ shapes counts once.
   outside -180 to 180 or -90 to 90, west not less than east, south not
   less than north, `res` not 4 to 7, a shape below the minimum, an area
   over the maximum or with too many points, a bad filter, status, sort or
-  year range, a rank not named, or `species=`. A rank no species has gives
-  404.
+  year range, a rank not named, or `species=` with a list option or a
+  rank. A rank no species has, or a species key with no card, gives 404.
 
-`GET /api/export/area` takes the same parameters minus paging and gives the
+`GET /api/export/area` takes the same parameters minus paging (but refuses
+`species=` with 400: there is no CSV for one species in an area, decided
+on 2026-12-06; the species panel's GBIF link gives its records) and gives the
 whole list as a CSV file, as the other downloads do (see "The CSV
 downloads" above). Its second header line says how many hexagons touch the
 area and their size ("45 hexagons of about 36 km² each"), then the area:
@@ -1938,16 +1965,16 @@ moving to a newly opened species. The page tests the history rules on a
 real browser history (`frontend/src/AppHexagon.test.jsx`).
 
 **Create an area of interest (the area search).** A "Create an area of
-interest" button sits with the map's controls at the top left, on the
-overview and on a rank map; on a single species' map it is greyed out,
-saying on hover that it is not available there yet. It opens a small panel
+interest" button sits with the map's controls at the top left, on every
+map: the overview, a rank map and, since 2026-12-06, a single species' map
+(see "An area on a single species' map" below). It opens a small panel
 (`frontend/src/AreaOfInterest.jsx`, as in the mockup Lucia approved on
 2026-11-17; heading changed 2026-11-26): "No area yet", "Your area" or
 "Your area: N shapes" at the top; for one shape, only what it is ("Box",
 "Polygon (6 points)") with no x (Clear area removes it); for several (a
 pasted MULTIPOLYGON or an old link), the list of shapes ("Shape 1: box",
-"Shape 2: polygon (6 points)", ...) each with an x that removes it; the "Draw" tab with "Box" and "Polygon" buttons and the
-"Paste" tab, then
+"Shape 2: polygon (6 points)", ...) each with an x that removes it; the "Draw" tab with "Box" and "Polygon" buttons, the
+"Paste" tab and the "Upload" tab, then
 "Previous area" (goes back to the area before its last change) and "Clear area"
 (removes it all), and "Close". Since 2026-11-26 the area is one shape at a
 time, as Evan asked on 2026-11-18: a new box, a finished polygon or a paste
@@ -1964,7 +1991,15 @@ greyed out, with the tooltip "No previous area": with no area yet, after
 the first shape drawn or pasted when there was no area (going back would
 only show no area, as "Clear area" does), on a shared link's area not
 changed yet, back at the first area, and after "Clear area" (which takes
-the area out of the history, so nothing earlier is left). After a paste, and when a
+the area out of the history, so nothing earlier is left). Since 2026-12-06
+the species is part of it too: "Previous area" is offered only when the
+entry it goes back to shows the same species as now, or no species on
+both sides (`areaSinceSpecies` in the history state, the species of that
+entry), so it never moves between a species' map and the overview, nor
+from one species to another. After switching species (opening one from a
+list or the search box, or picking another) it is greyed out until the
+area changes on that species' map; going back then stays on it. With no
+species at all it works as before. After a paste, and when a
 shared link with an area opens, the map moves so that every shape is in
 view, however far apart (`fitMapToShapes` in `frontend/src/HexMap.jsx`, from
 `shapesBounds` in `areaLayers.js`), leaving room for the controls and panel
@@ -1974,7 +2009,11 @@ small margins). It does not move after a box or polygon is drawn (already
 in view), nor on the browser's own Back or Forward. After "Previous area",
 the map moves the same way to show the area it brought back (`fitMapTo` and
 `backFrom` in `frontend/src/App.jsx`); "Clear area" leaves the map where it
-is.
+is. Opening a species or a rank while an area is shown (from a list, the
+search box, a classification line or a link) does not move the map to its
+range as it otherwise does: the area stays in view, and a link with an
+area, with or without a species or a rank, opens fitted to the area (since
+2026-12-06).
 
 The "Paste" tab (`frontend/src/areaPaste.js`) takes polygons as WKT
 (`POLYGON`, `MULTIPOLYGON`, optionally `SRID=4326;` and a Z or M number,
@@ -2098,14 +2137,14 @@ hexagons (the page's old hint "Or choose smaller hexagons." is gone).
 Changing the size is one history step.
 
 **The map is locked to the area's size.** While an area has at least one
-shape (and the map is not a single species' map), the whole map shows
+shape, the whole map shows
 hexagons of the area's size at every zoom, instead of changing size with
 the zoom (`lockedResolution` in `frontend/src/areaLayers.js`; `HexMap.jsx`
 uses it as its resolution). It follows the area: when Auto chooses another
 size, or the visitor picks one, the whole map changes with it, and after
-"Clear area" the size follows the zoom again. A rank's map is locked too
-(the API is asked for the rank's map at the area's size); a single
-species' map is not. So every map hexagon is either one of the area's or
+"Clear area" the size follows the zoom again. A rank's map and a single
+species' map are locked too (the API is asked for their map at the area's
+size; a species' map keeps its own pink to purple scale). So every map hexagon is either one of the area's or
 not: the area's keep their colours, every other one keeps 30% of its
 opacity (`FADED_SHARE` in `HexMap.jsx`, the one constant to change for
 more or less fading; 20%, 30% and 35% were shown to Lucia on 2026-11-17),
@@ -2125,15 +2164,18 @@ the visitor made: a dark solid line on a wider white one (`SHAPE_OUTLINE`),
 so it reads on light and dark hexagons of either scale, at every zoom (and
 the box being dragged, beside them). It is a MapLibre line layer, added
 again whenever the area changes so it stays above the hexagons (bottom to
-top: the map's hexagons, just under the basemap's place names, the open
-hexagon's outline, then the shapes). A shared link fits the shapes in view
+top: the basemap's own layers, the map's hexagons, which deck.gl draws just
+under the basemap's place names, the place names, the country, province and
+state borders, the reserve outlines and names, the area's shapes and a
+polygon being drawn, and on top the open hexagon's outline, which deck.gl
+puts back on top each time it updates). A shared link fits the shapes in view
 (`shapesBounds`).
 
 Country, province and state borders come from the basemap's own
 OpenMapTiles boundary data (no data file of ours): two MapLibre line
 layers, a dark grey line on a white casing (`frontend/src/borders.js`),
-are drawn above the hexagons on every species map, under the reserves and
-the area's shapes. They draw admin levels 2 (countries) and 4 (provinces
+are drawn above the hexagons on every species map, under the reserves, the
+area's shapes and the open hexagon's outline. They draw admin levels 2 (countries) and 4 (provinces
 and states), leave out sea borders and keep disputed ones.
 
 Measured on 2026-11-17 in headless Chrome: drawing a box at the widest
@@ -2205,6 +2247,35 @@ than the map found, the browser's console says so. The hexagon panel and
 the area panel share their loading (`useListAnswer` in
 `frontend/src/HexagonPanel.jsx`).
 
+**An area on a single species' map** (Evan asked on 2026-11-10 for
+species plus years plus place; built 2026-12-06). On a species' map the
+area can be made with Draw, Paste or Upload as anywhere else, and stays
+when a species is opened over it. The map shows it as on the other maps:
+its outline, the hexagons outside it faded, the size locked to the area's;
+the legend keeps the species' numbers for all of BC and adds the area's
+line (`areaLegendNote`), with no numbers for the area. The area panel
+(`AreaSpeciesPanel` in `frontend/src/AreaPanel.jsx`, from `GET
+/api/area?species=`) is then about that species alone, and sits on top of
+the species card, as it does over a rank card; its x shows the card, and
+"Show area" brings the panel back. It shows the species' names and BC
+status, the area's size and the whole-hexagon line, "N records in this
+area, 2000 to 2026, in X of the area's Y hexagons." (or "all years"), the
+first and last year, the chart by year and the note on records with no
+date (with a year range "N records with no date are not counted.", as on
+the species card), or "No records of ... in this area", or, for a species
+the sensitive-species rule hides at that size, "Records of this species
+are not shown for this area."; "See these N records on GBIF", the API's
+link for the species' keys inside the area's shapes for the years, with
+the area panel's three notes; the reserve reminder; and "Show all species
+in this area", which leaves the species for the area's full list with the
+same area and years, as a new address entry (its link is the same
+address). There is no Download CSV for one species in an area (decided
+2026-12-06): the GBIF link gives the records. While the answer for
+another year range loads, the panel says "Loading this species in this
+area..." rather than show the old numbers. Closing the species card (once
+the area panel is closed) goes back to the overview with the area panel
+open again, showing the area's list.
+
 The address holds the area as its area text, `area=b:-120.6,50.55,-120.1,50.8;b:-123,53.8,-122.5,54`
 (written with its colons and semicolons as they are), with `area_res=6` only
 when a hexagon size was picked (none for "Auto"), and its list options
@@ -2226,9 +2297,10 @@ of several, and "Previous area" goes back to the area before the last
 change. Every other move
 keeps it: clicking a hexagon opens that hexagon's panel on top of the area
 panel, which stays loaded under it; opening a species (from the area's
-list, a hexagon's list or the search box) keeps the area in the address,
-not shown on the species' map, and it is back when the card closes or
-Back is pressed; opening or closing a rank and changing the years keep it
+list, a hexagon's list or the search box) keeps the area, shown on the
+species' map with its panel about that species (see "An area on a single
+species' map" above), and closing the card or Back returns to the area's
+list; opening or closing a rank and changing the years keep it
 too. The area panel's x only closes the panel (`area_panel=closed` in the
 address); the map's "Show area" button (shown while the panel is closed
 and no hexagon's panel is open) opens it again. "Show area" was chosen
@@ -2240,11 +2312,12 @@ opens that hexagon's panel. What Back does (`frontend/src/App.jsx`):
 | Drawing the first box | added (closes an open hexagon panel) | returns to before the box (an open hexagon panel comes back) |
 | Drawing another box (anywhere on the map), a polygon or a paste | added, the new shapes in place of the area, at Auto (closes an open hexagon panel) | returns to the area before, with its size |
 | A shape's x (an area of several shapes) | added, without that shape | returns to the area with the shape |
-| The panel's "Previous area" | none: goes back in the history to the entry before the area's last change | Forward redoes the change |
+| The panel's "Previous area" | none: goes back in the history to the entry before the area's last change (only on the same species, see above) | Forward redoes the change |
 | Changing the area's list | replaced | the same |
 | Clicking a hexagon over the area | added (marked `PANEL_FROM_CLICK`); another hexagon replaces it | returns to the area panel; so does the hexagon panel's x |
 | The area panel's x, or "Show area" | replaced | returns to before the box (the panel being closed is not a step of its own) |
-| Opening a species from the area's list | added | returns to the area panel; the card also offers "Back to this area's species" |
+| Opening a species from the area's list | added; the area panel shows that species in the area, over the card | returns to the area's list; the card also offers "Back to this area's species" |
+| "Show all species in this area" (a species' map) | added, without the species | returns to the species in the area |
 | "Clear area" right after drawing (nothing opened since) | goes back to the entry from before the box | returns to what was there before that |
 | "Clear area" with a hexagon's panel or a rank opened over the area | goes back past every entry holding the area, then adds the address without it (a hexagon's panel stays open) | the same as the hexagon panel's x: the map as it was before the box, never the cleared area |
 | "Clear area" on a shared link's area | the link's entry, and any entry added since, become one entry without the area (a hexagon's panel stays open) | leaves the page, as from the link |
@@ -2265,7 +2338,9 @@ that list with its name filter, BC status filter, order and the year range;
 and a hexagon's panel, above its species list, on the overview and on a
 rank map (only the rank's species), with its `cell_` options and the year
 range. A species map's panel has none: it is about one species, and the API
-refuses `species=` there. The button is a plain link to the export address,
+refuses `species=` there; nor has the area panel on a species' map (no CSV
+for one species in an area, decided 2026-12-06: its GBIF link gives the
+records). The button is a plain link to the export address,
 so the browser downloads the file under the name the API gives and the page
 never loads the file itself. It is greyed out and goes nowhere while the
 list loads or when nothing matches, and is not shown when the list could not

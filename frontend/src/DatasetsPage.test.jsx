@@ -127,6 +127,20 @@ describe('the Datasets page', () => {
       'not Salmon Arm or the Salmon River.')).toBeTruthy()
   })
 
+  it('turns off the browser\'s own suggestions in the search box', async () => {
+    stubList()
+    await showPage('?view=datasets')
+    // As in the species search box: no list of past entries from the browser.
+    expect(screen.getByRole('searchbox').getAttribute('autocomplete')).toBe('off')
+  })
+
+  it('turns off the browser\'s own suggestions in the Organisms box', async () => {
+    stubList()
+    await showPage('?view=datasets')
+    openFilters()
+    expect(screen.getByRole('textbox', { name: 'Organism name' }).getAttribute('autocomplete')).toBe('off')
+  })
+
   it('says under the Access options that the checked catalogue wins, with the same two labels', async () => {
     stubList()
     await showPage('?view=datasets')

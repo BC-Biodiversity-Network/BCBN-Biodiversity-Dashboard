@@ -183,7 +183,8 @@ function FilterPanel({ state, options, onApply, onClose }) {
       <FilterSection title="Organisms">
         <label htmlFor="datasets-organism" className="visually-hidden">Organism name</label>
         <input id="datasets-organism" className="datasets-organism-input" type="text" value={draft.organism}
-          placeholder="For example salmon or Oncorhynchus" onChange={(event) => change({ organism: event.target.value })} />
+          placeholder="For example salmon or Oncorhynchus" onChange={(event) => change({ organism: event.target.value })}
+          autoComplete="off" />
         {problems.organism && <p className="datasets-error">{problems.organism}</p>}
         {/* Checked in the data (November 2026): the search box finds Salmon Arm and
             Salmon River datasets for "salmon", this box does not. */}

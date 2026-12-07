@@ -75,6 +75,7 @@ export default function SpeciesListControls({ list, data, filterLabel, onChange 
         aria-label={filterLabel}
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
+        autoComplete="off"
       />
       {tooShort && <p className="hexagon-note">Type at least {MIN_SEARCH_CHARACTERS} letters or digits to filter.</p>}
       <label className="species-list-sort">

@@ -72,6 +72,7 @@ function SearchForm({ initial, onSearch }) {
         placeholder="Search titles, abstracts and keywords, for example wetland or Fraser River"
         value={text}
         onChange={(event) => change(event.target.value)}
+        autoComplete="off"
       />
       <button type="submit" className="datasets-search-button">Search</button>
       {tooShort && (

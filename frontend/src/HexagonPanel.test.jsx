@@ -112,6 +112,16 @@ describe('the hexagon panel', () => {
     expect(urls().filter((url) => url.includes('q='))).toEqual([`/api/hexes/${CELL}?offset=0&limit=50&q=robin`])
   })
 
+  it('turns off the browser\'s own suggestions in the species filter box', async () => {
+    stubCell(() => answer())
+    show()
+    await screen.findByText('6 records of 2 species, all years')
+    // The box comes from SpeciesListControls, which the rank card and the
+    // area panel use too.
+    const box = screen.getByRole('searchbox', { name: 'Filter the species in this hexagon by name' })
+    expect(box.getAttribute('autocomplete')).toBe('off')
+  })
+
   it('pages through a long list, 50 at a time', async () => {
     const many = Array.from({ length: 50 }, (_, i) => ({ specieskey: `K${i}`, col_name: `Species ${i}`,
       name_source: 'Catalogue of Life, via GBIF', english_name: null, statuses: [], records: 1 }))

@@ -2046,10 +2046,11 @@ body {
   font-weight: 600;
 }
 
-/* The Indigenous data page: for now a heading and one line. */
+/* The Indigenous data page: a heading, the draft line and the text. The
+   text uses the full width of the page, out to the padding, with no column
+   limit (Lucia's choice, Dec 8, 2026). */
 .indigenous-page {
   box-sizing: border-box;
-  max-width: 720px;
   padding: 24px;
   overflow-y: auto;
 }
@@ -2057,6 +2058,28 @@ body {
 .indigenous-page h1 {
   margin: 0 0 12px;
   font-size: 24px;
+}
+
+/* Links in the same blue as the footer, species card and Datasets panel
+   links, not the browser's default blue and purple. */
+.indigenous-page a {
+  color: #184f95;
+}
+
+/* The line saying the page is a draft: smaller, in the grey the site uses
+   for its other notes. */
+.indigenous-page .indigenous-page-draft {
+  font-size: 13px;
+  color: #666;
+}
+
+/* The Native Land address and the email address: kept in one piece, so a
+   line never breaks inside them (at the hyphen in "native-land", for
+   example) and the whole link moves to the next line instead. At 375 px
+   the address (about 265 to 280 px wide) fits in the 327 px inside the
+   padding. */
+.indigenous-page .indigenous-page-link {
+  white-space: nowrap;
 }
 
 /* The "Create an area of interest" panel under its button (as in the

@@ -199,13 +199,43 @@ describe('the reserve layer\'s setting in the address', () => {
 })
 
 describe('the Indigenous data page', () => {
-  it('has its own address, its heading and one line', () => {
+  it('has its own address, its heading, the draft line and the three paragraphs word for word', () => {
     expect(readView(INDIGENOUS_PAGE_SEARCH)).toBe('indigenous')
     expect(readView('?view=other')).toBe('species')
     const { container } = render(<IndigenousDataPage />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Indigenous data on this site')
-    expect([...container.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
-      'This page is being written with the BCBN steering committee. To be decided.'])
+    // The draft line first, in its muted style, then Evan's text.
+    const paragraphs = [...container.querySelectorAll('p')]
+    expect(paragraphs.map((p) => p.textContent)).toEqual([
+      'This page is a draft. We are still working on it.',
+      'The entirety of British Columbia is on the traditional, ancestral, and unceded territory of the First '
+        + 'Nations and Métis peoples. Therefore, all data, including biodiversity data, collected in British '
+        + 'Columbia concerns Indigenous peoples. With this in mind, we as the BC Biodiversity Network respect '
+        + 'Indigenous data sovereignty. Here, we display First Nations Reserves, which do not represent the '
+        + 'entirety of the traditional, ancestral, and unceded territories for any individual Nation, using data '
+        + 'from the Government of Canada. If using the information from the dashboard on Indigenous lands for '
+        + 'research purposes, we recommend reaching out to co-located nations to obtain consent or form research '
+        + 'partnerships.',
+      'More information on traditional territories can be found at https://native-land.ca/maps/native-land. The '
+        + 'Native Land map does not represent or intend to represent official or legal boundaries of any '
+        + 'Indigenous nations.',
+      'If you have questions or concerns about the data displayed here, please reach out to '
+        + 'bcbn@biodiversity.ubc.ca.',
+    ])
+    expect(paragraphs[0].className).toBe('indigenous-page-draft')
+    expect(paragraphs.slice(1).every((p) => p.className === '')).toBe(true)
+  })
+
+  it('links the Native Land map in a new tab, as the footer does, and the email address with mailto:', () => {
+    render(<IndigenousDataPage />)
+    const nativeLand = screen.getByRole('link', { name: 'https://native-land.ca/maps/native-land' })
+    expect(nativeLand.getAttribute('href')).toBe('https://native-land.ca/maps/native-land')
+    expect(nativeLand.getAttribute('target')).toBe('_blank')
+    expect(nativeLand.getAttribute('rel')).toBe('noreferrer')
+    const email = screen.getByRole('link', { name: 'bcbn@biodiversity.ubc.ca' })
+    expect(email.getAttribute('href')).toBe('mailto:bcbn@biodiversity.ubc.ca')
+    expect(email.getAttribute('target')).toBeNull()
+    expect(screen.getAllByRole('link')).toHaveLength(2)
   })
 })
 

@@ -15,7 +15,7 @@
 export const BORDER_SOURCE = 'openmaptiles'
 export const BORDER_SOURCE_LAYER = 'boundary'
 
-// The two layers' ids: the white casing first, the dark line on top of it.
+// The two layers' ids: the white casing first, the grey line on top of it.
 export const BORDER_CASING_LAYER_ID = 'borders-casing'
 export const BORDER_LINE_LAYER_ID = 'borders-line'
 
@@ -34,8 +34,13 @@ export const BORDER_FILTER = [
   ['!=', ['get', 'maritime'], 1],
 ]
 
-// How the borders look: a dark grey line on a wider white casing, so the
-// line reads on the lightest and the darkest hexagon colours alike. The
+// The border line's colour: gray70 (#b3b3b3), a light grey, so the borders
+// stay in the background. Evan's choice (Dec 7, 2026); it was dark grey
+// (#333333) before.
+export const BORDER_LINE_COLOR = '#b3b3b3'
+
+// How the borders look: a light grey line (BORDER_LINE_COLOR) on a wider
+// white casing, so the line still shows on dark hexagon colours. The
 // widths are in screen pixels, [at BORDER_WIDTH_ZOOMS[0], at
 // BORDER_WIDTH_ZOOMS[1]], in between growing in a straight line and staying
 // the same past either end. Country borders are a little wider than
@@ -43,12 +48,12 @@ export const BORDER_FILTER = [
 // (SHAPE_OUTLINE in areaLayers.js: 2 px dark on 4.5 px white), so a drawn
 // area still stands out where it runs along a border.
 export const BORDER_STYLE = {
-  // The line's colour: dark grey, a shade lighter than the area outline
-  // and the open hexagon's outline (#1a1a1a).
-  line: '#333333',
+  // The line's colour: gray70 (BORDER_LINE_COLOR), much lighter than the
+  // area outline and the open hexagon's outline (#1a1a1a).
+  line: BORDER_LINE_COLOR,
   // The casing's colour: white, like the hexagon edges.
   casing: '#ffffff',
-  // The dark line's width for a country border and for a province or state border.
+  // The grey line's width for a country border and for a province or state border.
   countryWidth: [1.5, 2],
   provinceWidth: [1, 1.5],
   // How much wider the casing is than the line it sits under: 0.75 px of
@@ -60,10 +65,12 @@ export const BORDER_STYLE = {
 // first view of BC (4.5), and 9, about where the smallest hexagons show.
 export const BORDER_WIDTH_ZOOMS = [4, 9]
 
-// The line-width value for the borders: grows with the zoom between
-// BORDER_WIDTH_ZOOMS, wider for country borders than for province and
-// state borders, with extra pixels added to every width (0 for the dark
-// line, BORDER_STYLE.casingExtra for the casing).
+/**
+ * The line-width value for the borders: grows with the zoom between
+ * BORDER_WIDTH_ZOOMS, wider for country borders than for province and
+ * state borders, with extra pixels added to every width (0 for the grey
+ * line, BORDER_STYLE.casingExtra for the casing).
+ */
 export function borderWidth(extra = 0) {
   const [low, high] = BORDER_WIDTH_ZOOMS
   const byLevel = (index) => [
@@ -77,9 +84,12 @@ export function borderWidth(extra = 0) {
 // Round joins and ends, so the lines have no notches where they bend.
 const BORDER_LAYOUT = { 'line-join': 'round', 'line-cap': 'round' }
 
-// The props of the two border layers, bottom to top: the white casing,
-// then the dark line. Each reads the basemap's boundary layer with
-// BORDER_FILTER, at every zoom (no minzoom).
+/**
+ * The props of the two border layers, bottom to top: the white casing,
+ * then the grey line (BORDER_LINE_COLOR). Each reads the basemap's
+ * boundary layer with BORDER_FILTER, at every zoom (no minzoom). Neither
+ * sets an opacity or a dash pattern, so both are solid and fully opaque.
+ */
 export function borderLayers() {
   const shared = {
     type: 'line', source: BORDER_SOURCE, 'source-layer': BORDER_SOURCE_LAYER, filter: BORDER_FILTER,

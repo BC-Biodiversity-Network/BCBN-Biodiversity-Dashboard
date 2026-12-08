@@ -5,6 +5,7 @@ import { createPropertyExpression, featureFilter, latest, validateStyleMin } fro
 
 import {
   BORDER_CASING_LAYER_ID, BORDER_FILTER, BORDER_LAYERS, BORDER_LINE_LAYER_ID, BORDER_SOURCE, BORDER_SOURCE_LAYER,
+  BORDER_LINE_COLOR,
   BORDER_STYLE,
 } from './borders'
 
@@ -29,7 +30,7 @@ function widthAt(layer, zoom, adminLevel) {
 }
 
 describe('the border layers', () => {
-  it('are a white casing, then a dark line, both lines on the basemap boundary layer', () => {
+  it('are a white casing, then a gray70 line, both lines on the basemap boundary layer', () => {
     expect(BORDER_LAYERS.map((layer) => layer.id)).toEqual([BORDER_CASING_LAYER_ID, BORDER_LINE_LAYER_ID])
     for (const layer of BORDER_LAYERS) {
       expect(layer.type).toBe('line')
@@ -43,7 +44,17 @@ describe('the border layers', () => {
     expect(BORDER_SOURCE).toBe('openmaptiles')
     expect(BORDER_SOURCE_LAYER).toBe('boundary')
     expect(BORDER_LAYERS[0].paint['line-color']).toBe('#ffffff')
-    expect(BORDER_LAYERS[1].paint['line-color']).toBe('#333333')
+    // The line is gray70, Evan's choice (Dec 7, 2026), set in one constant.
+    expect(BORDER_LINE_COLOR).toBe('#b3b3b3')
+    expect(BORDER_LAYERS[1].paint['line-color']).toBe(BORDER_LINE_COLOR)
+  })
+
+  it('change only the line colour: no opacity or dash pattern on either layer', () => {
+    for (const layer of BORDER_LAYERS) {
+      expect(layer.paint['line-opacity']).toBeUndefined()
+      expect(layer.paint['line-dasharray']).toBeUndefined()
+      expect(Object.keys(layer.paint).sort()).toEqual(['line-color', 'line-width'])
+    }
   })
 
   it('are valid MapLibre layers', () => {

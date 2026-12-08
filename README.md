@@ -2173,7 +2173,8 @@ puts back on top each time it updates). A shared link fits the shapes in view
 
 Country, province and state borders come from the basemap's own
 OpenMapTiles boundary data (no data file of ours): two MapLibre line
-layers, a dark grey line on a white casing (`frontend/src/borders.js`),
+layers, a light grey line (gray70, `#b3b3b3`, Evan's choice of 2026-12-07)
+on a white casing (`frontend/src/borders.js`),
 are drawn above the hexagons on every species map, under the reserves, the
 area's shapes and the open hexagon's outline. They draw admin levels 2 (countries) and 4 (provinces
 and states), leave out sea borders and keep disputed ones.

@@ -400,7 +400,7 @@ export function ReservesSwitch({ shown, onChange }) {
 }
 
 // The country, province and state borders (see borders.js): a white casing,
-// then a dark line on it, both MapLibre layers reading the basemap's own
+// then a light grey line (gray70) on it, both MapLibre layers reading the basemap's own
 // boundary data. They have no beforeId, so the map adds them on top of
 // every basemap layer, which puts them above the hexagons (deck.gl draws
 // those just before FIRST_LABEL_LAYER_ID); being given to the map before

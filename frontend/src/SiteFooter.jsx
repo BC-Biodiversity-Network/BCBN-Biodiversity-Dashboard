@@ -1,5 +1,5 @@
 import OglBcStatement from './OglBcStatement'
-import { OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
+import { ALLIANCE_ACKNOWLEDGEMENT, OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
 
 /**
  * The small footer along the bottom of every page, below the map, whether
@@ -12,9 +12,10 @@ import { OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
  * and the reserve outlines come from, with the statement the Open
  * Government Licence – Canada asks for; the base map credit (always visible
  * here, even when the map's own credit is folded away on a small screen);
- * and that the sources do not endorse the site and that it is not an
+ * that the sources do not endorse the site and that it is not an
  * official government source (which their licences, the OGL-BC among them,
- * ask users not to suggest).
+ * ask users not to suggest); and, last, that the site is supported by the
+ * Digital Research Alliance of Canada (ALLIANCE_ACKNOWLEDGEMENT).
  */
 export default function SiteFooter() {
   return (
@@ -44,7 +45,9 @@ export default function SiteFooter() {
         © OpenStreetMap contributors
       </a>. These sources,
       and the photographers whose photos are shown, do not endorse BCBN or this site, and this
-      site is not an official government source.
+      site is not an official government source.{' '}
+      {/* Last: the acknowledgement of the Alliance, whose Nibi cloud the site runs on. */}
+      {ALLIANCE_ACKNOWLEDGEMENT}
     </footer>
   )
 }

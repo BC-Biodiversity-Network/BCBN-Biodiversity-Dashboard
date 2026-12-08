@@ -23,6 +23,12 @@ export const COL_RELEASES = {
   },
 }
 
+// The acknowledgement that ends both footers (the species map's and the
+// Datasets page's): the site runs on the Digital Research Alliance of
+// Canada's Nibi cloud. Evan's answer (Dec 7, 2026): just say the site is
+// supported by the Alliance, as plain text, with no link or logo.
+export const ALLIANCE_ACKNOWLEDGEMENT = 'Supported by the Digital Research Alliance of Canada.'
+
 // Finds the Catalogue of Life release in a card's col_release text, for
 // example "COL26.6 XR (ChecklistBank 315557)", and returns its citation, or
 // null for a release not listed in COL_RELEASES.

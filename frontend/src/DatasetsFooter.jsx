@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 
 import { fetchMeta } from './api'
 import { issuedLabel } from './datasetText'
-import { DATASETS_OGL_LICENCES } from './sources'
+import { ALLIANCE_ACKNOWLEDGEMENT, DATASETS_OGL_LICENCES } from './sources'
 
 // Each dataset catalogue's harvest date, { Lunaris: 'YYYY-MM-DD', DataONE:
 // 'YYYY-MM-DD' }, from /api/meta (dataset_harvests, which the API reads from
@@ -31,12 +31,16 @@ function harvestedOn(date) {
   return date ? `, harvested ${issuedLabel(date)}` : ''
 }
 
-// The footer of the Datasets page: where the dataset descriptions come
-// from (Lunaris and DataONE, each with its harvest date from the API), the
-// attribution the Open Government Licences of their catalogues ask for,
-// that each dataset belongs to its own repository, that which datasets
-// count as BC data is BCBN's own judgement, and the base map credit (always
-// visible here, as on the species map).
+/**
+ * The footer of the Datasets page: where the dataset descriptions come
+ * from (Lunaris and DataONE, each with its harvest date from the API), the
+ * attribution the Open Government Licences of their catalogues ask for,
+ * that each dataset belongs to its own repository, that which datasets
+ * count as BC data is BCBN's own judgement, the base map credit (always
+ * visible here, as on the species map), and, last, the same acknowledgement
+ * of the Digital Research Alliance of Canada as the species map's footer
+ * (ALLIANCE_ACKNOWLEDGEMENT).
+ */
 export default function DatasetsFooter() {
   const harvests = useDatasetHarvests()
   return (
@@ -60,7 +64,9 @@ export default function DatasetsFooter() {
       <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>,{' '}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
         © OpenStreetMap contributors
-      </a>.
+      </a>.{' '}
+      {/* Last: the acknowledgement of the Alliance, whose Nibi cloud the site runs on. */}
+      {ALLIANCE_ACKNOWLEDGEMENT}
     </footer>
   )
 }

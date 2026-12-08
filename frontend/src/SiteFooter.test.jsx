@@ -74,4 +74,18 @@ describe('the page footer', () => {
     expect(screen.getByRole('link', { name: '© OpenStreetMap contributors' }).href)
       .toBe('https://www.openstreetmap.org/copyright')
   })
+
+  it('ends with the acknowledgement of the Digital Research Alliance of Canada, word for word, as plain text', () => {
+    // Evan (Dec 7, 2026): just say the site is supported by the Alliance.
+    render(<SiteFooter />)
+    const footer = screen.getByRole('contentinfo')
+    const text = footer.textContent.replace(/\s+/g, ' ').trim()
+    // The last sentence of the footer, right after the "not an official
+    // government source" sentence.
+    expect(text.endsWith('this site is not an official government source. '
+      + 'Supported by the Digital Research Alliance of Canada.')).toBe(true)
+    // No link and no logo.
+    expect(screen.queryByRole('link', { name: /Alliance/ })).toBeNull()
+    expect(footer.querySelector('img')).toBeNull()
+  })
 })

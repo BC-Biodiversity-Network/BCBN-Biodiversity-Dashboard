@@ -79,4 +79,13 @@ describe('the Datasets page footer', () => {
       expect(screen.getByRole('link', { name }).href).toBe(url)
     }
   })
+
+  it('ends with the same acknowledgement of the Alliance as the species map footer, as plain text', async () => {
+    stubMeta()
+    const text = (await footerText()).trim()
+    expect(text.endsWith('© OpenStreetMap contributors. Supported by the Digital Research Alliance of Canada.'))
+      .toBe(true)
+    expect(screen.queryByRole('link', { name: /Alliance/ })).toBeNull()
+    expect(screen.getByRole('contentinfo').querySelector('img')).toBeNull()
+  })
 })

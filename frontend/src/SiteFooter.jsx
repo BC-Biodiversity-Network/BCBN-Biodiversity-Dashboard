@@ -1,18 +1,21 @@
 import OglBcStatement from './OglBcStatement'
 import { OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
 
-// The small footer along the bottom of every page, below the map, whether
-// or not a species card is open: where the data comes from (with a note that
-// other species lists may name a species differently, and that a GBIF
-// download can use the GBIF Backbone Taxonomy instead), that BCBN does
-// not set conservation statuses, the attribution statement the Open
-// Government Licence – British Columbia asks for (the BCSEE export is under
-// it), where the reserve outlines come from, with the statement the Open
-// Government Licence – Canada asks for, the base map credit (always visible here,
-// even when the map's own credit is folded away on a small screen), and
-// that the sources do not endorse the site and that it is not an official
-// government source (which their licences, the OGL-BC among them, ask users
-// not to suggest).
+/**
+ * The small footer along the bottom of every page, below the map, whether
+ * or not a species card is open. It says, in order: where the conservation
+ * statuses come from and that BCBN does not set them; the attribution
+ * statement the Open Government Licence – British Columbia asks for (the
+ * BCSEE export is under it); where the taxonomy comes from (Evan's wording,
+ * Slack, Dec 7, 2026: the GBIF backbone via the Catalogue of Life, and that
+ * a GBIF download can use another backbone); where the occurrence records
+ * and the reserve outlines come from, with the statement the Open
+ * Government Licence – Canada asks for; the base map credit (always visible
+ * here, even when the map's own credit is folded away on a small screen);
+ * and that the sources do not endorse the site and that it is not an
+ * official government source (which their licences, the OGL-BC among them,
+ * ask users not to suggest).
+ */
 export default function SiteFooter() {
   return (
     <footer className="site-footer">
@@ -21,11 +24,12 @@ export default function SiteFooter() {
         BC Species and Ecosystems Explorer
       </a>{' '}
       (BCSEE), maintained by the BC Conservation Data Centre. BCBN shows them as published
-      and does not assess or set conservation statuses. <OglBcStatement /> Species names and authorship come
-      from the{' '}
-      <a href="https://www.catalogueoflife.org/" target="_blank" rel="noreferrer">Catalogue of Life</a>,
-      via GBIF. Other species lists, including Canadian and BC ones, sometimes use a different name for the
-      same species. When you download records from GBIF, you can choose the GBIF Backbone Taxonomy instead.
+      and does not assess or set conservation statuses. <OglBcStatement />{' '}
+      {/* The taxonomy note: Evan's text (Slack, Dec 7, 2026), word for word. */}
+      All taxonomic information is derived from the GBIF backbone via the{' '}
+      <a href="https://www.catalogueoflife.org/" target="_blank" rel="noreferrer">Catalogue of Life</a>.
+      When downloading records from GBIF, you can choose another taxonomic backbone (e.g. the Canadian
+      National Vegetation Classification).
       Occurrence records come from{' '}
       <a href="https://www.gbif.org/" target="_blank" rel="noreferrer">GBIF.org</a>. First Nations reserve outlines:{' '}
       <a href={RESERVES_DATASET_URL} target="_blank" rel="noreferrer">

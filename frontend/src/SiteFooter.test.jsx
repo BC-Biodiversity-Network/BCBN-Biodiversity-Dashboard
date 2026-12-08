@@ -12,20 +12,39 @@ describe('the page footer', () => {
     expect(text).toContain('Conservation statuses come from the BC Species and Ecosystems Explorer (BCSEE), ' +
       'maintained by the BC Conservation Data Centre.')
     expect(text).toContain('BCBN shows them as published and does not assess or set conservation statuses.')
-    expect(text).toContain('Species names and authorship come from the Catalogue of Life, via GBIF.')
+    expect(text).toContain('All taxonomic information is derived from the GBIF backbone via the Catalogue of Life.')
     expect(text).toContain('Occurrence records come from GBIF.org.')
     expect(text).toContain('These sources, and the photographers whose photos are shown, do not ' +
       'endorse BCBN or this site, and this site is not an official government source.')
   })
 
-  it('says other species lists may name a species differently, right after the names sentence', () => {
-    // Warren asked for this: a species may be found under another name in
-    // other lists, and a GBIF download can use GBIF's own taxonomy.
+  it('carries the taxonomy note, word for word, between the OGL-BC statement and the GBIF sentence', () => {
+    // Evan's edited text (Slack, Dec 7, 2026): the taxonomy is the GBIF
+    // backbone via the Catalogue of Life, and a GBIF download can use
+    // another backbone.
     render(<SiteFooter />)
-    expect(screen.getByRole('contentinfo').textContent).toContain('Species names and authorship come from the '
-      + 'Catalogue of Life, via GBIF. Other species lists, including Canadian and BC ones, sometimes use a '
-      + 'different name for the same species. When you download records from GBIF, you can choose the GBIF '
-      + 'Backbone Taxonomy instead. Occurrence records come from GBIF.org.')
+    expect(screen.getByRole('contentinfo').textContent).toContain('British Columbia. '
+      + 'All taxonomic information is derived from the GBIF backbone via the Catalogue of Life. '
+      + 'When downloading records from GBIF, you can choose another taxonomic backbone (e.g. the Canadian '
+      + 'National Vegetation Classification). Occurrence records come from GBIF.org.')
+  })
+
+  it('no longer carries the earlier taxonomy wording', () => {
+    render(<SiteFooter />)
+    const text = screen.getByRole('contentinfo').textContent
+    expect(text).not.toContain('Species names and authorship come from')
+    expect(text).not.toContain('Other species lists, including Canadian and BC ones')
+    expect(text).not.toContain('GBIF Backbone Taxonomy instead')
+  })
+
+  it('links "Catalogue of Life" in the taxonomy note to its site, in a new tab like the other links', () => {
+    render(<SiteFooter />)
+    const link = screen.getByRole('link', { name: 'Catalogue of Life' })
+    expect(link.href).toBe('https://www.catalogueoflife.org/')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noreferrer')
+    // The link text is only the name, inside the taxonomy sentence.
+    expect(link.parentElement.textContent).toContain('derived from the GBIF backbone via the Catalogue of Life.')
   })
 
   it('carries the OGL-BC attribution statement, worded exactly, with a link to the licence', () => {
@@ -33,7 +52,7 @@ describe('the page footer', () => {
     // Right after the BCSEE sentences, so it is clear which data it is about.
     expect(screen.getByRole('contentinfo').textContent).toContain(
       'does not assess or set conservation statuses. ' +
-      'Contains information licensed under the Open Government Licence \u2013 British Columbia. Species names')
+      'Contains information licensed under the Open Government Licence \u2013 British Columbia. All taxonomic')
     expect(screen.getByRole('link', { name: 'Open Government Licence \u2013 British Columbia' }).href).toBe(
       'https://www2.gov.bc.ca/gov/content/data/policy-standards/data-policies/open-data/open-government-licence-bc')
   })

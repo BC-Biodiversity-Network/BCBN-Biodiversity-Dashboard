@@ -439,15 +439,25 @@ describe('messages', () => {
     const { input } = renderBox()
     type(input, '  Primula hendersonii ')
     await wait(250)
-    // The same small message as before, with the search term trimmed and in
-    // quotes, now also saying why a name may not be found (the site's names
-    // follow the Catalogue of Life).
-    const message = screen.getByText('No species found for "Primula hendersonii". Only species recorded in BC can '
-      + 'be found. Names here follow the Catalogue of Life, as used by GBIF, and may differ from other species '
-      + 'lists: try another name you know for it, or its genus.')
+    // Evan's text (Slack, Dec 7, 2026), with the search term trimmed and in
+    // curly quotes.
+    const message = screen.getByText('No species found for \u201cPrimula hendersonii\u201d. Only species '
+      + 'observations recorded in BC are stored here. We use the GBIF taxonomic backbone from the Catalogue of '
+      + 'Life. If your species is not showing, ensure that the species name can be found in the GBIF backbone, '
+      + 'or try searching a higher taxonomic rank.')
     expect(message.className).toBe('search-message')
     expect(message.textContent).toBe(noMatchText('Primula hendersonii'))
     expect(message.textContent.endsWith(NO_MATCH_TEXT)).toBe(true)
+  })
+
+  it('builds the no-match message from any search term', () => {
+    // noMatchText on its own, with a sample term: trimmed, in curly
+    // quotes, then the fixed text.
+    expect(noMatchText(' Bombus occidentalis  ')).toBe('No species found for \u201cBombus occidentalis\u201d. '
+      + 'Only species observations recorded in BC are stored here. We use the GBIF taxonomic backbone from the '
+      + 'Catalogue of Life. If your species is not showing, ensure that the species name can be found in the GBIF '
+      + 'backbone, or try searching a higher taxonomic rank.')
+    expect(noMatchText('x')).not.toContain('Names here follow')
   })
 
   it('says when the API cannot be reached', async () => {

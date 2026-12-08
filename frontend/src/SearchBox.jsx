@@ -255,20 +255,25 @@ function RankResult({ result }) {
 }
 
 // What the message says after the search term when a search finds nothing
-// (see noMatchText): only species recorded in BC can be found, and the
-// site's names follow the Catalogue of Life, so another name, or the genus,
-// may find it (Warren, 2026-11-25: someone searching for Primula
-// hendersonii finds nothing, because the site lists it as Dodecatheon
-// hendersonii).
-export const NO_MATCH_TEXT = 'Only species recorded in BC can be found. Names here follow the Catalogue of Life, '
-  + 'as used by GBIF, and may differ from other species lists: try another name you know for it, or its genus.'
+// (see noMatchText): only species recorded in BC are stored here, the site
+// uses the GBIF backbone from the Catalogue of Life, and a species that does
+// not show may be under another name there, or found through a higher rank.
+// Evan's text (Slack, Dec 7, 2026), word for word. (It replaces the earlier
+// wording written after Warren's note of 2026-11-25: someone searching for
+// Primula hendersonii finds nothing, because the site lists it as
+// Dodecatheon hendersonii.)
+export const NO_MATCH_TEXT = 'Only species observations recorded in BC are stored here. We use the GBIF '
+  + 'taxonomic backbone from the Catalogue of Life. If your species is not showing, ensure that the species '
+  + 'name can be found in the GBIF backbone, or try searching a higher taxonomic rank.'
 
 /**
  * The whole message when a search for query finds nothing: the search term,
- * trimmed, in quotes, then NO_MATCH_TEXT.
+ * trimmed, in curly quotes (like the site's other "no match" messages), then
+ * NO_MATCH_TEXT.
  */
 export function noMatchText(query) {
-  return `No species found for "${query.trim()}". ${NO_MATCH_TEXT}`
+  // Spaces typed before or after the term are not shown inside the quotes.
+  return `No species found for “${query.trim()}”. ${NO_MATCH_TEXT}`
 }
 
 // The one-line message above the list: still too short, searching, nothing

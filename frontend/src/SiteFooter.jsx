@@ -1,5 +1,6 @@
+import CollapsibleFooter from './CollapsibleFooter'
 import OglBcStatement from './OglBcStatement'
-import { ALLIANCE_ACKNOWLEDGEMENT, OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
+import { OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
 
 /**
  * The small footer along the bottom of every page, below the map, whether
@@ -10,16 +11,20 @@ import { ALLIANCE_ACKNOWLEDGEMENT, OGL_CANADA_URL, RESERVES_DATASET_URL } from '
  * Slack, Dec 7, 2026: the GBIF backbone via the Catalogue of Life, and that
  * a GBIF download can use another backbone); where the occurrence records
  * and the reserve outlines come from, with the statement the Open
- * Government Licence – Canada asks for; the base map credit (always visible
- * here, even when the map's own credit is folded away on a small screen);
- * that the sources do not endorse the site and that it is not an
- * official government source (which their licences, the OGL-BC among them,
- * ask users not to suggest); and, last, that the site is supported by the
- * Digital Research Alliance of Canada (ALLIANCE_ACKNOWLEDGEMENT).
+ * Government Licence – Canada asks for; the base map credit; and that the
+ * sources do not endorse the site and that it is not an official
+ * government source (which their licences, the OGL-BC among them, ask
+ * users not to suggest).
+ *
+ * All of that sits inside CollapsibleFooter, under an "About this data"
+ * line that is closed when the page opens (Lucia, Dec 10, 2026); the line
+ * saying the site is supported by the Digital Research Alliance of Canada
+ * comes after it and always shows. While the text is closed, the base map
+ * credit is the map's own credit in its corner.
  */
 export default function SiteFooter() {
   return (
-    <footer className="site-footer">
+    <CollapsibleFooter>
       Conservation statuses come from the{' '}
       <a href="http://a100.gov.bc.ca/pub/eswp/" target="_blank" rel="noreferrer">
         BC Species and Ecosystems Explorer
@@ -45,9 +50,7 @@ export default function SiteFooter() {
         © OpenStreetMap contributors
       </a>. These sources,
       and the photographers whose photos are shown, do not endorse BCBN or this site, and this
-      site is not an official government source.{' '}
-      {/* Last: the acknowledgement of the Alliance, whose Nibi cloud the site runs on. */}
-      {ALLIANCE_ACKNOWLEDGEMENT}
-    </footer>
+      site is not an official government source.
+    </CollapsibleFooter>
   )
 }

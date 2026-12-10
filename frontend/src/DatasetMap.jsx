@@ -152,6 +152,11 @@ export default function DatasetMap({ location, datasetId, sourceName, message })
         initialViewState={INITIAL_VIEW_STATE}
         mapStyle={BASEMAP_STYLE}
         style={{ width: '100%', height: '100%' }}
+        // The map's own credit (© OpenMapTiles, © OpenStreetMap contributors)
+        // stays written out in its corner and never shrinks to the "i"
+        // button: the footer's base map credit is folded away under "About
+        // this data", so this is the one visitors always see.
+        attributionControl={{ compact: false }}
         onLoad={() => setLoaded(true)}
       >
         <Source id="dataset-matching-boxes" type="geojson" data={geojson.matchingBoxes}>

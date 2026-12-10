@@ -2591,7 +2591,11 @@ shows, top to bottom:
 It does not show the extent box (waiting for the sensitive-species decision).
 A footer below the map on every page (`frontend/src/SiteFooter.jsx`) says
 where the data comes from, that BCBN does not set conservation statuses, and
-that the sources do not endorse the site.
+that the sources do not endorse the site. That text is folded under an "About
+this data" line, closed when the page opens (a native `<details>`, shared with
+the Datasets page footer in `frontend/src/CollapsibleFooter.jsx`); the line
+saying the site is supported by the Digital Research Alliance of Canada sits
+below it and always shows.
 
 **Front-end tests.** `npm test` (in `frontend/`) runs the tests once with
 Vitest 4.1, React Testing Library 16.3 and jsdom 26.1, all dev dependencies, so

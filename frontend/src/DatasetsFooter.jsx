@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState } from 'react'
 
 import { fetchMeta } from './api'
+import CollapsibleFooter from './CollapsibleFooter'
 import { issuedLabel } from './datasetText'
-import { ALLIANCE_ACKNOWLEDGEMENT, DATASETS_OGL_LICENCES } from './sources'
+import { DATASETS_OGL_LICENCES } from './sources'
 
 // Each dataset catalogue's harvest date, { Lunaris: 'YYYY-MM-DD', DataONE:
 // 'YYYY-MM-DD' }, from /api/meta (dataset_harvests, which the API reads from
@@ -36,15 +37,19 @@ function harvestedOn(date) {
  * from (Lunaris and DataONE, each with its harvest date from the API), the
  * attribution the Open Government Licences of their catalogues ask for,
  * that each dataset belongs to its own repository, that which datasets
- * count as BC data is BCBN's own judgement, the base map credit (always
- * visible here, as on the species map), and, last, the same acknowledgement
- * of the Digital Research Alliance of Canada as the species map's footer
- * (ALLIANCE_ACKNOWLEDGEMENT).
+ * count as BC data is BCBN's own judgement, and the base map credit.
+ *
+ * As on the species map, all of that sits inside CollapsibleFooter, under
+ * an "About this data" line that is closed when the page opens (Lucia,
+ * Dec 10, 2026), and the same line saying the site is supported by the
+ * Digital Research Alliance of Canada comes after it and always shows.
+ * The harvest dates are still fetched when the page opens, so they are
+ * ready by the time someone opens the text.
  */
 export default function DatasetsFooter() {
   const harvests = useDatasetHarvests()
   return (
-    <footer className="site-footer">
+    <CollapsibleFooter>
       Dataset descriptions from{' '}
       <a href="https://www.lunaris.ca/" target="_blank" rel="noreferrer">Lunaris</a> (lunaris.ca)
       {harvestedOn(harvests?.Lunaris)}{harvests?.Lunaris ? ', and' : ' and'}{' '}
@@ -64,9 +69,7 @@ export default function DatasetsFooter() {
       <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>,{' '}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
         © OpenStreetMap contributors
-      </a>.{' '}
-      {/* Last: the acknowledgement of the Alliance, whose Nibi cloud the site runs on. */}
-      {ALLIANCE_ACKNOWLEDGEMENT}
-    </footer>
+      </a>.
+    </CollapsibleFooter>
   )
 }

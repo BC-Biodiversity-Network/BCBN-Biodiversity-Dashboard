@@ -317,6 +317,13 @@ describe('the species map', () => {
   })
 })
 
+describe('the map\'s own credit', () => {
+  it('is always written out in full, never shrunk to the "i" button, as the footer credit is folded away', () => {
+    render(<HexMap overview={OVERVIEW} species={null} />)
+    expect(mapState.props.attributionControl).toEqual({ compact: false })
+  })
+})
+
 describe('the hexagon outlines', () => {
   it('draws a 1-pixel white outline around every hexagon, on the overview and the species map', async () => {
     stubHexes(() => ({ body: hexes('59PMB', 4, ['8428c9bffffffff'], [3]) }))

@@ -242,7 +242,12 @@ describe('the Indigenous data page', () => {
 describe('the footer\'s reserve credit', () => {
   it('names the source, says it is simplified and not for boundaries, and carries the licence statement', () => {
     render(<SiteFooter />)
-    expect(screen.getByRole('contentinfo').textContent).toContain(
+    // The credit sits in the folded "About this data" text: open it first,
+    // as a visitor would.
+    fireEvent.click(screen.getByText('About this data'))
+    const details = screen.getByRole('contentinfo').querySelector('details')
+    expect(details.open).toBe(true)
+    expect(details.textContent).toContain(
       'First Nations reserve outlines: Aboriginal Lands of Canada Legislative Boundaries, Natural Resources Canada, '
       + 'simplified '
       + 'for display; not to be used for defining boundaries. Contains information licensed under the Open '

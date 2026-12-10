@@ -1,6 +1,10 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+// The props the stand-in map was last given, so a test can read the map's
+// settings (vi.hoisted makes it ready before the stand-ins below).
+const mapProps = vi.hoisted(() => ({ last: null }))
+
 // The real map (MapLibre) needs a graphics card, which the test page does
 // not have. These stand-ins render the map's sources as plain elements, each
 // with the number of shapes it was given.
@@ -8,6 +12,8 @@ vi.mock('react-map-gl/maplibre', async () => {
   const React = await import('react')
   const Map = React.forwardRef(function Map(props, ref) {
     React.useImperativeHandle(ref, () => ({ fitBounds: () => {}, flyTo: () => {} }))
+    // Keep the settings the map was given, for the credit test.
+    mapProps.last = props
     return React.createElement('div', { 'data-testid': 'map' }, props.children)
   })
   // A stand-in source: says how many shapes it draws.
@@ -36,6 +42,12 @@ const COLUMBIA_BASIN = {
 }
 
 describe('the Datasets map', () => {
+  it('always writes out its own credit in full, never shrunk to the "i" button, as the footer credit is folded away',
+    () => {
+      render(<DatasetMap location={describeLocation(dataset({}))} datasetId={null} sourceName="" />)
+      expect(mapProps.last.attributionControl).toEqual({ compact: false })
+    })
+
   it('draws only the record\'s own boxes and points, never a looked-up place', () => {
     const location = describeLocation(dataset({ points: [{ lat: 49, lon: -123 }], looked_up_places: [COLUMBIA_BASIN] }))
     expect(Object.keys(locationGeoJson(location))).toEqual(['boxes', 'matchingBoxes', 'points'])

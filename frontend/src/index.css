@@ -44,6 +44,35 @@ body {
   color: #184f95;
 }
 
+/* The "About this data" line that opens and closes the footer text: a
+   small heading in the footer's own size and grey, with the browser's
+   usual open/closed triangle in front (the summary's default marker, kept
+   as it is). */
+.site-footer-summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The keyboard focus ring in the footer's link blue. */
+.site-footer-summary:focus-visible {
+  outline: 2px solid #184f95;
+  outline-offset: 1px;
+}
+
+/* The footer text once opened. On a short screen (a phone) it can be many
+   lines, so past 40% of the window it scrolls inside the footer instead of
+   squeezing the map away. */
+.site-footer-text {
+  margin-top: 2px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+/* The Alliance line, always shown below the "About this data" line. */
+.site-footer-alliance {
+  margin: 2px 0 0;
+}
+
 /* The box that shows while the CSV is still downloading. */
 .status-message {
   position: absolute;

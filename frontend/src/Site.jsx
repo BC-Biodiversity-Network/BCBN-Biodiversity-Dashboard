@@ -1,14 +1,14 @@
 import App from './App'
 import DatasetsPage from './DatasetsPage'
 import IndigenousDataPage from './IndigenousDataPage'
-import { INDIGENOUS_PAGE_SEARCH, readView, useLocationSearch } from './route'
+import { INDIGENOUS_PAGE_LABEL, INDIGENOUS_PAGE_SEARCH, readView, useLocationSearch } from './route'
 
 // The pages the top bar switches between, with the query string each one
 // opens on.
 const PAGES = [
   { view: 'species', label: 'Species map', search: '?' },
   { view: 'datasets', label: 'Datasets', search: '?view=datasets' },
-  { view: 'indigenous', label: 'Indigenous data', search: INDIGENOUS_PAGE_SEARCH },
+  { view: 'indigenous', label: INDIGENOUS_PAGE_LABEL, search: INDIGENOUS_PAGE_SEARCH },
 ]
 
 // The page shown for each view.

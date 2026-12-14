@@ -103,7 +103,7 @@ describe('the reserve reminder', () => {
     expect(screen.getByRole('heading', { name: 'First Nations reserve land' })).toBeTruthy()
     expect(reminder().querySelector('p').textContent).toBe(
       `${BEFORE}ALPHA 1, K’IT TSAḎẔE, WǪCHIIGII NANÉɁ, Made-up Creek 2, GAT TAH KWĄ, and 2 more${AFTER}`)
-    const link = screen.getByRole('link', { name: 'Indigenous data' })
+    const link = screen.getByRole('link', { name: 'Indigenous data sovereignty' })
     expect(link.getAttribute('href')).toBe(INDIGENOUS_PAGE_SEARCH)
     fireEvent.click(link)
     expect(onOpenPage).toHaveBeenCalledTimes(1)
@@ -124,7 +124,7 @@ describe('the reminder in the panels', () => {
     // Under the list.
     const list = container.querySelector('.hexagon-species')
     expect(list.compareDocumentPosition(reminder()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    fireEvent.click(screen.getByRole('link', { name: 'Indigenous data' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Indigenous data sovereignty' }))
     expect(onOpenIndigenousPage).toHaveBeenCalledTimes(1)
   })
 

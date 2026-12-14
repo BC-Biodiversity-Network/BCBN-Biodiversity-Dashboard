@@ -71,11 +71,27 @@ describe('the top bar', () => {
   it('links to the Indigenous data page after Datasets, and opens it', () => {
     render(<Site />)
     const links = screen.getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['Species map', 'Datasets', 'Indigenous data'])
-    fireEvent.click(screen.getByRole('link', { name: 'Indigenous data' }))
+    expect(links).toEqual(['Species map', 'Datasets', 'Indigenous data sovereignty'])
+    fireEvent.click(screen.getByRole('link', { name: 'Indigenous data sovereignty' }))
     expect(window.location.search).toBe('?view=indigenous')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Indigenous data on this site')
-    expect(screen.getByRole('link', { name: 'Indigenous data' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Indigenous data sovereignty' }).getAttribute('aria-current'))
+      .toBe('page')
+  })
+
+  // The tab was renamed from "Indigenous data" (Diane, Dec 11, 2026); its
+  // address was not, so a link saved before the rename still opens the
+  // page, with the renamed tab marked as the page shown. The page keeps its
+  // own heading.
+  it('names the tab "Indigenous data sovereignty", and an old ?view=indigenous link still opens the page', () => {
+    window.history.replaceState(null, '', '/?view=indigenous')
+    render(<Site />)
+    const tab = screen.getByRole('link', { name: 'Indigenous data sovereignty' })
+    expect(tab.getAttribute('href')).toBe('?view=indigenous')
+    expect(tab.getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Indigenous data on this site')
+    // No link keeps the old name.
+    expect(screen.queryByRole('link', { name: 'Indigenous data' })).toBeNull()
   })
 })
 
@@ -93,7 +109,8 @@ describe("the top bar's links", () => {
     expect(window.location.search).toBe(here)
     // The other pages open plain, as a plain click opens them.
     expect(screen.getByRole('link', { name: 'Datasets' }).getAttribute('href')).toBe('?view=datasets')
-    expect(screen.getByRole('link', { name: 'Indigenous data' }).getAttribute('href')).toBe('?view=indigenous')
+    expect(screen.getByRole('link', { name: 'Indigenous data sovereignty' }).getAttribute('href'))
+      .toBe('?view=indigenous')
     fireEvent.click(screen.getByRole('link', { name: 'Datasets' }))
     expect(window.location.search).toBe('?view=datasets')
   })

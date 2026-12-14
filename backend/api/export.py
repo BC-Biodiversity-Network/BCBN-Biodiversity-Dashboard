@@ -242,7 +242,8 @@ FILE_PART_LENGTH = 40
 # governance, and does not send them to contact a Nation.
 RESERVE_NOTE = (" This area includes First Nations reserve land ({names}). Some of these records may have been "
                 "collected on reserve land. Consider how the data were collected, and follow Indigenous data "
-                "governance principles such as OCAP and CARE. See the Indigenous data page of the site.")
+                "governance principles such as OCAP and CARE. See the Indigenous data sovereignty page of the "
+                "site.")
 
 # The most reserve names the note lists. Past this, the note gives the first
 # ones (in the same sorted order) and then how many more there are. The API

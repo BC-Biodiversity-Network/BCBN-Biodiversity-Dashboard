@@ -73,8 +73,15 @@ export function readView(search) {
   return OTHER_VIEWS.includes(view) ? view : 'species'
 }
 
-// The address of the Indigenous data page.
+// The address of the Indigenous data page. It stays ?view=indigenous
+// after the tab's rename, so old links still open the page.
 export const INDIGENOUS_PAGE_SEARCH = '?view=indigenous'
+
+// The name of the Indigenous data page's tab in the top bar, also the text
+// of the link to it in the reserve reminder, so the two always match
+// (renamed from "Indigenous data" at Diane's request, Dec 11, 2026). The
+// page's own heading, "Indigenous data on this site", does not change.
+export const INDIGENOUS_PAGE_LABEL = 'Indigenous data sovereignty'
 
 // Whether the reserve layer is shown on the species map, from a query
 // string: reserves=off or reserves=on, else RESERVES_SHOWN_BY_DEFAULT.

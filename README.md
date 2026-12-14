@@ -1788,8 +1788,8 @@ touches a First Nations reserve, the answer says so (`backend/api/reserves.py`).
   column, with a full stop and "This area includes First Nations reserve land
   (NAMES). Some of these records may have been collected on reserve land.
   Consider how the data were collected, and follow Indigenous data
-  governance principles such as OCAP and CARE. See the Indigenous data page
-  of the site." when
+  governance principles such as OCAP and CARE. See the Indigenous data
+  sovereignty page of the site." when
   the list is not empty, still with exactly 4
   header lines. It names at most 10 reserves (`RESERVE_NOTE_MAX_NAMES` in
   `backend/api/export.py`), then "and N more reserves" ("and 1 more
@@ -1797,7 +1797,7 @@ touches a First Nations reserve, the answer says so (`backend/api/reserves.py`).
   all. Dataset and rank downloads do not change.
 - The site's panels (`ReserveReminder` in `frontend/src/HexagonPanel.jsx`)
   show the same words under the title "First Nations reserve land", with at
-  most 5 names, then a link to the Indigenous data page. The map's switch
+  most 5 names, then a link to the Indigenous data sovereignty page. The map's switch
   is labelled "First Nations reserves" and the footer credit starts "First
   Nations reserve outlines:", since "Reserves" alone means little to most
   visitors. This wording is a placeholder for the steering committee

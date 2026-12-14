@@ -162,7 +162,7 @@ describe('the area panel for one species', () => {
     expect(reminder.textContent).toContain('This area includes First Nations reserve land (')
     expect(reminder.textContent).toContain('Kamloops 1')
     expect(reminder.textContent).toContain('Neskonlith 1')
-    expect(screen.getByRole('link', { name: 'Indigenous data' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Indigenous data sovereignty' })).toBeTruthy()
   })
 
   it('has no CSV download', async () => {

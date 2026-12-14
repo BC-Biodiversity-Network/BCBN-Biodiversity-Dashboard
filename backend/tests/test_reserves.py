@@ -238,7 +238,8 @@ def test_hexagon_download_has_the_note_at_the_end_of_line_2(rclient):
     assert header[1].endswith(
         " This area includes First Nations reserve land (ALPHA LAKE 2, Made-up Creek 1). Some of these "
         "records may have been collected on reserve land. Consider how the data were collected, and follow "
-        "Indigenous data governance principles such as OCAP and CARE. See the Indigenous data page of the site.")
+        "Indigenous data governance principles such as OCAP and CARE. See the Indigenous data sovereignty page "
+        "of the site.")
     assert header[3] == "# To read in R: read.csv(file, skip = 4)"
 
 

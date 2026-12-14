@@ -6,7 +6,9 @@ import CsvDownload from './CsvDownload'
 import { GBIF_COUNT_NOTE, gbifCellSearchUrl, gbifLeftOutNote } from './gbifLinks'
 import RankName, { rankTitle } from './RankName'
 import { reminderNamesText } from './reserves'
-import { INDIGENOUS_PAGE_SEARCH, NO_LIST, mapSearch, rankKey, speciesMapSearch } from './route'
+import {
+  INDIGENOUS_PAGE_LABEL, INDIGENOUS_PAGE_SEARCH, NO_LIST, mapSearch, rankKey, speciesMapSearch,
+} from './route'
 import SpeciesListControls, { SpeciesListPaging, noMatchText, shownText } from './SpeciesListControls'
 import YearBars from './YearBars'
 import { yearsLabel } from './yearRange'
@@ -88,7 +90,8 @@ export function InPageLink({ href, onFollow, children, ...rest }) {
 // that the hexagons chosen include First Nations reserve land, naming the
 // reserves (names, from the API's reserve_names, shown exactly as given; the
 // first few, see reminderNamesText), and linking to the Indigenous data page
-// (onOpenPage opens it in place of following the link). Nothing at all
+// under its tab's name, INDIGENOUS_PAGE_LABEL (onOpenPage opens it in place
+// of following the link). Nothing at all
 // when names is empty or missing. Placeholder wording (Evan, 2026-11-10)
 // for the steering committee: it asks visitors to think about how the data
 // were collected and about Indigenous data governance, and does not send
@@ -111,7 +114,7 @@ export function ReserveReminder({ names, onOpenPage }) {
         governance principles such as OCAP and CARE.
       </p>
       <p>
-        <InPageLink href={INDIGENOUS_PAGE_SEARCH} onFollow={onOpenPage}>Indigenous data</InPageLink>
+        <InPageLink href={INDIGENOUS_PAGE_SEARCH} onFollow={onOpenPage}>{INDIGENOUS_PAGE_LABEL}</InPageLink>
       </p>
     </section>
   )

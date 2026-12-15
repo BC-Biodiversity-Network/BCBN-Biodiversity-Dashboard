@@ -15,7 +15,12 @@ const FOOTER_TEXT_BEFORE_FOLDING = 'Conservation statuses come from the BC Speci
   + 'records from GBIF, you can choose another taxonomic backbone (e.g. the Canadian National Vegetation '
   + 'Classification). Occurrence records come from GBIF.org. First Nations reserve outlines: Aboriginal Lands of '
   + 'Canada Legislative Boundaries, Natural Resources Canada, simplified for display; not to be used for defining '
-  + 'boundaries. Contains information licensed under the Open Government Licence – Canada. Base map: OpenFreeMap, '
+  + 'boundaries. Contains information licensed under the Open Government Licence – Canada. '
+  // The Native Land credit and notes (added Dec 15, 2026, with the map's
+  // "Indigenous territories (Native Land)" layer).
+  + 'Indigenous territories (a map layer you can switch on): Native Land Digital. This map does not represent '
+  + 'or intend to represent official or legal boundaries of any Indigenous nations. Indigenous communities are '
+  + 'the rightful stewards of their data. Base map: OpenFreeMap, '
   + '© OpenMapTiles, © OpenStreetMap contributors. These sources, and the photographers whose photos are shown, '
   + 'do not endorse BCBN or this site, and this site is not an official government source. '
   + 'Supported by the Digital Research Alliance of Canada.'

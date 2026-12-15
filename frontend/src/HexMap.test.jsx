@@ -447,8 +447,10 @@ describe('a year range', () => {
   it('shows the year control under the scale toggle, then the area of interest button', () => {
     render(<HexMap overview={OVERVIEW} species={null} years={null} yearBounds={{ firstYear: 1784, lastYear: 2026 }} />)
     const controls = document.querySelector('.top-left-controls')
+    // The Native Land switch comes last (with no reserves, there is no
+    // reserves switch before it).
     expect([...controls.children].map((el) => el.className))
-      .toEqual(['hex-size-label', 'variable-toggle', 'year-filter', 'draw-box'])
+      .toEqual(['hex-size-label', 'variable-toggle', 'year-filter', 'draw-box', 'territories-control'])
   })
 })
 

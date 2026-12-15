@@ -50,11 +50,20 @@ BCBN_DUCKDB_MEMORY_LIMIT
 BCBN_DUCKDB_THREADS
     How many threads DuckDB may use: a whole number, 1 or more (default 2).
     Without it DuckDB would use one thread per CPU core.
+
+NATIVE_LAND_API_KEY
+    The key for Native Land Digital's API, which the map's "Indigenous
+    territories (Native Land)" layer needs (see native_land.py). It is kept
+    only here, on the server, so it is never in the website. Without it the
+    API still starts, and /api/native-land/territories answers 503 "Native
+    Land layer is not set up on this server". It is never logged and never
+    shown: Settings leaves it out of its printed form (repr). Spaces around
+    it are taken off.
 """
 
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 # backend/api/settings.py -> backend/data/api
@@ -105,13 +114,17 @@ class Settings:
     refuse_sensitive_setting). reserve_reminder_rule is
     RESERVE_REMINDER_RULE; it is a field only so the tests can try the
     other rule, and is not read from the environment. duckdb_memory_limit
-    and duckdb_threads are DuckDB's limits (see duckdb_config)."""
+    and duckdb_threads are DuckDB's limits (see duckdb_config).
+    native_land_api_key is NATIVE_LAND_API_KEY (None when it is not set);
+    repr=False keeps it out of the printed form, so printing or logging the
+    settings never shows it."""
 
     data_dir: Path = DEFAULT_DATA_DIR
     sensitive_max_res: int | None = None
     reserve_reminder_rule: str = RESERVE_REMINDER_RULE
     duckdb_memory_limit: str = DEFAULT_DUCKDB_MEMORY_LIMIT
     duckdb_threads: int = DEFAULT_DUCKDB_THREADS
+    native_land_api_key: str | None = field(default=None, repr=False)
 
 
 def not_implemented_message(value):
@@ -205,6 +218,15 @@ def duckdb_config(settings):
     return {"memory_limit": settings.duckdb_memory_limit, "threads": settings.duckdb_threads}
 
 
+def parse_native_land_api_key(text):
+    """Read the text of NATIVE_LAND_API_KEY: the key with spaces taken off
+    its ends, or None when it is missing or empty (the layer is then off;
+    see native_land.py)."""
+    if text is None or text.strip() == "":
+        return None
+    return text.strip()
+
+
 def load_settings(environ=None):
     """Read the settings from the environment (os.environ unless another
     mapping is given, which the tests use) and return a Settings. A bad
@@ -221,4 +243,5 @@ def load_settings(environ=None):
         sensitive_max_res=parse_sensitive_max_res(environ.get("BCBN_SENSITIVE_MAX_RES")),
         duckdb_memory_limit=parse_duckdb_memory_limit(environ.get("BCBN_DUCKDB_MEMORY_LIMIT")),
         duckdb_threads=parse_duckdb_threads(environ.get("BCBN_DUCKDB_THREADS")),
+        native_land_api_key=parse_native_land_api_key(environ.get("NATIVE_LAND_API_KEY")),
     )

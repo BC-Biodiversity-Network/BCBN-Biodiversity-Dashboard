@@ -8,12 +8,14 @@ import AreaPanel from './AreaPanel'
 import HexagonPanel from './HexagonPanel'
 import HexMap from './HexMap'
 import { loadHexData } from './loadHexData'
+import { TERRITORIES_FAILED_MESSAGE, loadTerritories } from './nativeLand'
 import RankCard from './RankCard'
 import RankName from './RankName'
 import {
   AREA_LIST, CELL_LIST, INDIGENOUS_PAGE_SEARCH, PANEL_FROM_CLICK, areaBackSteps, clearAreaMove, isPlainMap,
   keptListChoices, mapSearch, rankKey, readArea, readAreaPanelOpen, readCell, readList, readMapYears, readRank,
-  readReservesShown, readSpeciesKey, speciesDatasetsSearch, withAreaHistory, withReserves, withYears,
+  readReservesShown, readSpeciesKey, readTerritoriesShown, speciesDatasetsSearch, withAreaHistory, withReserves,
+  withTerritories, withYears,
 } from './route'
 import SearchBox from './SearchBox'
 import SiteFooter from './SiteFooter'
@@ -144,6 +146,12 @@ const HEX_DATA_URLS = {
 // seen but not clicked (see reserves.js); the panels name the reserves the
 // chosen hexagons touch and link to the Indigenous data page.
 //
+// Native Land territories: off by default (territories=on in the address
+// turns them on, kept like the reserves' switch). They are fetched from our
+// API only when first switched on, once per page load, and kept in memory
+// (see nativeLand.js); if that fails, the map says so and the switch goes
+// back off.
+//
 // historyState reads the current history entry's state (the browser's
 // window.history.state; the tests give their own).
 export default function App({
@@ -261,10 +269,20 @@ export default function App({
   // like the years on every move, and the map's view settings together, as
   // every move between maps, cards and hexagons passes them on.
   const reservesShown = readReservesShown(search)
-  const view = { years, reservesShown }
+  // Whether the "Indigenous territories (Native Land)" layer is on, from the
+  // address (territories=on), kept in the same way.
+  const territoriesShown = readTerritoriesShown(search)
+  const view = { years, reservesShown, territoriesShown }
   // The reserve layer from /api/reserves, fetched once: null until it
   // arrives, and if it fails (the map then simply has no reserves).
   const [reserves, setReserves] = useState(null)
+  // The Native Land territories (a GeoJSON FeatureCollection) once loaded,
+  // null before; in memory only, never in the browser's storage (Native
+  // Land's terms). territoriesMessage is TERRITORIES_FAILED_MESSAGE after a
+  // failed load, until the switch is turned on again.
+  const [territories, setTerritories] = useState(null)
+  const [territoriesMessage, setTerritoriesMessage] = useState(null)
+  const territoriesLoading = territoriesShown && !territories && !territoriesMessage
   // The species last opened from a hexagon's list or a rank card ({ key,
   // rank }: rank null for a hexagon's list), so its card can offer the way
   // back; null when none was.
@@ -289,6 +307,34 @@ export default function App({
       .then(setReserves)
       .catch((reservesError) => console.error(reservesError))
   }, [])
+
+  // Loads the Native Land territories the first time the switch is on (at
+  // most once per page load: loadTerritories keeps them). On a failure the
+  // map shows TERRITORIES_FAILED_MESSAGE and the switch goes back off,
+  // unless it was already turned off while they loaded.
+  useEffect(() => {
+    if (!territoriesShown || territories) {
+      return undefined
+    }
+    let wanted = true
+    setTerritoriesMessage(null)
+    loadTerritories()
+      .then((collection) => {
+        if (wanted) {
+          setTerritories(collection)
+        }
+      })
+      .catch((territoriesError) => {
+        console.error(territoriesError)
+        if (wanted) {
+          setTerritoriesMessage(TERRITORIES_FAILED_MESSAGE)
+          turnTerritoriesOff.current()
+        }
+      })
+    return () => {
+      wanted = false
+    }
+  }, [territoriesShown, territories])
 
   // Downloads the four overview files once, when the page first appears, and
   // keeps them for the whole visit, so zooming never waits on the network.
@@ -365,6 +411,22 @@ export default function App({
   // Switches the reserve layer on or off in place, in the same way.
   function changeReservesShown(shown) {
     navigate(withReserves(search, shown), { replace: true, state: historyState() })
+  }
+
+  // Switches the Native Land territory layer on or off in place, in the same
+  // way.
+  function changeTerritoriesShown(shown) {
+    navigate(withTerritories(search, shown), { replace: true, state: historyState() })
+  }
+
+  // Turns the territory layer off after a failed load, from the address as
+  // it is when the failure arrives (the visitor may have moved on while it
+  // loaded), so nothing else they did is undone. Set again on every render.
+  const turnTerritoriesOff = useRef(() => {})
+  turnTerritoriesOff.current = () => {
+    if (readTerritoriesShown(search)) {
+      changeTerritoriesShown(false)
+    }
   }
 
   // Opens the Indigenous data page (the panels' reminder links to it), as a
@@ -743,6 +805,11 @@ export default function App({
           reserves={reserves}
           reservesShown={reservesShown}
           onReservesShownChange={changeReservesShown}
+          territories={territories}
+          territoriesShown={territoriesShown}
+          territoriesLoading={territoriesLoading}
+          territoriesMessage={territoriesMessage}
+          onTerritoriesShownChange={changeTerritoriesShown}
         />
 
         <div className="top-right-controls">

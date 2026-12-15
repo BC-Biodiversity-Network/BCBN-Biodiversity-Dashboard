@@ -185,6 +185,17 @@ export function fetchReserves({ signal } = {}) {
   return fetchJson('/reserves', signal)
 }
 
+// Fetches the "Indigenous territories (Native Land)" layer
+// (/api/native-land/territories, no parameters): Native Land Digital's
+// answer exactly as they send it, a list of GeoJSON features (see
+// territoryCollection in nativeLand.js). Our API asks Native Land on every
+// call and keeps nothing, so the page asks at most once per page load
+// (loadTerritories). It fails (503) when the server has no Native Land key
+// and (502) when Native Land is slow or failing.
+export function fetchNativeLandTerritories({ signal } = {}) {
+  return fetchJson('/native-land/territories', signal)
+}
+
 // The query string for a map at one resolution and, if years is set, a
 // range of years. years is null for all years, or { from, to } where either
 // may be null for an open end (the API fills it in from the data).

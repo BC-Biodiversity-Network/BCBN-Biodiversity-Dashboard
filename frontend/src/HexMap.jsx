@@ -17,7 +17,12 @@ import { BORDER_LAYERS } from './borders'
 import { drawingFeatures, useAreaPolygon } from './areaPolygon'
 import { COLOUR_SCHEMES, HEXAGON_OUTLINE, OVERVIEW_SCHEMES, hexagonColour, outlineOpacity } from './colours'
 import { getSpeciesTooltip, getTooltip } from './hexTooltip'
+import InfoTip from './InfoTip'
 import Legend from './Legend'
+import {
+  NATIVE_LAND_ATTRIBUTION, NATIVE_LAND_NOTE, NO_TERRITORIES, TERRITORIES_LOADING_MESSAGE, TERRITORIES_SWITCH_LABEL,
+  TERRITORY_LABEL_MIN_ZOOM, TERRITORY_STYLE, territoryLabelPoints,
+} from './nativeLand'
 import RankName from './RankName'
 import { RESERVE_LABEL_MIN_ZOOM, RESERVE_STYLE, reserveLabelPoints, reserveOutlines } from './reserves'
 import { useOverviewHexes, useRankHexes, useSpeciesHexes } from './speciesHexes'
@@ -399,6 +404,32 @@ export function ReservesSwitch({ shown, onChange }) {
   )
 }
 
+// The "Indigenous territories (Native Land)" switch, under the reserves'
+// switch: the same kind of switch, with a dashed swatch in the layer's
+// colour, a "?" that opens NATIVE_LAND_NOTE (Native Land's notes on their
+// map), and under it a line while the territories load (loading) or the
+// message when they could not be (message, or null). The "?" sits outside
+// the label, so clicking it never flips the switch. shown is whether the
+// layer is on; onChange(shown) changes it.
+export function TerritoriesSwitch({ shown, loading = false, message = null, onChange }) {
+  return (
+    <div className="territories-control">
+      <div className="reserves-switch territories-switch">
+        <label className="territories-switch-label">
+          <input type="checkbox" role="switch" checked={shown} onChange={(event) => onChange(event.target.checked)} />
+          <span className="territories-swatch" aria-hidden="true" style={{ borderColor: TERRITORY_STYLE.line }} />
+          {TERRITORIES_SWITCH_LABEL}
+        </label>
+        <InfoTip label="?" className="help-button" ariaLabel="About the Native Land territories">
+          {NATIVE_LAND_NOTE}
+        </InfoTip>
+      </div>
+      {shown && loading && <div className="territories-note" role="status">{TERRITORIES_LOADING_MESSAGE}</div>}
+      {message && <div className="territories-note territories-error" role="alert">{message}</div>}
+    </div>
+  )
+}
+
 // The country, province and state borders (see borders.js): a white casing,
 // then a light grey line (gray70) on it, both MapLibre layers reading the basemap's own
 // boundary data. They have no beforeId, so the map adds them on top of
@@ -445,6 +476,44 @@ function ReserveLayers({ outlines, labels, shown }) {
             'text-max-width': 8,
           }}
           paint={{ 'text-color': RESERVE_STYLE.text, 'text-halo-color': RESERVE_STYLE.textHalo, 'text-halo-width': 1.5 }} />
+      </Source>
+    </>
+  )
+}
+
+// The Native Land territories: their outlines as a thin dashed line (no
+// fill) and their names from TERRITORY_LABEL_MIN_ZOOM, MapLibre layers above
+// the hexagons and the borders and under the reserves (outlines is a GeoJSON
+// FeatureCollection exactly as Native Land sent it, or NO_TERRITORIES;
+// labels one point per territory with its name, see territoryLabelPoints;
+// shown whether they are visible). Like the reserves they take no click or
+// hover, so clicks reach the hexagon underneath. The source carries
+// Native Land Digital's credit, which MapLibre adds to the map's corner only
+// while one of these layers is visible, so it is there exactly while the
+// layer is on.
+function TerritoryLayers({ outlines, labels, shown }) {
+  const visibility = shown ? 'visible' : 'none'
+  return (
+    <>
+      <Source id="native-land-territories" type="geojson" data={outlines} attribution={NATIVE_LAND_ATTRIBUTION}>
+        <Layer id="native-land-line" type="line" layout={{ visibility }}
+          paint={{
+            'line-color': TERRITORY_STYLE.line, 'line-width': TERRITORY_STYLE.lineWidth,
+            'line-dasharray': TERRITORY_STYLE.lineDash,
+          }} />
+      </Source>
+      <Source id="native-land-labels" type="geojson" data={labels}>
+        <Layer id="native-land-label" type="symbol" minzoom={TERRITORY_LABEL_MIN_ZOOM}
+          layout={{
+            visibility,
+            'text-field': ['get', 'name'],
+            'text-font': TERRITORY_STYLE.font,
+            'text-size': TERRITORY_STYLE.textSize,
+            'text-max-width': 8,
+          }}
+          paint={{
+            'text-color': TERRITORY_STYLE.text, 'text-halo-color': TERRITORY_STYLE.textHalo, 'text-halo-width': 1.5,
+          }} />
       </Source>
     </>
   )
@@ -578,13 +647,22 @@ function apiStatus(hexes, what) {
 // in the top-left controls; reservesShown is whether the layer is on and
 // onReservesShownChange(shown) switches it. When it is not available there
 // is no switch and nothing is drawn.
+//
+// Native Land territories: the "Indigenous territories (Native Land)"
+// switch is always there (see TerritoriesSwitch); territoriesShown is
+// whether it is on and onTerritoriesShownChange(shown) switches it.
+// territories is the territories' FeatureCollection once loaded (null
+// before), territoriesLoading whether they are loading, and
+// territoriesMessage the failure message (or null). The outlines are drawn
+// above the hexagons and under the reserves (see TerritoryLayers).
 export default function HexMap({
   overview, species, years = null, yearBounds = null, onYearsChange = () => {}, selectedCell = null,
   onCellClick = () => {}, rank = null, rankId = null, onCloseRank = () => {},
   selectedArea = null, onAreaDrawn = () => {}, areaMessage = null, onDismissAreaMessage = () => {},
   onClearArea = null, onShowArea = null, onRemoveShape = () => {}, onAreaBack = null, fitArea = null,
   onAreaPasted = () => null, onAreaSizeChange = () => {}, onAreaPolygon = () => null, reserves = null,
-  reservesShown = true, onReservesShownChange = () => {},
+  reservesShown = true, onReservesShownChange = () => {}, territories = null, territoriesShown = false,
+  territoriesLoading = false, territoriesMessage = null, onTerritoriesShownChange = () => {},
 }) {
   const mapRef = useRef(null)
   // The size the zoom chooses, the size an area locks the map to (null for
@@ -642,6 +720,13 @@ export default function HexMap({
     const outlines = reserveOutlines(reserves)
     return { outlines, labels: reserveLabelPoints(outlines) }
   }, [reserves])
+
+  // The territory outlines and one label point per territory, worked out once
+  // per load (the outlines themselves are passed on untouched).
+  const territoryShapes = useMemo(() => {
+    const outlines = territories ?? NO_TERRITORIES
+    return { outlines, labels: territoryLabelPoints(outlines) }
+  }, [territories])
 
   const layers = useMemo(
     () => buildLayers({
@@ -1002,6 +1087,8 @@ export default function HexMap({
             message={areaMessage} onDismissMessage={onDismissAreaMessage}
             onShow={onShowArea} />
           {reserves?.available && <ReservesSwitch shown={reservesShown} onChange={onReservesShownChange} />}
+          <TerritoriesSwitch shown={territoriesShown} loading={territoriesLoading} message={territoriesMessage}
+            onChange={onTerritoriesShownChange} />
         </div>
       )}
 
@@ -1044,6 +1131,12 @@ export default function HexMap({
             before the reserves, so the reserves and the area's outline are
             drawn above them, and above the hexagons (see BorderLayers). */}
         <BorderLayers />
+        {/* The Native Land territories, always given to the map (empty
+            until switched on and loaded), after the borders and before the
+            reserves, so the reserves and the area's outline are drawn above
+            them. */}
+        <TerritoryLayers outlines={territoryShapes.outlines} labels={territoryShapes.labels}
+          shown={territoriesShown && Boolean(territories)} />
         {/* The reserves, always given to the map (empty until they arrive)
             and before the area's outline, so it stays on top. */}
         <ReserveLayers outlines={reserveShapes.outlines} labels={reserveShapes.labels}

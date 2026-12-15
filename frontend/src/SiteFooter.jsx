@@ -1,6 +1,6 @@
 import CollapsibleFooter from './CollapsibleFooter'
 import OglBcStatement from './OglBcStatement'
-import { OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
+import { NATIVE_LAND_DIGITAL_URL, OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
 
 /**
  * The small footer along the bottom of every page, below the map, whether
@@ -11,7 +11,12 @@ import { OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
  * Slack, Dec 7, 2026: the GBIF backbone via the Catalogue of Life, and that
  * a GBIF download can use another backbone); where the occurrence records
  * and the reserve outlines come from, with the statement the Open
- * Government Licence – Canada asks for; the base map credit; and that the
+ * Government Licence – Canada asks for; where the map's "Indigenous
+ * territories (Native Land)" layer comes from, with the notes Native Land
+ * Digital's terms ask for (read Dec 15, 2026: a credit with a link, that
+ * the map is not official or legal boundaries, and that Indigenous
+ * communities are the rightful stewards of their data); the base map
+ * credit; and that the
  * sources do not endorse the site and that it is not an official
  * government source (which their licences, the OGL-BC among them, ask
  * users not to suggest).
@@ -43,6 +48,10 @@ export default function SiteFooter() {
       </a>, Natural Resources Canada, simplified for display; not to be used for defining boundaries. Contains
       information licensed under the{' '}
       <a href={OGL_CANADA_URL} target="_blank" rel="noreferrer">Open Government Licence – Canada</a>.
+      Indigenous territories (a map layer you can switch on):{' '}
+      <a href={NATIVE_LAND_DIGITAL_URL} target="_blank" rel="noreferrer">Native Land Digital</a>. This map
+      does not represent or intend to represent official or legal boundaries of any Indigenous nations.
+      Indigenous communities are the rightful stewards of their data.
       Base map:{' '}
       <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>,{' '}
       <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>,{' '}

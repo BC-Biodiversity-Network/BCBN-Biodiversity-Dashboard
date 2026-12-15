@@ -21,7 +21,9 @@ species API in one terminal and the map in another.
   `brew install python@3.12`).
 - Node 20.19+ or 22.12+ (needed by Vite 8), with npm.
 - Internet access while using the site: the basemap (OpenFreeMap) and the
-  species photos load from the web.
+  species photos load from the web, and the API asks Native Land Digital
+  for the "Indigenous territories (Native Land)" layer when it is switched
+  on.
 
 ### 1. Clone the repo
 
@@ -147,6 +149,27 @@ All are optional environment variables:
   took about 1.1 s with 2 threads, 0.8 s with 4 and 0.6 s with 8) and use
   more memory. Anything else stops the API at start-up.
 
+- `NATIVE_LAND_API_KEY`: the key for Native Land Digital's API, which the
+  map's "Indigenous territories (Native Land)" layer needs (see "The Native
+  Land territory layer"). It stays on the server: it is never in the
+  website, never logged and never sent back. Without it the API starts as
+  usual and the layer's switch says "The Native Land layer could not be
+  loaded." when turned on. For local development, set it in the terminal
+  where you start the API, before starting it:
+
+  ```
+  read -rs NATIVE_LAND_API_KEY     # paste the key, press Enter (nothing shows)
+  export NATIVE_LAND_API_KEY
+  cd backend
+  ../.venv/bin/python -m uvicorn api.main:app --reload --port 8000
+  ```
+
+  (`export NATIVE_LAND_API_KEY=...` works too, but leaves the key in the
+  shell's history.) An API that is already running does not see a key set
+  later, even with `--reload`: stop it (Ctrl+C) and start it again from
+  that terminal. On the live site the key is in a file on the VM; see
+  "Deploying to the live site".
+
 The API logs the two DuckDB limits once when it starts, for example
 `DuckDB limits: memory_limit 2GB (DuckDB shows 1.8 GiB), threads 2`. DuckDB
 shows 2GB as 1.8 GiB because a GB is 1000³ bytes and a GiB 1024³.
@@ -165,6 +188,47 @@ shows 2GB as 1.8 GiB because a GB is 1000³ bytes and a GiB 1024³.
 ## Deploying to the live site
 
 Run `./deploy/deploy.sh --dry-run` from the top of the repo, then `./deploy/deploy.sh`; see [deploy/README.md](deploy/README.md) (the manual steps in the deploy guide are the fallback).
+
+### The Native Land key on the VM
+
+The "Indigenous territories (Native Land)" layer needs Native Land
+Digital's API key on the server. It is kept in a file only root can read,
+`/etc/bcbn/native-land.env`, which the `bcbn-api` service reads when it
+starts (systemd reads the file as root, before the API starts). It is never
+in git, never in the website and never sent by `deploy.sh`. Do this once,
+on the VM (nothing here has been run on it yet):
+
+```
+ssh ubuntu@199.241.167.109
+
+# 1. The key file: an empty file owned by root, readable by root only (600).
+sudo mkdir -p /etc/bcbn
+sudo install -m 600 -o root -g root /dev/null /etc/bcbn/native-land.env
+
+# 2. Put the key in it. This opens an editor (nano on Ubuntu); type one line,
+#    NATIVE_LAND_API_KEY=<the key>   (no quotes, no spaces, no "export"),
+#    then save (Ctrl+O, Enter) and quit (Ctrl+X).
+sudoedit /etc/bcbn/native-land.env
+
+# 3. Tell the bcbn-api service to read it, in a drop-in file of its own,
+#    so the service file itself is not changed.
+sudo mkdir -p /etc/systemd/system/bcbn-api.service.d
+printf '[Service]\nEnvironmentFile=/etc/bcbn/native-land.env\n' | sudo tee /etc/systemd/system/bcbn-api.service.d/native-land.conf
+sudo systemctl daemon-reload
+
+# 4. Restart the API so it reads the key, and check.
+sudo systemctl restart bcbn-api
+sudo ls -l /etc/bcbn/native-land.env          # -rw------- 1 root root ...
+systemctl show bcbn-api -p EnvironmentFiles     # names the file (not the key)
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/api/native-land/territories
+```
+
+The last line should print `200`. `503` means the API did not get the key
+(check steps 2 and 3, then restart); `502` means it has the key but Native
+Land refused it or did not answer (check the key, or try again later). To
+change the key later, repeat step 2 and the restart. Never `cat` the file
+or put the key in a command line, where it would stay in the shell's
+history.
 
 ## The three-layer pipeline
 
@@ -1848,6 +1912,61 @@ from cell to reserves, never into a DuckDB table, so it cannot be joined to
 records, species or datasets. Its only use is naming the reserves of
 hexagons the visitor already chose.
 
+### The Native Land territory layer
+
+A switch on the species map, "Indigenous territories (Native Land)", under
+the "First Nations reserves" one, shows Native Land Digital's territories
+(native-land.ca) in and around BC (Evan agreed, Dec 15, 2026). Native
+Land's terms (read Dec 15, 2026) allow non-commercial research and
+education use, forbid storing or distributing their data without
+permission and altering boundaries, and ask for a credit to "Native Land
+Digital" with a link, an acknowledgement that Indigenous communities are the
+rightful stewards of their data, and a note that the map does not represent
+official or legal boundaries. So:
+
+- `GET /api/native-land/territories` (no parameters,
+  `backend/api/native_land.py`) asks Native Land on every request, by area
+  (`POST https://native-land.ca/api/index.php` with `{"maps":
+  "territories", "key", "polygon_geojson"}`, the last a FeatureCollection),
+  for the territories that touch a simple box around BC (`BC_BOX`: west
+  -139.1, east -114.0, south 48.2, north 60.0; Native Land answered HTTP 500
+  for an earlier hand-drawn 19-point outline and 200 for this box, Dec 15,
+  2026, and the box also brings in territories just across BC's borders,
+  many of which cross them). Their answer is a list of GeoJSON Features
+  (140 Polygons in a test of Dec 15, 2026, about 495 KB), which the API
+  sends on byte for byte, with
+  `Cache-Control: no-store`. Nothing is written to disk and nothing is kept
+  between requests. The key comes only from `NATIVE_LAND_API_KEY` (see
+  "Settings"); it goes in the POST body, never in an address, and is never
+  logged or sent back. No key: 503 "Native Land layer is not set up on this
+  server". Native Land slow (over 20 s), unreachable, answering with an
+  error or with something that is not map data: 502 with a plain message
+  ("Native Land did not answer in time.", "Native Land could not be
+  reached.", "Native Land answered with an error (HTTP N).", "Native Land's
+  answer was not the expected map data.", each followed by "Please try
+  again later.").
+- The switch is off by default and kept in the address as
+  `territories=on`, like the reserves' switch. The page asks for the
+  territories only when it is first switched on, once per page load, and
+  keeps them in memory only (`frontend/src/nativeLand.js`); "Loading the
+  Native Land layer…" shows while they load. If that fails, the map says
+  "The Native Land layer could not be loaded." and the switch goes back
+  off; switching it on again tries again.
+- The outlines are a thin dashed dark green line (`#1b7837`), no fill, one
+  colour for all rather than Native Land's own colours, which would clash
+  with the hexagons. By CIEDE2000 the green is 46.3 from the closest step of
+  the three ramps and 24.4 from the reserves' brown. The names, exactly as
+  Native Land writes them, show from zoom 6, one per territory. Like the
+  reserves, the layer cannot be clicked: a click opens the hexagon under it.
+- A "?" beside the switch says: "Territories from Native Land Digital
+  (native-land.ca). This map does not represent or intend to represent
+  official or legal boundaries of any Indigenous nations. Indigenous
+  communities are the rightful stewards of their data." While the layer is
+  on, "Native Land Digital" (linked) is in the map's corner credits, and the
+  species map's footer credits it with the same notes.
+- It is in no CSV download, not in the reserve reminder and not on the
+  Datasets page.
+
 ### The place lookup (tried, not used)
 
 From 2026-11-03 a new place lookup was tried, to draw a point for the place
@@ -2231,7 +2350,8 @@ the box being dragged, beside them). It is a MapLibre line layer, added
 again whenever the area changes so it stays above the hexagons (bottom to
 top: the basemap's own layers, the map's hexagons, which deck.gl draws just
 under the basemap's place names, the place names, the country, province and
-state borders, the reserve outlines and names, the area's shapes and a
+state borders, the Native Land territory outlines and names, the reserve
+outlines and names, the area's shapes and a
 polygon being drawn, and on top the open hexagon's outline, which deck.gl
 puts back on top each time it updates). A shared link fits the shapes in view
 (`shapesBounds`).
@@ -2240,8 +2360,8 @@ Country, province and state borders come from the basemap's own
 OpenMapTiles boundary data (no data file of ours): two MapLibre line
 layers, a light grey line (gray70, `#b3b3b3`, Evan's choice of 2026-12-07)
 on a white casing (`frontend/src/borders.js`),
-are drawn above the hexagons on every species map, under the reserves, the
-area's shapes and the open hexagon's outline. They draw admin levels 2 (countries) and 4 (provinces
+are drawn above the hexagons on every species map, under the Native Land
+territories, the reserves, the area's shapes and the open hexagon's outline. They draw admin levels 2 (countries) and 4 (provinces
 and states), leave out sea borders and keep disputed ones.
 
 Measured on 2026-11-17 in headless Chrome: drawing a box at the widest
@@ -2662,8 +2782,10 @@ shows, top to bottom:
 
 It does not show the extent box (waiting for the sensitive-species decision).
 A footer below the map on every page (`frontend/src/SiteFooter.jsx`) says
-where the data comes from, that BCBN does not set conservation statuses, and
-that the sources do not endorse the site. That text is folded under an "About
+where the data comes from (the conservation statuses, the taxonomy, the
+occurrence records, the reserve outlines, the Native Land territories with
+Native Land's notes, and the base map), that BCBN does not set conservation
+statuses, and that the sources do not endorse the site. That text is folded under an "About
 this data" line, closed when the page opens (a native `<details>`, shared with
 the Datasets page footer in `frontend/src/CollapsibleFooter.jsx`); the line
 saying the site is supported by the Digital Research Alliance of Canada sits

@@ -121,6 +121,50 @@ Run ssh ubuntu@199.241.167.109 once by hand to accept the VM's key; if your
 key has a passphrase, run ssh-add first. Your public key must be added to
 the VM by its admin."
 
+## The Native Land key (once, on the VM)
+
+The map's "Indigenous territories (Native Land)" layer needs Native Land
+Digital's API key on the VM. `deploy.sh` never sends it: it lives only in
+`/etc/bcbn/native-land.env` (owned by root, mode 600), which the
+`bcbn-api` service reads through an `EnvironmentFile` line. Without it the
+site works, but the layer answers "The Native Land layer could not be
+loaded." when switched on. Set it up once (these commands have not been
+run on the VM yet):
+
+```
+ssh ubuntu@199.241.167.109
+
+# 1. The key file: an empty file owned by root, readable by root only (600).
+sudo mkdir -p /etc/bcbn
+sudo install -m 600 -o root -g root /dev/null /etc/bcbn/native-land.env
+
+# 2. Put the key in it. This opens an editor (nano on Ubuntu); type one line,
+#    NATIVE_LAND_API_KEY=<the key>   (no quotes, no spaces, no "export"),
+#    then save (Ctrl+O, Enter) and quit (Ctrl+X).
+sudoedit /etc/bcbn/native-land.env
+
+# 3. Tell the bcbn-api service to read it, in a drop-in file of its own,
+#    so the service file itself is not changed.
+sudo mkdir -p /etc/systemd/system/bcbn-api.service.d
+printf '[Service]\nEnvironmentFile=/etc/bcbn/native-land.env\n' | sudo tee /etc/systemd/system/bcbn-api.service.d/native-land.conf
+sudo systemctl daemon-reload
+
+# 4. Restart the API so it reads the key, and check.
+sudo systemctl restart bcbn-api
+sudo ls -l /etc/bcbn/native-land.env          # -rw------- 1 root root ...
+systemctl show bcbn-api -p EnvironmentFiles     # names the file (not the key)
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/api/native-land/territories
+```
+
+The last line should print `200`. `503` means the API did not get the key
+(check steps 2 and 3, then restart); `502` means it has the key but Native
+Land refused it or did not answer (check the key, or try again later).
+systemd reads the file as root before the API starts, so the API never
+needs to read it itself. To change the key, repeat step 2 and the restart.
+Never `cat` the file or type the key in a command, where it would stay in
+the shell's history. Later deploys keep the key: they restart the same
+service, which reads the same file.
+
 ## What it does
 
 1. **Checks this computer**: run from the top of the repo (checked with

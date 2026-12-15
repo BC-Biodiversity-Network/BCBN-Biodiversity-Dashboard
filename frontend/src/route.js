@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { RESERVES_SHOWN_BY_DEFAULT } from './reserves'
+import { TERRITORIES_SHOWN_BY_DEFAULT } from './nativeLand'
 import { AreaProblem, areaText, readAreaText } from './areaShapes.js'
 
 // Which page is shown, and the Datasets page's state, kept in the address
@@ -60,6 +61,9 @@ import { AreaProblem, areaText, readAreaText } from './areaShapes.js'
 //   ...&reserves=off                  the reserve layer switched off (or
 //                                     reserves=on, if the default is ever
 //                                     off), kept the same way as the years
+//   ...&territories=on                the "Indigenous territories (Native
+//                                     Land)" layer switched on (it is off
+//                                     by default), kept the same way
 //   ?view=indigenous                  the Indigenous data page
 //   ?view=datasets&q=eagle&sort=oldest&catalogue=catalogue.data.gov.bc.ca
 //       &year_from=2010&year_to=2020&organism=salmon&access=open&mappable=1
@@ -186,6 +190,38 @@ export function withReserves(search, shown) {
   const params = new URLSearchParams(search)
   params.delete('reserves')
   addReserves(params, shown)
+  return mapAddress(params, (p) => p.toString().replace(/%2C/gi, ','))
+}
+
+// Whether the "Indigenous territories (Native Land)" layer is shown on the
+// species map, from a query string: territories=on or territories=off, else
+// TERRITORIES_SHOWN_BY_DEFAULT (off).
+export function readTerritoriesShown(search) {
+  const value = new URLSearchParams(search).get('territories')
+  if (value === 'on') {
+    return true
+  }
+  if (value === 'off') {
+    return false
+  }
+  return TERRITORIES_SHOWN_BY_DEFAULT
+}
+
+// Adds the territory layer's setting to a query string's parameters, only
+// when it differs from the default, so the plain map's address stays plain.
+function addTerritories(params, shown) {
+  if (shown !== TERRITORIES_SHOWN_BY_DEFAULT) {
+    params.set('territories', shown ? 'on' : 'off')
+  }
+}
+
+// A species map query string with the territory layer's setting replaced
+// (shown, true or false), everything else kept as it is, as withReserves
+// does.
+export function withTerritories(search, shown) {
+  const params = new URLSearchParams(search)
+  params.delete('territories')
+  addTerritories(params, shown)
   return mapAddress(params, (p) => p.toString().replace(/%2C/gi, ','))
 }
 
@@ -573,8 +609,9 @@ export function withYears(search, years) {
 // rank card's, the hexagon panel's and the area panel's species lists (see
 // readList), left out when null or the defaults; areaPanelOpen false keeps
 // the area with its panel closed. years is the year range of the map (null
-// for all years), and reservesShown whether the reserve layer is on (see
-// readReservesShown). The area is written as its area text (areaText),
+// for all years), reservesShown whether the reserve layer is on (see
+// readReservesShown), and territoriesShown whether the "Indigenous
+// territories (Native Land)" layer is on (see readTerritoriesShown). The area is written as its area text (areaText),
 // with its commas, colons and semicolons left as they are, and every
 // comma elsewhere too, so the address stays readable. With nothing open
 // and every option at its default, it is the plain map, "?view=map" (see
@@ -582,6 +619,7 @@ export function withYears(search, years) {
 export function mapSearch({
   species = null, rank = null, cell = null, area = null, rankList = null, cellList = null, areaList = null,
   areaPanelOpen = true, years = null, reservesShown = RESERVES_SHOWN_BY_DEFAULT,
+  territoriesShown = TERRITORIES_SHOWN_BY_DEFAULT,
 } = {}) {
   const params = new URLSearchParams()
   if (species) {
@@ -611,6 +649,7 @@ export function mapSearch({
   }
   addYears(params, years)
   addReserves(params, reservesShown)
+  addTerritories(params, territoriesShown)
   // The area text only holds digits, ".", "-", ",", ":", ";", "b" and "p",
   // none of which needs writing as %XX in a query string.
   return mapAddress(params, (p) => p.toString().replace(/%2C/gi, ',')

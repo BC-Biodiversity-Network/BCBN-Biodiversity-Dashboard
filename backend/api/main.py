@@ -29,6 +29,14 @@ Endpoints so far:
                     outlines. /api/hexes/{cell} and /api/area, and their
                     downloads, also name the reserves their hexagons touch
                     (reserve_names), under the rule in settings.py.
+    GET /api/native-land/territories
+                    the map's "Indigenous territories (Native Land)" layer:
+                    Native Land Digital's territories that touch BC, asked
+                    for afresh on every request with the server's key
+                    (NATIVE_LAND_API_KEY) and passed on unchanged, never
+                    stored (their terms; see native_land.py). No key set
+                    gives 503; Native Land slow (20 s) or failing gives 502.
+                    It takes no parameters.
     GET /api/species/{key}
                     one species card (see species.py), with how many
                     BC data datasets mention the species. An old key that
@@ -149,6 +157,7 @@ from api.datasets import (DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, DatasetsRequestError
 from api.db import open_data
 from api.export import csv_file, export_area, export_datasets, export_date, export_hexagon, export_rank
 from api.hexes import HexesRequestError, species_hexes, year_range
+from api.native_land import NativeLandFailed, NativeLandNotSetUp, fetch_territories
 from api.ranks import DEFAULT_PAGE_SIZE as RANK_PAGE_SIZE
 from api.ranks import MAX_PAGE_SIZE as RANK_MAX_PAGE_SIZE
 from api.ranks import RANKS, RankRequestError, UnknownRank, prepare_rank_cards, rank_card, rank_hexes
@@ -274,6 +283,25 @@ def create_app(settings=None):
         No parameters: nothing here is chosen by reserve. About 1 MB, so
         the gzip set-up above sends it compressed (about 0.3 MB)."""
         return Response(content=request.app.state.data.reserves.layer, media_type="application/json")
+
+    @app.get("/api/native-land/territories")
+    def native_land_territories(request: Request):
+        """Return Native Land Digital's territories that touch BC, exactly
+        as Native Land sends them (see native_land.py). Asked for on every
+        request and never stored or cached, because Native Land's terms
+        forbid storing their data. 503 when the server has no key, 502 when
+        Native Land is slow or failing; neither message holds the key. It
+        is a plain def, so FastAPI runs it in a worker thread and the wait
+        for Native Land holds up no other request."""
+        try:
+            body = fetch_territories(request.app.state.data.settings.native_land_api_key)
+        except NativeLandNotSetUp as error:
+            raise HTTPException(status_code=503, detail=str(error))
+        except NativeLandFailed as error:
+            raise HTTPException(status_code=502, detail=str(error))
+        # no-store: the browser keeps it in memory for the visit, but
+        # neither it nor anything between may save a copy.
+        return Response(content=body, media_type="application/json", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/species/{key}")
     def species(key: str, request: Request, year_from: int | None = None, year_to: int | None = None):

@@ -422,6 +422,18 @@ export function exportDateWords(isoDate) {
   return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 }
 
+// React's key for one BCSEE entry in the card's list, which must be
+// different for every entry. The name and status are not enough: two
+// entries can share both (two Sockeye populations with the same English
+// name and the same status, for example). Each entry's BCSEE element codes
+// are its own (the pipeline gives every element code to exactly one entry),
+// so they are the key when the API sends them; otherwise the entry's place
+// in the list, with its name.
+export function bcseeEntryKey(entry, index) {
+  const codes = entry.element_codes ?? []
+  return codes.length > 0 ? `codes:${codes.join(' ')}` : `entry ${index}:${entry.scientific_label}`
+}
+
 // The conservation status section. Everything in it comes from BCSEE, and
 // every status chip says so; the source and its dates are in the Sources
 // section at the bottom. Each entry shows its federal status under it when
@@ -447,9 +459,9 @@ function BcseeSection({ bcsee }) {
       {intro && <p className="bcsee-summary">{intro}</p>}
       {entries.length > 0 && (
         <ul className="bcsee-entries">
-          {entries.map((entry) => (
+          {entries.map((entry, index) => (
             <BcseeEntry
-              key={entry.element_codes.join(' ')}
+              key={bcseeEntryKey(entry, index)}
               entry={entry}
               scope={perEntry ? entryScope(entry, separate) : null}
             />
@@ -545,10 +557,12 @@ export function noDateSentence(count) {
 }
 
 // A list of names in italics, joined the way a sentence lists them: "A",
-// "A and B", "A, B and C".
+// "A and B", "A, B and C". The key has the name's place in the list as
+// well as the name, because two merged keys can have the same name (the
+// same name by different authors, for example).
 function ItalicNames({ names }) {
   return names.map((name, index) => (
-    <Fragment key={name}>
+    <Fragment key={`${index}:${name}`}>
       {index > 0 && (index === names.length - 1 ? ' and ' : ', ')}
       <i>{name}</i>
     </Fragment>

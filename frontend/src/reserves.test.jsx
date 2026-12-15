@@ -199,15 +199,15 @@ describe('the reserve layer\'s setting in the address', () => {
 })
 
 describe('the Indigenous data page', () => {
-  it('has its own address, its heading, the draft line and the three paragraphs word for word', () => {
+  it('has its own address, its heading and the three paragraphs word for word, with no draft line', () => {
     expect(readView(INDIGENOUS_PAGE_SEARCH)).toBe('indigenous')
     expect(readView('?view=other')).toBe('species')
     const { container } = render(<IndigenousDataPage />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Indigenous data on this site')
-    // The draft line first, in its muted style, then Evan's text.
+    // Only Evan's three paragraphs: the line saying the page was a draft
+    // was taken out on Dec 15, 2026, at Evan's request.
     const paragraphs = [...container.querySelectorAll('p')]
     expect(paragraphs.map((p) => p.textContent)).toEqual([
-      'This page is a draft. We are still working on it.',
       'The entirety of British Columbia is on the traditional, ancestral, and unceded territory of the First '
         + 'Nations and Métis peoples. Therefore, all data, including biodiversity data, collected in British '
         + 'Columbia concerns Indigenous peoples. With this in mind, we as the BC Biodiversity Network respect '
@@ -222,8 +222,8 @@ describe('the Indigenous data page', () => {
       'If you have questions or concerns about the data displayed here, please reach out to '
         + 'bcbn@biodiversity.ubc.ca.',
     ])
-    expect(paragraphs[0].className).toBe('indigenous-page-draft')
-    expect(paragraphs.slice(1).every((p) => p.className === '')).toBe(true)
+    expect(paragraphs.every((p) => p.className === '')).toBe(true)
+    expect(container.textContent).not.toContain('draft')
   })
 
   it('links the Native Land map in a new tab, as the footer does, and the email address with mailto:', () => {

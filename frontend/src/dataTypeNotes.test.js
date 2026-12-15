@@ -8,7 +8,7 @@ describe('the notes on the types of data', () => {
   it('says the maps are records, not species ranges', () => {
     expect(LEGEND_NOTE).toBe(
       'These maps show where people have recorded wildlife, not where wildlife is, so they are not species ranges. '
-      + 'A hexagon with no records does not mean a species is absent. Records cluster where people go.')
+      + 'A hexagon with no records does not mean a species is absent.')
   })
 
   it('says the Datasets page lists datasets, not species records', () => {

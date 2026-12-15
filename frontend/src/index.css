@@ -2085,7 +2085,7 @@ body {
   font-weight: 600;
 }
 
-/* The Indigenous data page: a heading, the draft line and the text. The
+/* The Indigenous data page: a heading and the text. The
    text uses the full width of the page, out to the padding, with no column
    limit (Lucia's choice, Dec 8, 2026). */
 .indigenous-page {
@@ -2103,13 +2103,6 @@ body {
    links, not the browser's default blue and purple. */
 .indigenous-page a {
   color: #184f95;
-}
-
-/* The line saying the page is a draft: smaller, in the grey the site uses
-   for its other notes. */
-.indigenous-page .indigenous-page-draft {
-  font-size: 13px;
-  color: #666;
 }
 
 /* The Native Land address and the email address: kept in one piece, so a

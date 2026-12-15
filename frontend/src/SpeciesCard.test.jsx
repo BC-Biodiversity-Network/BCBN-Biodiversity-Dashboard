@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { gbifBcSearchUrl } from './gbifLinks'
 import SpeciesCard, {
-  FEDERAL_NOTE, entryScope, exportDateWords, federalLines, noDateSentence, scopeSummary,
+  FEDERAL_NOTE, bcseeEntryKey, entryScope, exportDateWords, federalLines, noDateSentence, scopeSummary,
 } from './SpeciesCard'
 
 // The BC polygon file the species card's GBIF link must carry unchanged
@@ -23,11 +23,15 @@ const META = {
 }
 
 // One BCSEE entry as the API sends it. level is BCSEE's own level for it.
-function entry(status, label, common, { level = 'Species', speciesLevel = level === 'Species' } = {}) {
+// codes are its BCSEE element codes. Real codes are different for every
+// entry, so two entries on one card that share a name and a status (the
+// caribou populations below) must each be given their own.
+function entry(status, label, common,
+  { level = 'Species', speciesLevel = level === 'Species', codes = [`${label}-${status}`] } = {}) {
   return {
     status, scientific_label: label, scientific_label_source: 'GBIF', common_label: common,
     classification_level: level, is_species_level: speciesLevel, is_gbif_synonym: false,
-    element_codes: [`${label}-${status}`], ...SOURCE,
+    element_codes: codes, ...SOURCE,
   }
 }
 
@@ -385,10 +389,13 @@ function federalTexts(panel) {
     (li) => [...li.querySelectorAll('.bcsee-federal')].map((el) => el.textContent))
 }
 
-// The caribou card's BCSEE entries as the API sends them (real values).
+// The caribou card's BCSEE entries as the API sends them (real values,
+// apart from the element codes, which are made up here but, as in BCSEE,
+// different for each population).
 function caribou() {
   const population = (status, name, federal) =>
-    federalEntry(status, 'Rangifer tarandus', `Caribou (${name} Population)`, federal, { level: 'Population' })
+    federalEntry(status, 'Rangifer tarandus', `Caribou (${name} Population)`, federal,
+      { level: 'Population', codes: [`caribou-${name}`] })
   return makeCard({
     specieskey: '4RF6J', english_name: 'Caribou',
     bcsee: bcsee('listed', [
@@ -466,6 +473,51 @@ describe('federal status (COSEWIC, SARA) on each BCSEE entry', () => {
     expect(federalLines({})).toEqual([])
     expect(exportDateWords('2026-05-05')).toBe('May 5, 2026')
     expect(FEDERAL_NOTE('May 5, 2026')).toContain('(export of May 5, 2026)')
+  })
+})
+
+describe('BCSEE entries that share a name and a status', () => {
+  // Two Sockeye populations with the same names and the same status, told
+  // apart only by their element codes (codes made up here), or by nothing
+  // at all when the API sends no codes.
+  const SOCKEYE = 'Sockeye Salmon (Lake Population)'
+  function twoSockeye(codesA, codesB) {
+    return makeCard({
+      specieskey: '5FJYV', english_name: 'Sockeye Salmon',
+      bcsee: bcsee('listed', [
+        entry('Red', 'Oncorhynchus nerka', SOCKEYE, { level: 'Population', codes: codesA }),
+        entry('Red', 'Oncorhynchus nerka', SOCKEYE, { level: 'Population', codes: codesB }),
+      ]),
+    })
+  }
+
+  // The messages React wrote to console.error while the card was shown
+  // that say two items in a list had the same key.
+  function sameKeyWarnings(errorSpy) {
+    return errorSpy.mock.calls.map((args) => args.join(' ')).filter((text) => text.includes('same key'))
+  }
+
+  it('shows both entries, with no duplicate-key warning, when each has its own element codes', async () => {
+    const errors = vi.spyOn(console, 'error')
+    const { panel } = await showCard(twoSockeye(['sockeye-a'], ['sockeye-b']))
+    const texts = entryTexts(panel)
+    expect(texts).toHaveLength(2)
+    texts.forEach((text) => expect(text).toContain(`BCSEE: RedOncorhynchus nerka (common name: ${SOCKEYE})`))
+    expect(sameKeyWarnings(errors)).toEqual([])
+  })
+
+  it('shows both entries, with no duplicate-key warning, when the API sends no element codes', async () => {
+    const errors = vi.spyOn(console, 'error')
+    const { panel } = await showCard(twoSockeye([], []))
+    expect(entryTexts(panel)).toHaveLength(2)
+    expect(sameKeyWarnings(errors)).toEqual([])
+  })
+
+  it('keys an entry by its element codes, or else by its place in the list and its name', () => {
+    expect(bcseeEntryKey({ element_codes: ['A1', 'A2'], scientific_label: 'X' }, 0)).toBe('codes:A1 A2')
+    expect(bcseeEntryKey({ element_codes: [], scientific_label: 'Oncorhynchus nerka' }, 0))
+      .toBe('entry 0:Oncorhynchus nerka')
+    expect(bcseeEntryKey({ scientific_label: 'Oncorhynchus nerka' }, 1)).toBe('entry 1:Oncorhynchus nerka')
   })
 })
 

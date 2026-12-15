@@ -187,7 +187,7 @@ describe('the species map', () => {
     // The whole note, word for word: records, not species ranges.
     expect(legend.querySelector('.legend-note').textContent).toBe(
       'These maps show where people have recorded wildlife, not where wildlife is, so they are not species ranges. '
-      + 'A hexagon with no records does not mean a species is absent. Records cluster where people go.')
+      + 'A hexagon with no records does not mean a species is absent.')
   })
 
   it('asks for the resolution of the current tier, once per tier', async () => {

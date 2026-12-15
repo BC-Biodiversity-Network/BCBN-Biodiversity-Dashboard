@@ -243,14 +243,18 @@ COOPERS_NAMES = {
 
 def write_coopers_bcsee(folder):
     """Write a tiny bcsee_gbif_match.parquet and bcsee_status.parquet with
-    BCSEE's Cooper's Hawk entry matched to VP2T6, as it is."""
+    BCSEE's Cooper's Hawk entry matched to VP2T6, as it is, including its
+    federal status columns as BCSEE has them (COSEWIC Not at Risk, no SARA
+    listing), which build_bcsee_status_display.py now reads."""
     match = pd.DataFrame([{
         "element_code": "ABNKC12040", "scientific_name": "Accipiter cooperii",
         "gbif_species_key": "VP2T6", "gbif_usage_key": "VP2T6", "gbif_match_type": "EXACT",
         "gbif_rank": "SPECIES", "gbif_status": "ACCEPTED", "join_ok": True}])
     status = pd.DataFrame([{
         "element_code": "ABNKC12040", "scientific_name": "Accipiter cooperii",
-        "bc_list": "Yellow", "english_name": "Cooper's Hawk", "classification_level": "Species"}])
+        "bc_list": "Yellow", "english_name": "Cooper's Hawk", "classification_level": "Species",
+        "cosewic": "Not at Risk", "cosewic_date": "1996-05-01", "sara_schedule": None,
+        "sara_status": None, "sara_date": None}])
     write_parquet(match, folder / "bcsee_gbif_match.parquet")
     write_parquet(status, folder / "bcsee_status.parquet")
 

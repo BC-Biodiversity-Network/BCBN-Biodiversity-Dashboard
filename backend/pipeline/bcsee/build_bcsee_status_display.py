@@ -11,8 +11,9 @@ a list of status entries the front end can lay out and style.
 Inputs, all in --data-dir:
     bcsee_gbif_match.parquet   from match_bcsee_gbif.py. Only rows with
                                join_ok are used, joined on gbif_species_key.
-    bcsee_status.parquet       from pull_bcsee.py, for bc_list, english_name
-                               and the classification level.
+    bcsee_status.parquet       from pull_bcsee.py, for bc_list, english_name,
+                               the classification level and the federal
+                               status columns (see rule 2).
     bcsee_raw/gbif_match_answers_v2.jsonl
                                GBIF's saved answers from match_bcsee_gbif.py,
                                for the GBIF names. Names not found there are
@@ -88,9 +89,21 @@ Rules:
                          the tag is shown next to that label, and not when
                          it is the same as species_name.
        element_codes     the BCSEE element_codes behind the entry
+       cosewic, cosewic_date, sara_schedule, sara_status, sara_date
+                         the federal status of the entry, as BCSEE records
+                         it: COSEWIC's assessment and its date, and the
+                         SARA schedule, SARA status and their date. Copied
+                         word for word from bcsee_status.parquet (a combined
+                         value such as "Endangered / Threatened" stays one
+                         value); an empty cell is null. They sit on each
+                         entry, not on the species, because the entries of
+                         one species can differ (caribou populations, for
+                         example). general_status_canada is not used.
   3. Entries that end up the same (status, scientific_label and
      common_label) are merged into one, keeping all their element_codes.
      BCSEE lists Tricholoma zelleri twice, for example, both Yellow.
+     The merged entries must also have the same federal values; if they
+     do not, the run stops and lists them, rather than pick one.
   4. Order: species-level BCSEE entries first, then Red, Blue, Yellow,
      Exotic, then Not Reviewed, Unknown, Accidental, No Status (any other
      value last). Ties are broken by scientific_label, so every run gives
@@ -144,8 +157,9 @@ Output, one row per GBIF species:
         for a species in BCSEE without one), element_codes (every BCSEE element_code,
         in entry order), entries (the list of status entries; each also
         has matched_species_keys, the key or keys its element_codes were
-        matched to before the key merge, and also_applied_from_key, see
-        "Extra keys"), matched_species_keys (every such
+        matched to before the key merge, also_applied_from_key, see
+        "Extra keys", and the five federal fields of rule 2, last),
+        matched_species_keys (every such
         key on the row), and where the statuses come from, for the front end
         to show next to every status: status_source ("BC Species and
         Ecosystems Explorer (BCSEE)"), status_source_date (the date the
@@ -230,6 +244,11 @@ MARKED_KINGDOMS = {"Plantae", "Fungi"}
 
 OUTPUT_NAME = "bcsee_status_by_gbif_species"
 
+# The federal status columns of bcsee_status.parquet carried onto each
+# entry (rule 2), in the order they are written. general_status_canada is
+# left out on purpose: its values are from 2000 to 2010.
+FEDERAL_FIELDS = ["cosewic", "cosewic_date", "sara_schedule", "sara_status", "sara_date"]
+
 # The hand-checked extra keys, kept in git next to this script.
 EXTRA_KEYS_FILE = Path(__file__).resolve().parent / "bcsee_extra_keys.csv"
 EXTRA_KEY_COLUMNS = ["element_code", "extra_gbif_species_key", "bcsee_scientific_name",
@@ -276,9 +295,13 @@ def read_entries(data, merge_pairs=None):
     Applies the overrides, then the species key merge (merge_pairs, from
     read_key_merge, or None for no merge), keeps rows with join_ok or an
     override, adds
-    bc_list, english_name and the classification level from
-    bcsee_status.parquet, and keeps only the values in KEPT_VALUES. The
+    bc_list, english_name, the classification level and the federal status
+    columns (FEDERAL_FIELDS) from bcsee_status.parquet, and keeps only the
+    values in KEPT_VALUES. The
     entries left out (Extinct, Other) are printed, so they can be checked.
+    If bcsee_status.parquet has no federal columns, DuckDB stops with the
+    missing column's name: pull_bcsee.py keeps every column of the
+    province's export, so that would mean the province renamed one.
     """
     con = duckdb.connect()
     match = con.execute(
@@ -286,7 +309,8 @@ def read_entries(data, merge_pairs=None):
         f"gbif_match_type, gbif_rank, gbif_status, join_ok "
         f"FROM '{data / 'bcsee_gbif_match.parquet'}'").df()
     status = con.execute(
-        f"SELECT element_code, bc_list, english_name, classification_level "
+        f"SELECT element_code, bc_list, english_name, classification_level, "
+        f"{', '.join(FEDERAL_FIELDS)} "
         f"FROM '{data / 'bcsee_status.parquet'}'").df()
     con.close()
 
@@ -629,12 +653,30 @@ def gbif_has_own_entry(row):
     return (row["classification_level"] == "Species") == (row["gbif_rank"] == "SPECIES")
 
 
+def federal_value(value):
+    """
+    Return one federal status cell as it is written in BCSEE, or None for
+    an empty cell.
+
+    The value is not reworded, trimmed or split: "Endangered / Threatened"
+    stays exactly that. Only a missing cell (None, or the NaN pandas uses
+    for one) or a cell with nothing but spaces becomes None, so an empty
+    value is always a true null in the output.
+    """
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    if isinstance(value, str) and not value.strip():
+        return None
+    return value
+
+
 def describe(row, names):
     """
     Turn one BCSEE entry into one status entry, as the docstring at the top
     describes. Returns a dictionary of the entry's fields. is_gbif_synonym
     here is GBIF's view of the name only; group_by_species() clears it when
-    the name is the species name itself.
+    the name is the species name itself. The federal fields (FEDERAL_FIELDS)
+    come last, each as federal_value() returns it.
     """
     if row["key_changed"]:
         # The overridden key itself, not the kept key it may have been
@@ -657,6 +699,8 @@ def describe(row, names):
         # The key this entry was copied from by bcsee_extra_keys.csv, or empty.
         "also_applied_from_key": row.get("also_applied_from_key", "") or "",
         "element_code": row["element_code"],
+        # The entry's own federal status, word for word from BCSEE.
+        **{field: federal_value(row[field]) for field in FEDERAL_FIELDS},
     }
 
 
@@ -665,11 +709,15 @@ def merge_same(entries):
     Merge entries of one GBIF species that show the same status,
     scientific_label and common_label, keeping all their element_codes.
 
-    Returns the merged entries and a list of merges where the entries
-    disagreed on name_source or a tag, for the report. When they disagree,
-    a tag is kept if any of the merged entries has it.
+    Returns three things: the merged entries; a list of merges where the
+    entries disagreed on name_source or a tag, for the report (when they
+    disagree, a tag is kept if any of the merged entries has it); and a
+    list of merges where the entries disagreed on a federal field, as
+    (first element_code, other element_code, field, first value, other
+    value). The federal values are never chosen between: the caller stops
+    the run if that last list is not empty.
     """
-    merged, odd = {}, []
+    merged, odd, federal_clashes = {}, [], []
     for entry in entries:
         same = (entry["status"], entry["scientific_label"], entry["common_label"])
         if same not in merged:
@@ -682,6 +730,12 @@ def merge_same(entries):
                       "is_gbif_synonym"):
             if kept[field] != entry[field]:
                 odd.append((kept["element_codes"][0], entry["element_code"], field))
+        # The merged entry keeps the first entry's federal values, which is
+        # only right if every entry merged into it has the same ones.
+        for field in FEDERAL_FIELDS:
+            if kept[field] != entry[field]:
+                federal_clashes.append((kept["element_codes"][0], entry["element_code"],
+                                        field, kept[field], entry[field]))
         kept["is_species_level"] |= entry["is_species_level"]
         kept["is_gbif_synonym"] |= entry["is_gbif_synonym"]
         kept["element_codes"].append(entry["element_code"])
@@ -689,7 +743,7 @@ def merge_same(entries):
     for entry in merged.values():
         entry["element_codes"].sort()
         entry["matched_species_keys"] = sorted(set(entry["matched_species_keys"]))
-    return list(merged.values()), odd
+    return list(merged.values()), odd, federal_clashes
 
 
 def order_key(entry):
@@ -725,13 +779,18 @@ def group_by_species(kept, names):
     """
     Gather the status entries of each GBIF species into one row.
 
-    Returns the table and the list of odd merges from merge_same().
+    Returns the table and the list of odd merges from merge_same(). Stops
+    with every clash listed if any merged entries have different federal
+    values (see rule 3), after looking at every species, so one run shows
+    them all.
     """
-    rows, odd = [], []
+    rows, odd, federal_clashes = [], [], []
     for key, group in kept.groupby("gbif_species_key", sort=True):
         species_name = written_like_bcsee(names[key])
-        entries, group_odd = merge_same([describe(r, names) for _, r in group.iterrows()])
+        entries, group_odd, group_clashes = merge_same(
+            [describe(r, names) for _, r in group.iterrows()])
         odd += group_odd
+        federal_clashes += [(key, *clash) for clash in group_clashes]
         # Sort while is_species_level still marks every species-level BCSEE
         # entry, so they come first even when the flag is cleared below.
         entries.sort(key=order_key)
@@ -755,6 +814,12 @@ def group_by_species(kept, names):
             "entries": entries,
             "matched_species_keys": sorted(set(group["matched_species_key"])),
         })
+    if federal_clashes:
+        lines = [f"  {key}: {first} has {field} {first_value!r}, {other} has {other_value!r}"
+                 for key, first, other, field, first_value, other_value in federal_clashes]
+        raise ValueError(f"{len(federal_clashes)} merged entries have different federal "
+                         f"values, so none was picked. Check them in BCSEE:\n"
+                         + "\n".join(lines))
     return pd.DataFrame(rows), odd
 
 
@@ -766,7 +831,9 @@ def write_outputs(table, data):
     is complete, so a failed run cannot leave a broken file. The Parquet
     file is built by DuckDB from flat text columns, so the list columns
     come out the same with any DuckDB version, including 0.10.3 on the lab
-    server.
+    server. The federal fields go last in each entry and are cast to text,
+    so a field that is null on every entry is still written as text rather
+    than as DuckDB's untyped NULL.
     """
     parquet = data / f"{OUTPUT_NAME}.parquet"
     csv = data / f"{OUTPUT_NAME}.csv"
@@ -788,6 +855,10 @@ def write_outputs(table, data):
     # statuses. It must not be rebuilt from the entries here, because the
     # entries also hold Not Reviewed, Unknown and so on.
     species["statuses"] = species["statuses"].map(";".join)
+
+    # The federal fields of each entry, as text (see the docstring).
+    federal_struct_fields = ",\n                           ".join(
+        f"{field} := CAST({field} AS VARCHAR)" for field in FEDERAL_FIELDS)
 
     tmp = parquet.with_suffix(".parquet.partial")
     con = duckdb.connect()
@@ -817,8 +888,8 @@ def write_outputs(table, data):
                            is_gbif_synonym := is_gbif_synonym,
                            matched_species_keys := string_split(matched_species_keys, ';'),
                            also_applied_from_key := also_applied_from_key,
-                           element_codes := string_split(element_codes, ';'))
-                           ORDER BY position) AS entries,
+                           element_codes := string_split(element_codes, ';'),
+                           {federal_struct_fields}) ORDER BY position) AS entries,
                        flatten(list(string_split(element_codes, ';')
                            ORDER BY position)) AS element_codes
                 FROM flat GROUP BY gbif_species_key
@@ -924,8 +995,9 @@ def report_merge(table, kept):
 
 
 def report(table, kept, odd):
-    """Print counts and anything a person should look at. kept is the
-    table of BCSEE entries from read_entries()."""
+    """Print counts and anything a person should look at, including how
+    many entries and species have a federal status (a COSEWIC or SARA
+    value). kept is the table of BCSEE entries from read_entries()."""
     with_status = int((table["statuses"].map(len) > 0).sum())
     print(f"  {len(table):,} GBIF species in BCSEE: {with_status:,} with a shown "
           f"status, {len(table) - with_status:,} without one; "
@@ -940,6 +1012,15 @@ def report(table, kept, odd):
         lambda es: any(e["status"] not in SHOWN_STATUSES for e in es))]
     print(f"  {len(mixed):,} species with a shown status also have entries without "
           f"one (each keeps its own BCSEE value)")
+    # A federal status here means a COSEWIC assessment or a SARA schedule.
+    def has_federal(e):
+        """True if the entry has a COSEWIC or a SARA schedule value."""
+        return e["cosewic"] is not None or e["sara_schedule"] is not None
+    federal_species = int(table["entries"].map(lambda es: any(has_federal(e) for e in es)).sum())
+    print(f"  {sum(has_federal(e) for e in entries):,} entries of {federal_species:,} species "
+          f"have a federal status (COSEWIC or SARA); "
+          f"{sum(e['cosewic'] is not None for e in entries):,} with COSEWIC, "
+          f"{sum(e['sara_schedule'] is not None for e in entries):,} with a SARA schedule")
     for e in merged:
         print(f"    merged {', '.join(e['element_codes'])}: "
               f"{e['status']} {e['scientific_label']}")

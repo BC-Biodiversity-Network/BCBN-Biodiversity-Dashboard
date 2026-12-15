@@ -45,15 +45,17 @@ NAMES = {
 }
 
 
-def kept_row(code, key, name, bc_list, level="Species", english=""):
+def kept_row(code, key, name, bc_list, level="Species", english="", **federal):
     """One row of the table read_entries() returns, for an entry GBIF
-    matched at species level to key."""
+    matched at species level to key. Federal fields not given (cosewic,
+    sara_status and so on) are empty, as for most BCSEE entries."""
     return {"element_code": code, "scientific_name": name, "gbif_species_key": key,
             "gbif_usage_key": key, "gbif_match_type": "EXACT",
             "gbif_rank": "SPECIES" if level == "Species" else "SUBSPECIES",
             "gbif_status": "ACCEPTED", "join_ok": True, "key_changed": False,
             "matched_species_key": key, "bc_list": bc_list, "english_name": english,
-            "classification_level": level}
+            "classification_level": level,
+            **{field: federal.get(field) for field in bcsee.FEDERAL_FIELDS}}
 
 
 def test_grouping_keeps_no_status_entries_apart():
@@ -79,7 +81,9 @@ def test_grouping_keeps_no_status_entries_apart():
 
 def write_inputs(folder):
     """Write a tiny bcsee_gbif_match.parquet and bcsee_status.parquet: one
-    entry for each BCSEE value, all matched to key K1."""
+    entry for each BCSEE value, all matched to key K1. The first entry (Red)
+    has a COSEWIC and SARA status; the federal columns of the others are
+    empty."""
     values = ["Red", "Yellow", "Not Reviewed", "Unknown", "Accidental", "No Status",
               "Extinct", "Other"]
     match = pd.DataFrame({
@@ -88,9 +92,13 @@ def write_inputs(folder):
         "gbif_species_key": "K1", "gbif_usage_key": "K1", "gbif_match_type": "EXACT",
         "gbif_rank": "SPECIES", "gbif_status": "ACCEPTED", "join_ok": True,
     })
+    empty = [None] * (len(values) - 1)
     status = pd.DataFrame({
         "element_code": match["element_code"], "bc_list": values,
         "english_name": "", "classification_level": "Species",
+        "cosewic": ["Endangered"] + empty, "cosewic_date": ["2014-11-01"] + empty,
+        "sara_schedule": ["1"] + empty, "sara_status": ["Threatened"] + empty,
+        "sara_date": ["2005-01-01"] + empty,
     })
     con = duckdb.connect()
     for name, frame in (("bcsee_gbif_match", match), ("bcsee_status", status)):
@@ -108,6 +116,17 @@ def test_read_entries_keeps_no_status_and_leaves_out_extinct_and_other(tmp_path)
     kept = bcsee.read_entries(tmp_path)
     assert sorted(kept["bc_list"]) == sorted(
         ["Red", "Yellow", "Not Reviewed", "Unknown", "Accidental", "No Status"])
+
+
+def test_read_entries_brings_the_federal_columns(tmp_path):
+    """read_entries() reads the five federal columns from
+    bcsee_status.parquet, so the Red entry has its COSEWIC and SARA values
+    and the Yellow one has none."""
+    write_inputs(tmp_path)
+    kept = bcsee.read_entries(tmp_path).set_index("bc_list")
+    assert [kept.loc["Red", f] for f in bcsee.FEDERAL_FIELDS] == [
+        "Endangered", "2014-11-01", "1", "Threatened", "2005-01-01"]
+    assert all(bcsee.federal_value(kept.loc["Yellow", f]) is None for f in bcsee.FEDERAL_FIELDS)
 
 
 RELEASE_315557 = {"checklistbank_key": 315557, "alias": "COL26.6 XR"}
@@ -295,3 +314,173 @@ def test_the_tracked_extra_keys_file_reads():
     may hold only its header)."""
     extra = bcsee.read_extra_keys(bcsee.EXTRA_KEYS_FILE)
     assert list(extra.columns) == bcsee.EXTRA_KEY_COLUMNS
+
+
+# Federal status (COSEWIC and SARA) on each entry, word for word from BCSEE.
+
+# A caribou-like species: the species entry with no federal status, one
+# population with COSEWIC and SARA, one with COSEWIC only, and the species
+# entry of K2 with a combined COSEWIC value.
+NAMES_FEDERAL = {
+    "K1": {"canonicalName": "Rangifer tarandus", "name": "Rangifer tarandus", "rank": "SPECIES",
+           "status": "ACCEPTED", "kingdom": "Animalia"},
+    "K2": {"canonicalName": "Acipenser transmontanus", "name": "Acipenser transmontanus",
+           "rank": "SPECIES", "status": "ACCEPTED", "kingdom": "Animalia"},
+}
+
+
+def federal_species():
+    """The read_entries() table for the species of NAMES_FEDERAL."""
+    return pd.DataFrame([
+        kept_row("E1", "K1", "Rangifer tarandus", "No Status", english="Caribou"),
+        kept_row("E2", "K1", "Rangifer tarandus pop. 1", "Red", level="Population",
+                 english="Caribou (Southern Mountain Population)",
+                 cosewic="Endangered", cosewic_date="2014-05-01", sara_schedule="1",
+                 sara_status="Threatened", sara_date="2005-01-01"),
+        kept_row("E3", "K1", "Rangifer tarandus pop. 18", "Red", level="Population",
+                 english="Caribou (Central Mountain Population)",
+                 cosewic="Endangered", cosewic_date="2014-05-01"),
+        kept_row("E4", "K2", "Acipenser transmontanus", "No Status", english="White Sturgeon",
+                 cosewic="Endangered / Threatened", cosewic_date="2012-11-01"),
+    ])
+
+
+def federal_of(entry):
+    """The five federal fields of one entry, in FEDERAL_FIELDS order."""
+    return [entry[field] for field in bcsee.FEDERAL_FIELDS]
+
+
+def entries_by_code(table):
+    """Every entry of the table, by its first element_code."""
+    return {e["element_codes"][0]: e for es in table["entries"] for e in es}
+
+
+def test_entry_with_cosewic_and_sara_keeps_all_five_values():
+    """A population assessed by COSEWIC and listed under SARA keeps every
+    federal value on its own entry, next to its own BC status."""
+    table, _ = bcsee.group_by_species(federal_species(), NAMES_FEDERAL)
+    entry = entries_by_code(table)["E2"]
+    assert entry["status"] == "Red"
+    assert federal_of(entry) == ["Endangered", "2014-05-01", "1", "Threatened", "2005-01-01"]
+
+
+def test_entry_with_cosewic_only_has_null_sara():
+    """An entry with a COSEWIC assessment but no SARA listing keeps the
+    COSEWIC values and has null in the three SARA fields."""
+    table, _ = bcsee.group_by_species(federal_species(), NAMES_FEDERAL)
+    assert federal_of(entries_by_code(table)["E3"]) == [
+        "Endangered", "2014-05-01", None, None, None]
+
+
+def test_entry_without_federal_status_is_all_null():
+    """An entry with no federal status has null in all five fields, also
+    when a cell is an empty or blank text rather than missing."""
+    table, _ = bcsee.group_by_species(federal_species(), NAMES_FEDERAL)
+    assert federal_of(entries_by_code(table)["E1"]) == [None] * 5
+    assert bcsee.federal_value("") is None
+    assert bcsee.federal_value("  ") is None
+    assert bcsee.federal_value(float("nan")) is None
+
+
+def test_combined_cosewic_value_is_kept_word_for_word():
+    """A combined COSEWIC value is one value, exactly as BCSEE writes it:
+    not split, not reworded."""
+    table, _ = bcsee.group_by_species(federal_species(), NAMES_FEDERAL)
+    assert entries_by_code(table)["E4"]["cosewic"] == "Endangered / Threatened"
+    assert bcsee.federal_value("Endangered / Threatened") == "Endangered / Threatened"
+
+
+def test_federal_values_do_not_change_anything_else():
+    """The species, entries, BC statuses and order are the same with or
+    without federal values: adding them only adds the five fields."""
+    with_federal, _ = bcsee.group_by_species(federal_species(), NAMES_FEDERAL)
+    plain = federal_species()
+    for field in bcsee.FEDERAL_FIELDS:
+        plain[field] = None
+    without, _ = bcsee.group_by_species(plain, NAMES_FEDERAL)
+
+    def strip(table):
+        """The table with the federal fields taken out of every entry."""
+        out = table.copy()
+        out["entries"] = out["entries"].map(
+            lambda es: [{k: v for k, v in e.items() if k not in bcsee.FEDERAL_FIELDS} for e in es])
+        return out
+
+    pd.testing.assert_frame_equal(strip(with_federal), strip(without))
+    # The usual order: the species entry first, then the two Red
+    # populations by common name (Central before Southern).
+    assert [e["element_codes"] for e in with_federal.set_index("gbif_species_key").loc["K1", "entries"]] \
+        == [["E1"], ["E3"], ["E2"]]
+
+
+def test_merged_entry_with_the_same_federal_values_keeps_them():
+    """Two BCSEE entries merged into one (same status and names) with the
+    same federal values give one entry with those values."""
+    same = dict(cosewic="Special Concern", cosewic_date="2010-04-01", sara_schedule="1",
+                sara_status="Special Concern", sara_date="2011-02-01")
+    kept = pd.DataFrame([
+        kept_row("E1", "K2", "Acipenser transmontanus", "Blue", english="White Sturgeon", **same),
+        kept_row("E2", "K2", "Acipenser transmontanus", "Blue", english="White Sturgeon", **same),
+    ])
+    table, _ = bcsee.group_by_species(kept, NAMES_FEDERAL)
+    [entry] = table.loc[0, "entries"]
+    assert entry["element_codes"] == ["E1", "E2"]
+    assert federal_of(entry) == list(same.values())
+
+
+def test_merged_entry_with_different_federal_values_stops_and_lists_them():
+    """Two BCSEE entries that would merge but have different federal
+    values stop the run, naming both codes, the field and both values;
+    nothing is picked."""
+    kept = pd.DataFrame([
+        kept_row("E1", "K2", "Acipenser transmontanus", "Blue", english="White Sturgeon",
+                 cosewic="Endangered"),
+        kept_row("E2", "K2", "Acipenser transmontanus", "Blue", english="White Sturgeon",
+                 cosewic="Threatened"),
+    ])
+    with pytest.raises(ValueError, match="1 merged entries have different federal") as stopped:
+        bcsee.group_by_species(kept, NAMES_FEDERAL)
+    assert "K2: E1 has cosewic 'Endangered', E2 has 'Threatened'" in str(stopped.value)
+
+
+def test_written_parquet_has_federal_fields_as_text(tmp_path):
+    """The parquet and CSV written to disk carry the five federal fields
+    on each entry, after the other fields, as text (null where empty), and
+    the rest of each entry is as before."""
+    table, _ = bcsee.group_by_species(federal_species(), NAMES_FEDERAL)
+    for column, value in (("status_source", "BCSEE"), ("status_source_date", "2026-05-05"),
+                          ("status_pulled_on", "2026-09-26")):
+        table[column] = value
+    bcsee.write_outputs(table, tmp_path)
+    path = tmp_path / f"{bcsee.OUTPUT_NAME}.parquet"
+
+    entry_type = duckdb.execute(
+        f"SELECT typeof(entries[1]) FROM '{path}' LIMIT 1").fetchone()[0]
+    assert entry_type.endswith(", " + ", ".join(f"{f} VARCHAR" for f in bcsee.FEDERAL_FIELDS) + ")")
+
+    written = duckdb.execute(
+        f"SELECT gbif_species_key, [e.status FOR e IN entries], [e.cosewic FOR e IN entries], "
+        f"[e.sara_status FOR e IN entries] FROM '{path}' ORDER BY 1").fetchall()
+    assert written == [
+        ("K1", ["No Status", "Red", "Red"], [None, "Endangered", "Endangered"],
+         [None, None, "Threatened"]),
+        ("K2", ["No Status"], ["Endangered / Threatened"], [None]),
+    ]
+    csv = pd.read_csv(tmp_path / f"{bcsee.OUTPUT_NAME}.csv", dtype=str, keep_default_na=False)
+    assert '"cosewic": "Endangered / Threatened"' in csv.set_index("gbif_species_key").loc["K2", "entries"]
+
+
+def test_written_parquet_with_no_federal_value_at_all(tmp_path):
+    """When no entry has a federal value, the fields are still written as
+    text (all null), not as an untyped column."""
+    kept = pd.DataFrame([kept_row("E1", "K1", "Rangifer tarandus", "No Status")])
+    table, _ = bcsee.group_by_species(kept, NAMES_FEDERAL)
+    for column, value in (("status_source", "BCSEE"), ("status_source_date", "2026-05-05"),
+                          ("status_pulled_on", "2026-09-26")):
+        table[column] = value
+    bcsee.write_outputs(table, tmp_path)
+    path = tmp_path / f"{bcsee.OUTPUT_NAME}.parquet"
+    entry_type, cosewic = duckdb.execute(
+        f"SELECT typeof(entries[1]), entries[1].cosewic FROM '{path}'").fetchone()
+    assert "cosewic VARCHAR" in entry_type
+    assert cosewic is None

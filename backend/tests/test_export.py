@@ -23,12 +23,13 @@ from fastapi.testclient import TestClient
 
 import api.cells
 import api.ranks
-from api.export import (BOM, DATASET_COLUMNS, LIST_SEPARATOR, copy_text, datasets_source_line, download_date,
-                        export_date, file_name, joined_values, km2_text, one_line, published_value)
+from api.export import (BOM, DATASET_COLUMNS, FEDERAL_COLUMNS, LIST_SEPARATOR, copy_text, datasets_source_line,
+                        download_date, export_date, federal_cells, file_name, joined_values, km2_text, one_line,
+                        published_value)
 from api.gbif_links import gbif_cell_search_url, to_fixed
 from api.main import create_app
 from api.settings import Settings
-from conftest import DATASETS_INFO, DATASETS_SQL, write_test_data
+from conftest import BCSEE_WITH_NO_STATUS_SQL, DATASETS_INFO, DATASETS_SQL, write_test_data
 from frontend_node import NODE_READY, front_end_module, run_node
 
 CELL_A = "872800b30ffffff"
@@ -255,12 +256,15 @@ def test_the_rank_file(client):
     assert header[2] == ("# Source: GBIF occurrence download https://doi.org/10.15468/dl.test; names: "
                          "Catalogue of Life COL26.6 XR (ChecklistBank 315557); English names and BC "
                          "status: BC Species and Ecosystems Explorer (BCSEE), provincial export of "
-                         "2026-05-05, accessed 2026-09-26")
-    assert columns == ["specieskey", "scientific_name", "english_name", "bcsee_status", "records"]
+                         "2026-05-05, accessed 2026-09-26; cosewic and sara: federal statuses (COSEWIC and "
+                         "SARA) as recorded in BCSEE, export of 2026-05-05")
+    assert columns == ["specieskey", "scientific_name", "english_name", "bcsee_status", "cosewic", "sara",
+                       "records"]
     # The robin's records in 2019 and 2020, as the rank card counts them:
     # 3 of its 5 (the other 2 have no year).
     assert rows == [{"specieskey": "AAAA", "scientific_name": "Turdus migratorius",
-                     "english_name": "American Robin", "bcsee_status": "Yellow", "records": "3"}]
+                     "english_name": "American Robin", "bcsee_status": "Yellow", "cosewic": "", "sara": "",
+                     "records": "3"}]
     assert response.headers["content-disposition"] == (
         f'attachment; filename="bcbn_species_Chordata_2019-2020_{export_date()}.csv"')
 
@@ -276,7 +280,8 @@ def test_the_hexagon_file(client):
     assert size == "5.1 km²"
     assert "resolution" not in "".join(header)
     assert header[2].startswith("# Source: GBIF occurrence download https://doi.org/10.15468/dl.test;")
-    assert columns == ["specieskey", "scientific_name", "english_name", "bcsee_status", "records", "gbif_link"]
+    assert columns == ["specieskey", "scientific_name", "english_name", "bcsee_status", "cosewic", "sara",
+                       "records", "gbif_link"]
     assert keys(rows) == ["AAAA", "CCCC"]
     assert [row["records"] for row in rows] == ["5", "1"]
     # The card's name without its authorship, and empty values where the
@@ -296,6 +301,203 @@ def test_a_hexagon_file_for_a_rank_names_it(client):
            "> family Apidae > genus Bombus); records from 2021 to 2021;" in header[1]
     assert response.headers["content-disposition"] == (
         f'attachment; filename="bcbn_species_hexagon_{CELL_A}_Bombus_2021-2021_{export_date()}.csv"')
+
+
+# --- The federal status columns (cosewic, sara) -----------------------------------
+
+
+def entry(level, common, scientific, cosewic=None, cosewic_date=None, schedule=None, sara_status=None,
+          sara_date=None):
+    """One BCSEE entry as the API reads it, with only the fields the
+    federal columns use."""
+    return {"classification_level": level, "is_species_level": level == "Species", "common_label": common,
+            "scientific_label": scientific, "cosewic": cosewic, "cosewic_date": cosewic_date,
+            "sara_schedule": schedule, "sara_status": sara_status, "sara_date": sara_date}
+
+
+def test_the_federal_columns_come_right_after_bcsee_status():
+    """cosewic and sara sit right after bcsee_status in every species file."""
+    from api.export import AREA_COLUMNS, HEXAGON_COLUMNS, SPECIES_COLUMNS
+    assert FEDERAL_COLUMNS == ["cosewic", "sara"]
+    for columns in (SPECIES_COLUMNS, HEXAGON_COLUMNS, AREA_COLUMNS):
+        at = columns.index("bcsee_status")
+        assert columns[at + 1:at + 3] == FEDERAL_COLUMNS
+    assert "cosewic" not in DATASET_COLUMNS and "sara" not in DATASET_COLUMNS
+
+
+def test_the_species_own_entry_with_both_has_no_label():
+    """The species itself, with COSEWIC and SARA: no label, just the
+    values and years."""
+    own = entry("Species", "Hotwater Physa", "Physella wrighti", "Endangered", "2008-04-01", "1", "Endangered",
+                "2003-06-01")
+    assert federal_cells([own], False) == ["Endangered (2008)", "Schedule 1: Endangered (2003)"]
+
+
+def test_cosewic_only_leaves_sara_empty():
+    """An entry with a COSEWIC value and no SARA schedule: an empty sara
+    cell."""
+    own = entry("Species", "Lake Chub", "Couesius plumbeus", "Data Deficient", "2018-11-01")
+    assert federal_cells([own], False) == ["Data Deficient (2018)", None]
+
+
+def test_schedule_3_with_no_status_is_written_without_one():
+    """SARA Schedule 3 has no status in BCSEE: "Schedule 3 (year)"."""
+    own = entry("Species", "Some Moth", "Mothus test", "Not at Risk", "2005-05-01", "3", None, "2005-01-01")
+    assert federal_cells([own], False) == ["Not at Risk (2005)", "Schedule 3 (2005)"]
+
+
+def test_a_combined_value_stays_whole_word_for_word():
+    """A combined COSEWIC value is written as BCSEE has it, not split."""
+    own = entry("Species", "Chinook Salmon", "Oncorhynchus tshawytscha",
+                "Endangered / Threatened / Special Concern / Data Deficient / Not at Risk", "2020-11-01")
+    assert federal_cells([own], False)[0] == \
+        "Endangered / Threatened / Special Concern / Data Deficient / Not at Risk (2020)"
+
+
+# Caribou as BCSEE has it (2026-05-05 export), in the card's order: the
+# species with no federal value, then four populations.
+CARIBOU = [
+    entry("Species", "Caribou", "Rangifer tarandus"),
+    entry("Population", "Caribou (Southern Mountain Population)", "Rangifer tarandus pop. 1", "Endangered",
+          "2014-05-01", "1", "Threatened", "2003-06-01"),
+    entry("Population", "Caribou (Boreal Population)", "Rangifer tarandus pop. 14", "Threatened", "2014-11-01",
+          "1", "Threatened", "2003-06-01"),
+    entry("Population", "Caribou (Central Mountain Population)", "Rangifer tarandus pop. 18", "Endangered",
+          "2014-12-01"),
+    entry("Population", "Caribou (Northern Mountain Population)", "Rangifer tarandus pop. 15", "Special Concern",
+          "2014-05-01", "1", "Special Concern", "2005-01-01"),
+]
+
+
+def test_several_entries_are_labelled_and_kept_in_the_cards_order():
+    """Several entries: each part named by its English name without the
+    species' own name, in the card's order, joined with "; "; entries with
+    no value left out of that cell."""
+    assert federal_cells(CARIBOU, False) == [
+        "Southern Mountain Population: Endangered (2014); Boreal Population: Threatened (2014); "
+        "Central Mountain Population: Endangered (2014); Northern Mountain Population: Special Concern (2014)",
+        "Southern Mountain Population: Schedule 1: Threatened (2003); Boreal Population: Schedule 1: "
+        "Threatened (2003); Northern Mountain Population: Schedule 1: Special Concern (2005)",
+    ]
+
+
+def test_the_own_entry_comes_first_unlabelled_among_labelled_parts():
+    """The species' own value has no label, its parts do; a name after
+    ", " or " - " is cut the same way as one in brackets."""
+    entries = [
+        entry("Species", "Painted Turtle", "Chrysemys picta", "Threatened / Special Concern", "2016-05-01"),
+        entry("Population", "Painted Turtle - Pacific Coast Population", "Chrysemys picta pop. 1", "Threatened",
+              "2016-05-01", "1", "Threatened", "2021-01-01"),
+        entry("Subspecies", "Painted Turtle, test subspecies", "Chrysemys picta test", "Special Concern",
+              "2016-05-01"),
+    ]
+    assert federal_cells(entries, False) == [
+        "Threatened / Special Concern (2016); Pacific Coast Population: Threatened (2016); "
+        "test subspecies: Special Concern (2016)",
+        "Pacific Coast Population: Schedule 1: Threatened (2021)",
+    ]
+
+
+def test_no_federal_value_gives_two_empty_cells():
+    """A species whose entries have no federal value, or no entries at all,
+    gets two empty cells."""
+    assert federal_cells([entry("Species", "Caribou", "Rangifer tarandus")], False) == [None, None]
+    assert federal_cells([], False) == [None, None]
+    assert federal_cells(None, False) == [None, None]
+
+
+def test_labels_fall_back_to_the_whole_name_then_the_scientific_name():
+    """A part whose English name does not start with the species' own (a
+    BCSEE typo, or another name) keeps its whole English name; a part with
+    no English name gets its scientific name; two parts left with the same
+    label each get their scientific name added."""
+    entries = [
+        entry("Species", "Sockeye Salmon", "Oncorhynchus nerka"),
+        entry("Population", "Sockeye Samon - Coquitlam-ES Population", "Oncorhynchus nerka pop. 33",
+              "Special Concern", "2021-12-01"),
+        entry("Population", "", "Oncorhynchus nerka pop. 99", "Endangered", "2021-12-01"),
+        entry("Population", "Sockeye Salmon - North Barriere-ES Population", "Oncorhynchus nerka pop. 19",
+              "Threatened", "2017-11-01"),
+        entry("Population", "Sockeye Salmon - North Barriere-ES Population", "Oncorhynchus nerka pop. 37",
+              "Extinct", "2021-12-01"),
+    ]
+    assert federal_cells(entries, False)[0] == (
+        "Sockeye Samon - Coquitlam-ES Population: Special Concern (2021); "
+        "Oncorhynchus nerka pop. 99: Endangered (2021); "
+        "North Barriere-ES Population (Oncorhynchus nerka pop. 19): Threatened (2017); "
+        "North Barriere-ES Population (Oncorhynchus nerka pop. 37): Extinct (2021)")
+
+
+def test_separate_bcsee_species_are_all_labelled_with_their_whole_names():
+    """When BCSEE lists the card's species separately, no entry is the
+    species itself, as on the card, so each has its whole English name;
+    so does a species with only parts in BCSEE."""
+    separate = [entry("Species", "Tadpole Physa", "Physa gyrina"),
+                entry("Species", "Hotwater Physa", "Physella wrighti", "Endangered", "2008-04-01", "1",
+                      "Endangered", "2003-06-01")]
+    assert federal_cells(separate, True) == ["Hotwater Physa: Endangered (2008)",
+                                             "Hotwater Physa: Schedule 1: Endangered (2003)"]
+    parts_only = [entry("Variety", "Howell's triteleia", "Triteleia grandiflora var. howellii", "Endangered",
+                        "2003-05-01")]
+    assert federal_cells(parts_only, False) == ["Howell's triteleia: Endangered (2003)", None]
+
+
+def test_a_part_with_no_date_has_no_year():
+    """No date, no "(year)"; a date in another shape is written as it is,
+    as the card does."""
+    own = entry("Species", "Some Moth", "Mothus test", "Endangered", None, "1", "Endangered", "June 2003")
+    assert federal_cells([own], False) == ["Endangered", "Schedule 1: Endangered (June 2003)"]
+
+
+# The test BCSEE file with federal values: the robin (AAAA) with both, a
+# subspecies of it with a combined COSEWIC value only, and CCCC on SARA
+# Schedule 3 with no status. BBBB has no BCSEE row at all.
+FEDERAL_BCSEE_SQL = f"""
+    SELECT * REPLACE (list_transform(entries, e -> struct_insert(e,
+        classification_level := CASE WHEN e.is_species_level THEN 'Species' ELSE 'Subspecies' END,
+        cosewic := CASE e.element_codes[1] WHEN 'ABPBJ20170' THEN 'Endangered'
+                                           WHEN 'ABPBJ2017X' THEN 'Endangered / Threatened'
+                                           WHEN 'IIHYM24000' THEN 'Not at Risk' END,
+        cosewic_date := CASE WHEN e.element_codes[1] <> 'XXXXX00000' THEN '2014-05-01' END,
+        sara_schedule := CASE e.element_codes[1] WHEN 'ABPBJ20170' THEN '1'
+                                                 WHEN 'IIHYM24000' THEN '3' END,
+        sara_status := CASE e.element_codes[1] WHEN 'ABPBJ20170' THEN 'Threatened' END::VARCHAR,
+        sara_date := CASE e.element_codes[1] WHEN 'ABPBJ20170' THEN '2003-06-01'
+                                             WHEN 'IIHYM24000' THEN '2005-01-01' END
+    )) AS entries)
+    FROM (SELECT * REPLACE (CASE WHEN gbif_species_key = 'AAAA' THEN list_append(entries,
+            {{'status': 'Blue', 'scientific_label': 'Turdus migratorius caurinus',
+              'name_source': 'BCSEE', 'common_label': 'American Robin, caurinus subspecies',
+              'is_species_level': false, 'is_gbif_synonym': false, 'matched_species_keys': ['AAAA'],
+              'element_codes': ['ABPBJ2017X']}}) ELSE entries END AS entries)
+          FROM ({BCSEE_WITH_NO_STATUS_SQL}))
+"""
+
+
+def test_the_species_files_carry_the_federal_columns(tmp_path):
+    """The rank, hexagon and area files fill cosewic and sara from the BCSEE
+    file; a species with no BCSEE row has empty cells; header line 3 says
+    they are federal statuses as recorded in BCSEE, with the export date."""
+    write_test_data(tmp_path, bcsee_sql=FEDERAL_BCSEE_SQL)
+    robin = {"cosewic": "Endangered (2014); caurinus subspecies: Endangered / Threatened (2014)",
+             "sara": "Schedule 1: Threatened (2003)"}
+    with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
+        _, header, _, rows = download(client, "/api/export/ranks/phylum", kingdom="Animalia", phylum="Chordata")
+        assert header[2].endswith("; cosewic and sara: federal statuses (COSEWIC and SARA) as recorded in "
+                                  "BCSEE, export of 2026-05-05")
+        assert {column: rows[0][column] for column in FEDERAL_COLUMNS} == robin
+        _, header, _, rows = download(client, f"/api/export/hexes/{CELL_A}")
+        assert header[2].endswith("as recorded in BCSEE, export of 2026-05-05")
+        by_key = {row["specieskey"]: row for row in rows}
+        assert {column: by_key["AAAA"][column] for column in FEDERAL_COLUMNS} == robin
+        assert (by_key["CCCC"]["cosewic"], by_key["CCCC"]["sara"]) == ("Not at Risk (2014)", "Schedule 3 (2005)")
+        _, header, _, rows = download(client, f"/api/export/hexes/{CELL_B}")
+        assert [(row["specieskey"], row["cosewic"], row["sara"]) for row in rows if row["specieskey"] == "BBBB"] \
+            == [("BBBB", "", "")]
+        _, header, _, rows = download(client, "/api/export/area", west=-131.0, south=39.5, east=-124.5,
+                                     north=49.5, res=4)
+        assert header[2].endswith("as recorded in BCSEE, export of 2026-05-05")
+        assert {column: rows[0][column] for column in FEDERAL_COLUMNS} == robin
 
 
 def test_the_doi_column_only_ever_holds_a_doi(client):
@@ -485,11 +687,12 @@ def test_the_records_column_is_the_lists_own_count(client, params):
 
 
 def test_the_records_column_sits_after_bcsee_status_and_counts_merged_keys(client):
-    """records comes after bcsee_status and before gbif_link; a species
-    with an old key merged into it counts both, as the maps do (BBBB, with
-    OLD1 merged into it, in hexagon B)."""
+    """records comes after bcsee_status and the federal status columns
+    (cosewic, sara) and before gbif_link; a species with an old key merged
+    into it counts both, as the maps do (BBBB, with OLD1 merged into it, in
+    hexagon B)."""
     _, _, columns, rows = download(client, f"/api/export/hexes/{CELL_B}")
-    assert columns.index("records") == columns.index("bcsee_status") + 1 == columns.index("gbif_link") - 1
+    assert columns.index("records") == columns.index("bcsee_status") + 3 == columns.index("gbif_link") - 1
     panel = client.get(f"/api/hexes/{CELL_B}").json()
     willow = next(row for row in rows if row["specieskey"] == "BBBB")
     assert int(willow["records"]) == next(result["records"] for result in panel["results"]

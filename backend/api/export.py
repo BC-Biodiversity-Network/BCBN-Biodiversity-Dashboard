@@ -54,18 +54,23 @@ first and last records, and so on) goes in a file.
         2026-11-30; see copy_text). Nothing else BCBN or its models made
         (the BC class, the organisms, looked-up places, hand decisions,
         checked access) goes in.
-    Species lists (5 columns): specieskey, scientific_name, english_name,
-        bcsee_status, records: the card's Catalogue of Life name (no
-        authorship), the English name the card shows, the BC statuses the
-        list chips show (Red, Blue, Yellow, Exotic) joined with "; ", and
+    Species lists (7 columns): specieskey, scientific_name, english_name,
+        bcsee_status, cosewic, sara, records: the card's Catalogue of Life
+        name (no authorship), the English name the card shows, the BC
+        statuses the list chips show (Red, Blue, Yellow, Exotic) joined
+        with "; ", the federal statuses (COSEWIC and SARA) of the species'
+        BCSEE entries word for word from BCSEE, one cell per column, each
+        entry named as FEDERAL_COLUMNS describes (Lucia, 2026-12-14), and
         the species' GBIF records as the list counts them (in BC for a
         rank, in the hexagon or the box's hexagons, for the years asked
         for; merged keys included, as on the maps). Line 2 of the header
-        says what records means and names the GBIF download's date.
-    Hexagon species list (6 columns): the same 5 and gbif_link, the GBIF
+        says what records means and names the GBIF download's date; line 3
+        says the cosewic and sara columns are as recorded in BCSEE, with
+        the BCSEE export date.
+    Hexagon species list (8 columns): the same 7 and gbif_link, the GBIF
         search the hexagon panel links to for that species, hexagon and
         years (gbif_links.py).
-    Area species list (7 columns): the same 5, taxon_key (the species'
+    Area species list (9 columns): the same 7, taxon_key (the species'
         GBIF taxon keys, its card key and every key merged into it, joined
         with " | ") and gbif_link, the GBIF search for that species inside
         the area's shapes (area.py). For an area too detailed to repeat its
@@ -154,9 +159,9 @@ AREA_LINK_ONCE_LINES = [
 # 2026-11-30): new columns only ever go at the end.
 DATASET_COLUMNS = ["title", "abstract", "subjects", "creators", "published", "catalogue", "doi", "link", "licence",
                    "harvested_via", "also_listed_in"]
-SPECIES_COLUMNS = ["specieskey", "scientific_name", "english_name", "bcsee_status", "records"]
-HEXAGON_COLUMNS = SPECIES_COLUMNS + ["gbif_link"]
-AREA_COLUMNS = SPECIES_COLUMNS + ["taxon_key", "gbif_link"]
+# The species lists' columns (SPECIES_COLUMNS, HEXAGON_COLUMNS and
+# AREA_COLUMNS) are set with the federal status columns, under "Species
+# lists" below.
 
 # What each dataset row is read from (d is datasets, s is dataset_search,
 # whose checked_licences are the source check's): the id, then the values
@@ -447,12 +452,165 @@ def export_datasets(data, date, query=None, catalogue=None, final_class=None, fr
 
 # --- Species lists ---------------------------------------------------------------
 
+# The federal status columns of the species lists, right after bcsee_status
+# (Lucia, 2026-12-14). Everything about them is here.
+#
+# Each cell lists, in the species card's order, every BCSEE entry of the
+# species that has a value, joined with FEDERAL_SEPARATOR; an empty cell
+# when none has one. The values and dates are BCSEE's, word for word
+# (a combined value such as "Endangered / Threatened" stays whole); only
+# the year of the date is written.
+#     cosewic  "<label>: <value> (<year>)"
+#     sara     "<label>: Schedule <n>: <status> (<year>)", or
+#              "<label>: Schedule <n> (<year>)" when the schedule has no
+#              status (Schedule 3)
+# The entry that is the species itself has no "<label>: " in front, and a
+# part with no date has no "(<year>)". See federal_labels for the labels.
+FEDERAL_COLUMNS = ["cosewic", "sara"]
+FEDERAL_SEPARATOR = "; "
+SPECIES_COLUMNS = ["specieskey", "scientific_name", "english_name", "bcsee_status", *FEDERAL_COLUMNS, "records"]
+HEXAGON_COLUMNS = SPECIES_COLUMNS + ["gbif_link"]
+AREA_COLUMNS = SPECIES_COLUMNS + ["taxon_key", "gbif_link"]
 
-def species_row(result, records):
-    """Return one species' 5 columns from a list result (species_list.py)
-    and its record count as the list shows it (records)."""
+# What comes after a species' own English name at the start of an entry's
+# English name, and the part of it kept as the label: "Caribou (Southern
+# Mountain Population)", "Peregrine Falcon, pealei subspecies", "Sockeye
+# Salmon - Sakinaw Lake Population".
+AFTER_OWN_NAME = [re.compile(r"\s*\((?P<label>.+)\)\s*"), re.compile(r"\s*[,\-–]\s*(?P<label>.+)")]
+
+
+def federal_year(date):
+    """Return the year of a federal date as BCSEE stores it ("2014-05-01"
+    gives "2014"), the date as it is when it has another shape, or None
+    when there is none. The same rule as dateYear in SpeciesCard.jsx."""
+    if not date:
+        return None
+    match = re.match(r"(\d{4})-", date)
+    return match.group(1) if match else date
+
+
+def with_year(text, date):
+    """Return text followed by the date's year in brackets, or text alone
+    when there is no date."""
+    year = federal_year(date)
+    return f"{text} ({year})" if year else text
+
+
+def is_whole_species(entry, separate):
+    """Return True when a BCSEE entry is the species itself, as the species
+    card decides it (entryScope in SpeciesCard.jsx): BCSEE's level is
+    Species and the card's BCSEE species are not listed separately
+    (separate is has_separate_bcsee_species). For an entry without a level
+    (an older file), is_species_level decides."""
+    level = entry.get("classification_level")
+    species_level = level == "Species" if level else bool(entry.get("is_species_level"))
+    return species_level and not separate
+
+
+def label_after_own_name(common, own_name):
+    """Return the part of an entry's English name (common) that follows the
+    species' own English name (own_name), as AFTER_OWN_NAME takes it, or
+    None when common does not start with own_name that way."""
+    if not own_name or not common.casefold().startswith(own_name.casefold()):
+        return None
+    rest = common[len(own_name):]
+    for pattern in AFTER_OWN_NAME:
+        match = pattern.fullmatch(rest)
+        if match:
+            return match.group("label").strip()
+    return None
+
+
+def federal_labels(entries, separate):
+    """
+    Return one label per BCSEE entry of a species, in order, saying which
+    entry a federal value belongs to; None for the entry that is the
+    species itself, which needs none.
+
+    The label is the shortest text from BCSEE that tells the species'
+    entries apart: the entry's English name (common_label) without the
+    species' own English name in front ("Southern Mountain Population",
+    "pealei subspecies"); the whole English name when it does not start
+    with the species' own (also for every entry when no single entry is
+    the species itself); the scientific name (scientific_label) when the
+    entry has no English name. Two entries left with the same label each
+    get their scientific name added in brackets ("North Barriere-ES
+    Population (Oncorhynchus nerka pop. 19)").
+    """
+    whole = [is_whole_species(entry, separate) for entry in entries]
+    # Only a single whole-species entry goes without a label; two would be
+    # impossible to tell apart.
+    own = whole.count(True) == 1
+    own_name = next(((entry.get("common_label") or "").strip()
+                     for entry, is_whole in zip(entries, whole) if is_whole), "") if own else ""
+    labels = []
+    for entry, is_whole in zip(entries, whole):
+        if own and is_whole:
+            labels.append(None)
+            continue
+        common = (entry.get("common_label") or "").strip()
+        labels.append(label_after_own_name(common, own_name) or common or entry.get("scientific_label"))
+    counts = {label: labels.count(label) for label in labels if label is not None}
+    return [f"{label} ({entry.get('scientific_label')})" if label is not None and counts[label] > 1 else label
+            for label, entry in zip(labels, entries)]
+
+
+def cosewic_text(entry):
+    """Return an entry's COSEWIC part without its label, "Endangered
+    (2014)", or None when BCSEE gives it no COSEWIC value."""
+    return with_year(entry["cosewic"], entry.get("cosewic_date")) if entry.get("cosewic") else None
+
+
+def sara_text(entry):
+    """Return an entry's SARA part without its label: "Schedule 1:
+    Threatened (2003)", "Schedule 3 (2005)" for a schedule with no status,
+    or None when BCSEE gives it no SARA value. A status with no schedule
+    (none in the current data) is written as it is, with no schedule made
+    up, as the species card does."""
+    schedule, status = entry.get("sara_schedule"), entry.get("sara_status")
+    if schedule:
+        text = f"Schedule {schedule}: {status}" if status else f"Schedule {schedule}"
+    elif status:
+        text = status
+    else:
+        return None
+    return with_year(text, entry.get("sara_date"))
+
+
+def federal_cells(entries, separate):
+    """Return a species' cosewic and sara cells (FEDERAL_COLUMNS) from its
+    BCSEE entries, in the card's order, as the comment above FEDERAL_COLUMNS
+    describes; None for an empty cell. separate is the species'
+    has_separate_bcsee_species."""
+    entries = entries or []
+    labels = federal_labels(entries, separate)
+    cells = []
+    for part_text in (cosewic_text, sara_text):
+        parts = [(label, part_text(entry)) for label, entry in zip(labels, entries)]
+        cells.append(FEDERAL_SEPARATOR.join(text if label is None else f"{label}: {text}"
+                                            for label, text in parts if text) or None)
+    return cells
+
+
+def federal_by_key(cursor, keys):
+    """Return {specieskey: [cosewic cell, sara cell]} for the species keys
+    with a BCSEE row (federal_cells); a species with none is not in it and
+    gets two empty cells (species_row)."""
+    if not keys:
+        return {}
+    rows = cursor.execute(
+        """SELECT gbif_species_key, entries, has_separate_bcsee_species FROM bcsee_status
+           WHERE list_contains(CAST(? AS VARCHAR[]), gbif_species_key)""", [list(keys)]).fetchall()
+    return {key: federal_cells(entries, bool(separate)) for key, entries, separate in rows}
+
+
+def species_row(result, records, federal):
+    """Return one species' 7 columns from a list result (species_list.py),
+    its record count as the list shows it (records) and the federal cells
+    of every species on the list (federal, from federal_by_key)."""
     return [result["specieskey"], result["col_name"], result["english_name"],
-            "; ".join(result["statuses"]) or None, records]
+            "; ".join(result["statuses"]) or None,
+            *federal.get(result["specieskey"], [None] * len(FEDERAL_COLUMNS)), records]
 
 
 def download_date(meta):
@@ -472,12 +630,16 @@ def records_column_text(meta, where):
 
 def species_source_line(meta):
     """Return the header line naming the sources of a species list: the GBIF
-    download, the Catalogue of Life release and the BCSEE export."""
+    download, the Catalogue of Life release and the BCSEE export, then that
+    the cosewic and sara columns are federal statuses as BCSEE records
+    them, with the same BCSEE export date."""
     download, statuses = meta["gbif_download"], meta["statuses"]
     return ("Source: GBIF occurrence download " + (download.get("doi_url") or download.get("doi") or "")
             + f"; names: Catalogue of Life {meta['names']['col_release']}"
             + f"; English names and BC status: {statuses['status_source']}, provincial export of "
-            + f"{statuses['status_source_date']}, accessed {statuses['status_pulled_on']}")
+            + f"{statuses['status_source_date']}, accessed {statuses['status_pulled_on']}"
+            + f"; {' and '.join(FEDERAL_COLUMNS)}: federal statuses (COSEWIC and SARA) as recorded in BCSEE, "
+            + f"export of {statuses['status_source_date']}")
 
 
 def path_text(path):
@@ -510,7 +672,8 @@ def export_rank(data, date, rank, given, q=None, statuses=None, sort=None, year_
     for these options, in its order. The list is the card's own (rank_card
     with no page limit), so it raises what the card raises."""
     card = rank_card(data, rank, given, 0, None, q, statuses, sort, year_from, year_to)
-    rows = [species_row(member, member["record_count"]) for member in card["members"]]
+    federal = federal_by_key(data.cursor(), [member["specieskey"] for member in card["members"]])
+    rows = [species_row(member, member["record_count"], federal) for member in card["members"]]
     parts = [f"species of {card['rank']} {card['name']} ({path_text(card['path'])})",
              *species_options_text(card), records_column_text(data.meta, "in BC, for this list's years")]
     header = [f"BCBN species list for {card['rank']} {card['name']}, exported {date}",
@@ -529,7 +692,8 @@ def export_hexagon(data, date, cell, q=None, statuses=None, sort=None, year_from
     answer = cell_species(data, cell, year_from, year_to, q, None, 0, None, rank, rank_given, statuses, sort)
     years = answer["years_counted"]
     keys = cards_gbif_keys(data.cursor(), [result["specieskey"] for result in answer["results"]])
-    rows = [species_row(result, result["records"])
+    federal = federal_by_key(data.cursor(), [result["specieskey"] for result in answer["results"]])
+    rows = [species_row(result, result["records"], federal)
             + [gbif_cell_search_url(keys[result["specieskey"]], answer["cell"], years)]
             for result in answer["results"]]
     parts = [f"species in H3 hexagon {answer['cell']}, a hexagon of about {km2_text(h3.cell_area(answer['cell'], 'km^2'))}"]
@@ -644,7 +808,9 @@ def export_area(data, date, shapes, res, q=None, statuses=None, sort=None,
     limit), so it raises what that raises."""
     answer = area_species(data, shapes, res, year_from, year_to, q, 0, None, rank,
                           rank_given, statuses, sort)
-    rows = [species_row(result, result["records"]) + [joined_values(result["taxon_keys"]), result["gbif_link"]]
+    federal = federal_by_key(data.cursor(), [result["specieskey"] for result in answer["results"]])
+    rows = [species_row(result, result["records"], federal)
+            + [joined_values(result["taxon_keys"]), result["gbif_link"]]
             for result in answer["results"]]
     count = answer["hexagon_count"]
     size = km2_text(h3.average_hexagon_area(answer["res"], "km^2"))

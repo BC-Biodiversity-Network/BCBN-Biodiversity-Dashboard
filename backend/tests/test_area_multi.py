@@ -522,8 +522,8 @@ def test_under_the_limit_every_row_has_its_link_and_taxon_key(client):
     assert answer["csv_link_once"] is False
     header, columns, rows = download(client, area=text, res=7)
     assert len(header) == 4 and header[3] == "# " + r_line(4)
-    assert columns == AREA_COLUMNS == ["specieskey", "scientific_name", "english_name", "bcsee_status", "records",
-                                       "taxon_key", "gbif_link"]
+    assert columns == AREA_COLUMNS == ["specieskey", "scientific_name", "english_name", "bcsee_status", "cosewic",
+                                       "sara", "records", "taxon_key", "gbif_link"]
     rings = [shape.ring for shape in read_area_shapes(text)]
     by_key = {row["specieskey"]: row for row in rows}
     assert by_key["BBBB"]["taxon_key"] == "BBBB | OLD1"

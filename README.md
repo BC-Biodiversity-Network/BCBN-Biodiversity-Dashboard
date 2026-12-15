@@ -1382,9 +1382,9 @@ work out goes in.
 | Endpoint | Options | Columns |
 | --- | --- | --- |
 | `GET /api/export/datasets` | as `/api/datasets`: `q`, `sort`, `catalogue`, `final_class`, `frontend_group`, `year_from`, `year_to`, `organism`, `access`, `mappable`, `species` | `title`, `abstract`, `subjects`, `creators`, `published`, `catalogue`, `doi`, `link`, `licence`, `harvested_via`, `also_listed_in` |
-| `GET /api/export/ranks/{rank}` | as `/api/ranks/{rank}`: the rank's path (`kingdom` to `genus`), `q`, `status`, `sort`, `year_from`, `year_to` | `specieskey`, `scientific_name`, `english_name`, `bcsee_status`, `records` |
-| `GET /api/export/hexes/{cell}` | as `/api/hexes/{cell}`: `q`, `status`, `sort`, `year_from`, `year_to`, `rank` with its path; `species=` gives 400 | the same 5 and `gbif_link` |
-| `GET /api/export/area` | as `/api/area` (see "The area search" below): the area (`area=`, or an old request's box), `res`, `q`, `status`, `sort`, `year_from`, `year_to`, `rank` with its path; `species=` gives 400 | the same 5, `taxon_key` and `gbif_link` (the species inside the area's shapes; see "A detailed area" below) |
+| `GET /api/export/ranks/{rank}` | as `/api/ranks/{rank}`: the rank's path (`kingdom` to `genus`), `q`, `status`, `sort`, `year_from`, `year_to` | `specieskey`, `scientific_name`, `english_name`, `bcsee_status`, `cosewic`, `sara`, `records` |
+| `GET /api/export/hexes/{cell}` | as `/api/hexes/{cell}`: `q`, `status`, `sort`, `year_from`, `year_to`, `rank` with its path; `species=` gives 400 | the same 7 and `gbif_link` |
+| `GET /api/export/area` | as `/api/area` (see "The area search" below): the area (`area=`, or an old request's box), `res`, `q`, `status`, `sort`, `year_from`, `year_to`, `rank` with its path; `species=` gives 400 | the same 7, `taxon_key` and `gbif_link` (the species inside the area's shapes; see "A detailed area" below) |
 
 - **Rows.** Every row the list keeps for the same options, in the order the
   list shows; paging options are ignored. The rows come from the lists' own
@@ -1511,7 +1511,27 @@ work out goes in.
   uses. `scientific_name` is the card's Catalogue of Life name without
   authorship, `english_name` the English name the card shows, and
   `bcsee_status` the statuses the list chips show (Red, Blue, Yellow,
-  Exotic) joined with `; `. `records` is the species' GBIF records as
+  Exotic) joined with `; `. `cosewic` and `sara`, right after it (Lucia,
+  2026-12-14), are the federal statuses of the species' BCSEE entries,
+  word for word from BCSEE (combined values such as `Endangered /
+  Threatened` kept whole), the same values the species card shows: one
+  part per entry that has a value, in the card's order, joined with `; `,
+  empty when none has one. `cosewic` parts are `<label>: <value>
+  (<year>)`, `sara` parts `<label>: Schedule <n>: <status> (<year>)`, or
+  `<label>: Schedule <n> (<year>)` for a schedule with no status
+  (Schedule 3); the entry that is the species itself has no label. The
+  label is the entry's BCSEE English name (`common_label`) without the
+  species' own English name in front (`Caribou (Southern Mountain
+  Population)` gives `Southern Mountain Population`, `Peregrine Falcon,
+  pealei subspecies` gives `pealei subspecies`); the whole English name
+  when it does not start with the species' own, or when BCSEE lists the
+  species separately; the scientific name (`scientific_label`) when there
+  is no English name; and when two entries would get the same label
+  (BCSEE has two `Sockeye Salmon - North Barriere-ES Population` entries),
+  each gets its scientific name in brackets. The rule and the column names
+  are in one place, `FEDERAL_COLUMNS` and `federal_labels` in `export.py`.
+  Header line 3 ends `cosewic and sara: federal statuses (COSEWIC and
+  SARA) as recorded in BCSEE, export of <BCSEE export date>`. `records` is the species' GBIF records as
   its list counts them, for the same options: in BC for a rank, in the
   hexagon, or in every hexagon the box touches, for the years asked for,
   merged keys included, as on the maps (the rank card's `record_count`,

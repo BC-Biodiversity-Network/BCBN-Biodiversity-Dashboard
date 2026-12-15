@@ -155,6 +155,10 @@ shows 2GB as 1.8 GiB because a GB is 1000³ bytes and a GiB 1024³.
   starts with `..\.venv\Scripts\python -m uvicorn api.main:app --reload --port 8000`.
   (These steps have not been tested on Windows.)
 
+## Deploying to the live site
+
+Run `./deploy/deploy.sh --dry-run` from the top of the repo, then `./deploy/deploy.sh`; see [deploy/README.md](deploy/README.md) (the manual steps in the deploy guide are the fallback).
+
 ## The three-layer pipeline
 
 The pipeline is split by layer so the expensive step (downloading), the step

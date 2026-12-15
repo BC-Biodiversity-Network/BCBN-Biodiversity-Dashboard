@@ -181,7 +181,7 @@ describe('the reserve layer\'s setting in the address', () => {
   })
 
   it('is only written when it is not the default, and kept by every map address', () => {
-    expect(mapSearch({ reservesShown: true })).toBe('?')
+    expect(mapSearch({ reservesShown: true })).toBe('?view=map')
     expect(mapSearch({ reservesShown: false })).toBe('?reserves=off')
     expect(mapSearch({ cell: CELL, years: { from: 2000, to: null }, reservesShown: false }))
       .toBe(`?cell=${CELL}&year_from=2000&reserves=off`)
@@ -201,7 +201,9 @@ describe('the reserve layer\'s setting in the address', () => {
 describe('the Indigenous data page', () => {
   it('has its own address, its heading and the three paragraphs word for word, with no draft line', () => {
     expect(readView(INDIGENOUS_PAGE_SEARCH)).toBe('indigenous')
-    expect(readView('?view=other')).toBe('species')
+    // An unknown view opens the home page (it opened the species map
+    // before the home page existed, Dec 15, 2026).
+    expect(readView('?view=other')).toBe('home')
     const { container } = render(<IndigenousDataPage />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Indigenous data on this site')
     // Only Evan's three paragraphs: the line saying the page was a draft

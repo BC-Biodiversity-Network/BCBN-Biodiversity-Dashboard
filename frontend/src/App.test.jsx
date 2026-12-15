@@ -89,7 +89,7 @@ describe('the page', () => {
     expect(window.location.search).toBe('?year_to=1999')
     expect(seen.map.years).toEqual({ from: null, to: 1999 })
     act(() => seen.map.onYearsChange(null))
-    expect(window.location.search).toBe('')
+    expect(window.location.search).toBe('?view=map')
     expect(seen.map.years).toBeNull()
   })
 
@@ -111,7 +111,7 @@ describe('the page', () => {
     act(() => screen.getByRole('button', { name: 'Open its datasets' }).click())
     expect(navigate).toHaveBeenLastCalledWith('?view=datasets&species=59PMB', { replace: false, state: null })
     act(() => screen.getByRole('button', { name: 'Close the card' }).click())
-    expect(navigate).toHaveBeenLastCalledWith('?', { replace: true, state: null })
+    expect(navigate).toHaveBeenLastCalledWith('?view=map', { replace: true, state: null })
   })
 
   it('opens the card the address names, with its name once the card arrives, and follows the back button', async () => {

@@ -110,7 +110,9 @@ npm ci
 npm run dev
 ```
 
-Then open `http://localhost:5173`. `npm ci` installs exactly the versions in
+Then open `http://localhost:5173`, which shows the home page; the map is
+`http://localhost:5173/?view=map` (see "The home page and the site's
+addresses" below). `npm ci` installs exactly the versions in
 `package-lock.json`; it is only needed the first time and after the lock file
 changes. The overview map works without the API, but species search, the
 species cards and the year filter need it, and say so if they cannot reach it.
@@ -1898,6 +1900,40 @@ website locally" near the top.
 `npm run preview` serves that build. The built site calls the API at `/api` on
 its own address; where the API will run in production is not decided yet, so
 that one setting is in `frontend/src/api.js` (`VITE_API_BASE` when building).
+
+### The home page and the site's addresses
+
+The site's address with no query opens the home page
+(`frontend/src/HomePage.jsx`, added on 2026-12-15 at Evan's request in place
+of the splash screen, a pop-up that faded by itself). It has a dark blue band
+with the picture of BC in hexagons (`frontend/src/bc-hexagons.svg`, made by
+`node tools/make_bc_hexagons_svg.mjs`), the heading and tagline, two big links
+("Explore species occurrences" to the map, "Browse research datasets" to the
+Datasets page), a smaller link to the Indigenous data sovereignty page, and
+the species map's footer. Every word is in `frontend/src/homeText.js`, still
+a draft for Evan to review.
+
+Which page an address opens is decided by `readView` in
+`frontend/src/route.js`:
+
+| Address | Page |
+| --- | --- |
+| no query (`/`) | the home page |
+| `?view=map` | the plain species map (the "Species map" tab and the home page's first link) |
+| any map parameter (`species`, `cell`, `rank`, `area`, `year_from`, `reserves`, ...), with or without `view=map` | the species map, so links made before the home page open exactly as before |
+| `?view=datasets...` | the Datasets page (unchanged) |
+| `?view=indigenous` | the Indigenous data sovereignty page (unchanged) |
+| an unknown `view`, or only tracking parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`) | the home page |
+
+The map writes its own plain address as `?view=map`, never an empty query,
+which would now be the home page: `mapSearch`, `withYears` and
+`withReserves` all go through `mapAddress`, which keeps `view=map` only when
+nothing else in the address belongs to the map (`?species=49JFH` stays as it
+was). `sameAddress` treats `?view=map` and an empty query as the same plain
+map. In the top bar, "BC Biodiversity" links to the home page; on screens
+760 px wide or less, where the name is hidden, a short "Home" link takes its
+place. At 480 px or less the top bar's links get a little smaller and the bar
+wraps to a second line if they still do not fit.
 
 The overview map reads `frontend/public/data/bc_hex_r4.csv.gz` to
 `bc_hex_r7.csv.gz`, one per zoom tier, which are produced on the server by

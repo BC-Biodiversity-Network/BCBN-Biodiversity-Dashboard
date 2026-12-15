@@ -8,6 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // rank card and the hexagon panel are a line of text and buttons.
 // seen keeps the props the map and the stand-in panels and cards were last
 // given, so the tests can read the link addresses the page hands them.
+//
+// Many tests open the plain map at '' (the page itself treats '' and
+// '?view=map' alike). When the page writes the plain map's address itself
+// (closing a panel in place, removing the last shape), it writes
+// '?view=map': since Dec 15, 2026 an empty address is the home page.
 const seen = vi.hoisted(() => ({ map: null, panel: null, area: null, rankCard: null, card: null }))
 // The list options the stand-in panel and rank card change to.
 const PANEL_LIST = vi.hoisted(() => ({ q: 'bee', sort: 'english', status: ['red', 'none'], page: 2 }))
@@ -307,7 +312,7 @@ describe('the hexagon panel and the address', () => {
   it('closes in place with the x when the panel came from a shared link, on the overview', async () => {
     await openAt(`?cell=${CELL_A}`)
     fireEvent.click(screen.getByRole('button', { name: 'Close the panel' }))
-    expect(window.location.search).toBe('')
+    expect(window.location.search).toBe('?view=map')
     expect(calls()).toEqual({ added: 0, replaced: 1 })
     expect(history.backs).not.toHaveBeenCalled()
     expect(panelText()).toBeNull()
@@ -395,7 +400,7 @@ describe('the hexagon panel and the address', () => {
       await openAfter('', '?species=59PMB')
       clickHexagon(CELL_A)
       fireEvent.click(screen.getByRole('button', { name: 'Show all species' }))
-      await closeWithX('')
+      await closeWithX('?view=map')
       expect(calls()).toEqual({ added: 2, replaced: 1 })
       expect(history.backs).not.toHaveBeenCalled()
       expect(panelText()).toBeNull()
@@ -430,7 +435,7 @@ describe('a rank and the address', () => {
     await openAt(TURDUS_SEARCH)
     fireEvent.click(screen.getByRole('button', { name: 'Close the rank' }))
     await act(async () => {})
-    expect(window.location.search).toBe('')
+    expect(window.location.search).toBe('?view=map')
     expect(calls()).toEqual({ added: 0, replaced: 1 })
     expect(rankCardText()).toBeNull()
     expect(seen.map.rank).toBeNull()
@@ -439,7 +444,7 @@ describe('a rank and the address', () => {
     await openAt(TURDIDAE_SEARCH)
     act(() => seen.map.onCloseRank())
     await act(async () => {})
-    expect(window.location.search).toBe('')
+    expect(window.location.search).toBe('?view=map')
     expect(calls()).toEqual({ added: 0, replaced: 1 })
     expect(seen.map.rank).toBeNull()
   })
@@ -481,7 +486,7 @@ describe('a rank and the address', () => {
     history.backs.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Close the rank' }))
     await act(async () => {})
-    expect(window.location.search).toBe('')
+    expect(window.location.search).toBe('?view=map')
     expect(history.backs).not.toHaveBeenCalled()
     expect(seen.map.rank).toBeNull()
   })
@@ -608,7 +613,7 @@ describe('a rank and the address', () => {
     history.backs.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Close the rank' }))
     await act(async () => {})
-    expect(window.location.search).toBe('')
+    expect(window.location.search).toBe('?view=map')
     expect(history.backs).not.toHaveBeenCalled()
   })
 
@@ -715,7 +720,7 @@ describe('the species lists and the address', () => {
       expect(window.location.search).toBe(`${TURDUS_SEARCH}&sort=scientific&status=yellow`)
       fireEvent.click(screen.getByRole('button', { name: 'Close the rank' }))
       await act(async () => {})
-      expect(window.location.search).toBe('')
+      expect(window.location.search).toBe('?view=map')
     })
 })
 
@@ -1036,16 +1041,16 @@ describe('an area of interest', () => {
   it('leaves no area when the only shape is removed, which Back undoes', async () => {
     await openAt('')
     await drawBoxAndWait(KAMLOOPS, KAMLOOPS_SEARCH)
-    await pressMapButton('x', '', 0)
+    await pressMapButton('x', '?view=map', 0)
     expect(seen.map.selectedArea).toBeNull()
     expect(areaText()).toBeNull()
     expect(window.history.state).toBeNull()
     await pressBack(KAMLOOPS_SEARCH)
     expect(mapAreaText()).toBe(KAMLOOPS_TEXT)
     // A box drawn after the area was emptied starts a new area.
-    await pressMapButton('x', '', 0)
+    await pressMapButton('x', '?view=map', 0)
     await drawBoxAndWait(PRINCE_GEORGE, PRINCE_GEORGE_SEARCH)
-    expect(window.history.state).toEqual({ areaDepth: 0, areaBefore: '' })
+    expect(window.history.state).toEqual({ areaDepth: 0, areaBefore: '?view=map' })
   })
 
   it('clears an area after a replace with Clear area, never letting any earlier area come back', async () => {
@@ -1219,7 +1224,7 @@ describe('an area of interest', () => {
     // The shared link's own entry now holds the hexagon without the area,
     // so the x closes the panel in place.
     expect(window.history.state).toBeNull()
-    await closeWithX('')
+    await closeWithX('?view=map')
     expect(history.backs).not.toHaveBeenCalled()
     expect(seen.map.selectedArea).toBeNull()
     expect(areaText()).toBeNull()

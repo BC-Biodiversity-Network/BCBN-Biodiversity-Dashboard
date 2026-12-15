@@ -215,22 +215,12 @@ function useDataset(id) {
 // the selected dataset only. Everything the page shows comes from the
 // address (see route.js): search is the query string and navigate changes
 // it, so links can be shared and the back button works.
-//
-// onReady is called once, when the first list of datasets has loaded (or
-// failed to load, its error then on screen), so the splash screen can go.
-export default function DatasetsPage({ search, navigate, onReady = () => {} }) {
+export default function DatasetsPage({ search, navigate }) {
   const state = readDatasetsState(search)
   if (!SHOW_WIDER_SWITCH) {
     state.wider = false
   }
   const list = useDatasets(state)
-  const readySent = useRef(false)
-  useEffect(() => {
-    if (!list.loading && !readySent.current) {
-      readySent.current = true
-      onReady()
-    }
-  }, [list.loading, onReady])
   const detail = useDataset(state.dataset)
   const panelRef = useRef(null)
   const listTopRef = useRef(null)

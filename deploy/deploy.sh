@@ -1140,7 +1140,7 @@ print_summary() {
   say ""
   say "Now check in a browser ($SITE_URL):"
   say "  [ ] Open the site in a private window (so nothing old is cached)."
-  say "  [ ] The map loads, with its hexagons."
+  say "  [ ] The home page shows; \"Explore species occurrences\" opens the map, with its hexagons."
   say "  [ ] Search for American robin; its card and map appear."
   say "  [ ] Click a hexagon and download its CSV; the file opens."
   say "  [ ] Open the Datasets tab, then open one dataset."

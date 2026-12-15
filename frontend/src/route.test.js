@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   NO_FILTERS, activeFilterCount, datasetsSearch, readDatasetsState, readSpeciesKey, readView, shownSort,
-  CELL_LIST, NO_LIST, PANEL_FROM_CLICK, areaBackSteps, areaKey, clearAreaMove, isPlainMap, keptListChoices, mapSearch, rankKey, readCell,
+  CELL_LIST, MAP_PAGE_SEARCH, NO_LIST, PANEL_FROM_CLICK, areaBackSteps, areaKey, clearAreaMove, isPlainMap, keptListChoices, mapSearch, rankKey, readCell,
   readList, readMapYears, readRank, sameAddress, speciesDatasetsSearch, speciesMapSearch, withAreaHistory,
-  withYears,
+  withReserves, withYears,
 } from './route'
 
 // The state of a plain Datasets page.
@@ -14,10 +14,48 @@ const PLAIN = {
 }
 
 describe('the page state in the address', () => {
-  it('opens the species map unless the address asks for the datasets', () => {
-    expect(readView('')).toBe('species')
-    expect(readView('?view=datasets&q=eagle')).toBe('datasets')
-    expect(readView('?view=other')).toBe('species')
+  // Since Dec 15, 2026 the address with no query is the home page, and the
+  // plain species map is ?view=map. Every link made before then still opens
+  // the page it always did.
+  it('opens the home page for no query, an unknown view, or only tracking parameters', () => {
+    expect(readView('')).toBe('home')
+    expect(readView('?')).toBe('home')
+    expect(readView('?view=other')).toBe('home')
+    expect(readView('?utm_source=newsletter&utm_medium=email')).toBe('home')
+    expect(readView('?fbclid=IwAR0abc')).toBe('home')
+  })
+
+  it('opens the species map for ?view=map and for any old map link, with or without view', () => {
+    expect(MAP_PAGE_SEARCH).toBe('?view=map')
+    expect(readView('?view=map')).toBe('species')
+    for (const old of [
+      '?species=59PMB', '?cell=872800b30ffffff', '?species=59PMB&cell=872800b30ffffff',
+      '?rank=genus&kingdom=Animalia&genus=Turdus', '?rank=genus&kingdom=Animalia&genus=Turdus&q=thrush&page=2',
+      '?area=-120.6,50.55,-120.1,50.8&area_res=6', '?area=b:-120.6,50.55,-120.1,50.8&area_panel=closed',
+      '?year_from=2000&year_to=2020', '?reserves=off', '?species=59PMB&utm_source=newsletter',
+      '?view=other&species=59PMB',
+    ]) {
+      expect(readView(old), old).toBe('species')
+    }
+  })
+
+  it('opens the Datasets and Indigenous data sovereignty pages as before', () => {
+    expect(readView('?view=datasets')).toBe('datasets')
+    expect(readView('?view=datasets&q=eagle&species=49JFH')).toBe('datasets')
+    expect(readView('?view=indigenous')).toBe('indigenous')
+  })
+
+  it('writes the plain map as ?view=map, never as an empty address, and other map addresses as before', () => {
+    expect(mapSearch()).toBe('?view=map')
+    expect(mapSearch({ species: '59PMB' })).toBe('?species=59PMB')
+    // view=map goes once the address names something on the map, and comes
+    // back when nothing is left.
+    expect(withYears('?view=map', { from: 2000, to: null })).toBe('?year_from=2000')
+    expect(withYears('?year_from=2000', null)).toBe('?view=map')
+    expect(withReserves('?view=map', false)).toBe('?reserves=off')
+    expect(withReserves('?reserves=off', true)).toBe('?view=map')
+    // A tracking parameter alone does not make a map address.
+    expect(withYears('?utm_source=x&year_from=2000', null)).toBe('?utm_source=x&view=map')
   })
 
   it('reads the defaults from a plain address', () => {
@@ -57,7 +95,7 @@ describe('the page state in the address', () => {
     expect(speciesMapSearch('49JFH')).toBe('?species=49JFH')
     expect(readSpeciesKey(speciesMapSearch('49JFH'))).toBe('49JFH')
     expect(readView(speciesMapSearch('49JFH'))).toBe('species')
-    expect(speciesMapSearch(null)).toBe('?')
+    expect(speciesMapSearch(null)).toBe('?view=map')
     expect(readSpeciesKey('')).toBeNull()
   })
 
@@ -128,7 +166,7 @@ describe('the page state in the address', () => {
     expect(readRank(search)).toEqual(turdus)
     expect(mapSearch({ rank: turdus, rankList: NO_LIST })).toBe('?rank=genus&kingdom=Animalia&genus=Turdus')
     // A list goes with its rank or its hexagon only.
-    expect(mapSearch({ rankList: { ...NO_LIST, q: 'x' }, cellList: { ...NO_LIST, q: 'y' } })).toBe('?')
+    expect(mapSearch({ rankList: { ...NO_LIST, q: 'x' }, cellList: { ...NO_LIST, q: 'y' } })).toBe('?view=map')
   })
 
   it('reads a list\'s options leniently: unknown values are the defaults, statuses in their usual order', () => {
@@ -162,12 +200,13 @@ describe('the page state in the address', () => {
     expect(withYears(search, { from: 2000, to: 2020 })).toBe(
       '?rank=genus&kingdom=Animalia&genus=Turdus&q=thrush&year_from=2000&year_to=2020')
     expect(withYears(search, null)).toBe('?rank=genus&kingdom=Animalia&genus=Turdus&q=thrush')
-    expect(withYears('?year_from=1990', null)).toBe('?')
+    expect(withYears('?year_from=1990', null)).toBe('?view=map')
   })
 
   it('knows the plain map: no species, rank or hexagon', () => {
     expect(isPlainMap('')).toBe(true)
     expect(isPlainMap('?')).toBe(true)
+    expect(isPlainMap('?view=map')).toBe(true)
     expect(isPlainMap('?species=59PMB')).toBe(false)
     expect(isPlainMap('?cell=872800b30ffffff')).toBe(false)
     expect(isPlainMap('?rank=kingdom&kingdom=Plantae')).toBe(false)
@@ -189,6 +228,9 @@ describe("an area's place in the history", () => {
 
   it('compares addresses whatever the order of their parameters', () => {
     expect(sameAddress('', '?')).toBe(true)
+    // The plain map, with or without view=map, as the map page compares it.
+    expect(sameAddress('?view=map', '')).toBe(true)
+    expect(sameAddress('?view=map&cell=a', '?cell=a')).toBe(true)
     expect(sameAddress('?year_to=2020&year_from=2000', '?year_from=2000&year_to=2020')).toBe(true)
     expect(sameAddress('?cell=a', '')).toBe(false)
   })

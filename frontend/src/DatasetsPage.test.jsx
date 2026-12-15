@@ -705,33 +705,3 @@ describe('the Datasets page with DataONE datasets', () => {
     expect(urls[0]).toContain('access=open')
   })
 })
-
-// The page tells the site when its first list has loaded, so the splash
-// screen can go (see Splash.jsx).
-describe('telling the site the page is ready', () => {
-  it('says so once, when the first list has loaded', async () => {
-    stubList()
-    const onReady = vi.fn()
-    const { rerender } = render(<DatasetsPage search="?view=datasets" navigate={vi.fn()} onReady={onReady} />)
-    await act(async () => {})
-    expect(screen.getByText('2 datasets')).toBeTruthy()
-    expect(onReady).toHaveBeenCalledTimes(1)
-    // A new search loads a new list, but the page was ready already.
-    rerender(<DatasetsPage search="?view=datasets&q=eagle" navigate={vi.fn()} onReady={onReady} />)
-    await act(async () => {})
-    expect(onReady).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not say so while the list is loading, and says so if it fails', async () => {
-    let fail
-    vi.stubGlobal('fetch', vi.fn((url) => (url === '/api/meta'
-      ? Promise.resolve({ ok: true, status: 200, json: async () => META })
-      : new Promise((resolve, reject) => { fail = reject }))))
-    const onReady = vi.fn()
-    render(<DatasetsPage search="?view=datasets" navigate={vi.fn()} onReady={onReady} />)
-    await act(async () => {})
-    expect(onReady).not.toHaveBeenCalled()
-    await act(async () => fail(new TypeError('Failed to fetch')))
-    expect(onReady).toHaveBeenCalledTimes(1)
-  })
-})

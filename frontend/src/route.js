@@ -6,7 +6,14 @@ import { AreaProblem, areaText, readAreaText } from './areaShapes.js'
 // Which page is shown, and the Datasets page's state, kept in the address
 // bar's query string so a link can be shared and the back button works.
 //
-//   (no query)                        the species map, as the site always was
+//   (no query)                        the home page (since Dec 15, 2026;
+//                                     before that it was the species map)
+//   ?view=map                         the species map, plain: no species,
+//                                     rank, hexagon or area open
+//   any map parameter below           the species map, with or without
+//                                     view=map, so every link made before
+//                                     the home page existed still opens the
+//                                     map exactly as it did (see readView)
 //   ?species=<key>                    the species map with that species'
 //                                     card open
 //   ?cell=<H3 id>                     the species map with that hexagon's
@@ -64,13 +71,81 @@ import { AreaProblem, areaText, readAreaText } from './areaShapes.js'
 // than paths such as /datasets so the built site works on any static host,
 // with no rewrite rules.
 
-// The pages other than the species map, by their view= value.
+// The pages other than the species map and the home page, by their view=
+// value.
 const OTHER_VIEWS = ['datasets', 'indigenous']
 
-// Which page a query string asks for: 'datasets', 'indigenous' or 'species'.
+// The view= value of the species map. The map is called 'species' inside
+// the code (readView's answer), as it always was.
+export const MAP_VIEW = 'map'
+
+// The address of the plain species map (the top bar's "Species map" tab and
+// the home page's first big button).
+export const MAP_PAGE_SEARCH = `?view=${MAP_VIEW}`
+
+// The address of the plain Datasets page.
+export const DATASETS_PAGE_SEARCH = '?view=datasets'
+
+// The address of the home page: no query at all ('?' is written to the
+// address bar as no query, see useLocationSearch).
+export const HOME_PAGE_SEARCH = '?'
+
+// Parameters that sites such as Facebook, Google or a newsletter add to a
+// link to count clicks. They say nothing about the page, so a link to the
+// home page that carries one still opens the home page.
+const TRACKING_PARAMETER = /^(utm_.*|fbclid|gclid|msclkid)$/
+
+// Whether a query string parameter, by its name, belongs to the species
+// map: every parameter except view and the tracking ones. Any one of them
+// opens the map, so links made before the home page keep working.
+function isMapParameter(name) {
+  return name !== 'view' && !TRACKING_PARAMETER.test(name)
+}
+
+// Whether a set of query string parameters (URLSearchParams) holds at least
+// one species map parameter.
+function hasMapParameter(params) {
+  return [...params.keys()].some(isMapParameter)
+}
+
+/**
+ * Which page a query string asks for: 'home', 'species' (the species map),
+ * 'datasets' or 'indigenous'.
+ *   - view=datasets or view=indigenous: that page, as before.
+ *   - view=map: the species map.
+ *   - otherwise, any species map parameter (species, rank, cell, area,
+ *     year_from, reserves, ...; see isMapParameter): the species map, so an
+ *     old link with no view opens the map as it always did.
+ *   - otherwise (no query, an unknown view, or only tracking parameters):
+ *     the home page.
+ */
 export function readView(search) {
-  const view = new URLSearchParams(search).get('view')
-  return OTHER_VIEWS.includes(view) ? view : 'species'
+  const params = new URLSearchParams(search)
+  const view = params.get('view')
+  if (OTHER_VIEWS.includes(view)) {
+    return view
+  }
+  if (view === MAP_VIEW || hasMapParameter(params)) {
+    return 'species'
+  }
+  return 'home'
+}
+
+/**
+ * The finished query string ("?...") for a species map address, from its
+ * parameters (URLSearchParams, changed here). view=map is kept only when
+ * nothing else says it is the map, so the plain map is "?view=map" (never
+ * an empty query, which is the home page) and every other map address
+ * looks as it always did ("?species=49JFH", not "?view=map&species=49JFH").
+ * writeText turns the parameters into text, for builders that leave some
+ * characters unescaped.
+ */
+function mapAddress(params, writeText = (p) => p.toString()) {
+  params.delete('view')
+  if (!hasMapParameter(params)) {
+    params.set('view', MAP_VIEW)
+  }
+  return `?${writeText(params)}`
 }
 
 // The address of the Indigenous data page. It stays ?view=indigenous
@@ -105,13 +180,13 @@ function addReserves(params, shown) {
 }
 
 // A species map query string with the reserve setting replaced (shown,
-// true or false), everything else kept as it is.
+// true or false), everything else kept as it is ("?view=map" when nothing
+// is left, see mapAddress).
 export function withReserves(search, shown) {
   const params = new URLSearchParams(search)
   params.delete('reserves')
   addReserves(params, shown)
-  const text = params.toString().replace(/%2C/gi, ',')
-  return text ? `?${text}` : '?'
+  return mapAddress(params, (p) => p.toString().replace(/%2C/gi, ','))
 }
 
 // The species whose card is open on the species map, from a query string:
@@ -144,12 +219,18 @@ export function isPlainMap(search) {
   return !readSpeciesKey(search) && !readRank(search) && !readCell(search) && !readArea(search)
 }
 
-// Whether two query strings ask for the same thing, whatever the order of
-// their parameters and with or without the "?" ('' and '?' are the same).
+// Whether two species map query strings ask for the same thing, whatever
+// the order of their parameters, with or without the "?" ('' and '?' are
+// the same), and with or without view=map ('?view=map' and '' are the same
+// plain map: the species map page is shown, so every address it compares
+// is a map address, and the tests give the map page '' for the plain map).
 export function sameAddress(a, b) {
-  // A query string's parameters in name order, as text.
+  // A query string's parameters in name order, as text, without view=map.
   const sorted = (search) => {
     const params = new URLSearchParams(search)
+    if (params.get('view') === MAP_VIEW) {
+      params.delete('view')
+    }
     params.sort()
     return params.toString()
   }
@@ -474,14 +555,14 @@ function addYears(params, years) {
 }
 
 // A species map query string with its year range replaced by years (null
-// for all years), everything else kept as it is.
+// for all years), everything else kept as it is ("?view=map" when nothing
+// is left, see mapAddress).
 export function withYears(search, years) {
   const params = new URLSearchParams(search)
   params.delete('year_from')
   params.delete('year_to')
   addYears(params, years)
-  const text = params.toString()
-  return text ? `?${text}` : '?'
+  return mapAddress(params)
 }
 
 // The query string for the species map: with a species' card open (species,
@@ -495,7 +576,9 @@ export function withYears(search, years) {
 // for all years), and reservesShown whether the reserve layer is on (see
 // readReservesShown). The area is written as its area text (areaText),
 // with its commas, colons and semicolons left as they are, and every
-// comma elsewhere too, so the address stays readable.
+// comma elsewhere too, so the address stays readable. With nothing open
+// and every option at its default, it is the plain map, "?view=map" (see
+// mapAddress): an empty query would be the home page.
 export function mapSearch({
   species = null, rank = null, cell = null, area = null, rankList = null, cellList = null, areaList = null,
   areaPanelOpen = true, years = null, reservesShown = RESERVES_SHOWN_BY_DEFAULT,
@@ -530,9 +613,8 @@ export function mapSearch({
   addReserves(params, reservesShown)
   // The area text only holds digits, ".", "-", ",", ":", ";", "b" and "p",
   // none of which needs writing as %XX in a query string.
-  const text = params.toString().replace(/%2C/gi, ',')
-    .replace(/(^|&)area=[^&]*/, (part) => part.replace(/%3A/gi, ':').replace(/%3B/gi, ';'))
-  return text ? `?${text}` : '?'
+  return mapAddress(params, (p) => p.toString().replace(/%2C/gi, ',')
+    .replace(/(^|&)area=[^&]*/, (part) => part.replace(/%3A/gi, ':').replace(/%3B/gi, ';')))
 }
 
 // The query string for the species map with a species' card open (key, or

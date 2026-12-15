@@ -1,16 +1,18 @@
 /**
- * Makes the picture on the splash screen: British Columbia drawn as
- * hexagons, from the overview counts already in the repo.
+ * Makes the picture at the top of the home page (HomePage.jsx): British
+ * Columbia drawn as hexagons, from the overview counts already in the repo.
+ * (It was made for the splash screen, which the home page replaced on
+ * Dec 15, 2026; this file was make_splash_svg.mjs then.)
  *
  * Reads  frontend/public/data/bc_hex_r4.csv.gz  (one row per resolution-4
  * hexagon: h3_cell, occurrences, distinct_species)
- * Writes frontend/src/splash-bc-hexagons.svg   (a static SVG, no data loaded
- * at run time, so the splash shows at once)
+ * Writes frontend/src/bc-hexagons.svg   (a static SVG, no data loaded at
+ * run time, so the picture shows at once)
  *
  * To make it again (for example after the overview files are rebuilt), from
  * the repository's top folder:
  *
- *     node tools/make_splash_svg.mjs
+ *     node tools/make_bc_hexagons_svg.mjs
  *
  * It uses h3-js from frontend/node_modules (run `npm install` in frontend/
  * first if that folder is missing). Nothing is downloaded.
@@ -22,7 +24,7 @@
  * - Hexagons are shaded by how many records they hold, in five groups with
  *   about the same number of hexagons each: the more records, the lighter,
  *   from a mid blue to white. The blues are the overview legend's own
- *   (frontend/src/colours.js), so the picture reads on the splash's dark
+ *   (frontend/src/colours.js), so the picture reads on the home page's dark
  *   blue background (the legend's darkest blue, #0d366b).
  * - A thin line in the background colour around every hexagon shows the
  *   hexagon grid.
@@ -37,7 +39,7 @@ import { gunzipSync } from 'node:zlib'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const INPUT = join(ROOT, 'frontend/public/data/bc_hex_r4.csv.gz')
-const OUTPUT = join(ROOT, 'frontend/src/splash-bc-hexagons.svg')
+const OUTPUT = join(ROOT, 'frontend/src/bc-hexagons.svg')
 
 // h3-js is installed for the front end, so it is loaded from there.
 const require = createRequire(join(ROOT, 'frontend/package.json'))
@@ -47,7 +49,8 @@ const { cellToBoundary } = require('h3-js')
 const WIDTH = 600
 // Space left around the hexagons, in SVG units.
 const MARGIN = 4
-// The splash background (the legend's darkest blue), used for the grid lines.
+// The home page's top background (the legend's darkest blue), used for the
+// grid lines.
 const BACKGROUND = '#0d366b'
 // The five shades, fewest records first: legend blues, then white.
 const SHADES = ['#4e91e7', '#77adee', '#a4c8f5', '#cde2fb', '#ffffff']

@@ -54,6 +54,11 @@ import re
 from api.db import DATASET_DEFAULT_FRONTEND_GROUPS, SHOWN_STATUSES
 from api.images import card_image
 
+# The federal status fields of each BCSEE entry, the same list as
+# FEDERAL_FIELDS in pipeline/bcsee/build_bcsee_status_display.py. They are
+# passed on to the card as they are; the card decides how to show them.
+FEDERAL_FIELDS = ["cosewic", "cosewic_date", "sara_schedule", "sara_status", "sara_date"]
+
 # The card columns the endpoint reads, in the order the query returns them.
 CARD_COLUMNS = [
     "specieskey", "scientificname", "col_name", "col_authorship", "name_source",
@@ -149,7 +154,10 @@ def bcsee_block(row, includes_without_status, source):
     without them. scientific_label_source says where the entry's scientific
     label came from ("GBIF", or "BCSEE" when GBIF has no entry at that
     rank); it is called name_source in the BCSEE file, renamed here so it
-    is not mixed up with the card's own name_source."""
+    is not mixed up with the card's own name_source. Each entry also has
+    its federal status (FEDERAL_FIELDS: COSEWIC's assessment and date, the
+    SARA schedule, status and date) exactly as the BCSEE file has it, null
+    when empty or when the file is older than those fields."""
     entries = [
         {
             "status": entry["status"],
@@ -162,6 +170,9 @@ def bcsee_block(row, includes_without_status, source):
             "is_species_level": entry["is_species_level"],
             "is_gbif_synonym": entry["is_gbif_synonym"],
             "element_codes": entry["element_codes"],
+            # The entry's federal status, word for word from BCSEE; None in
+            # a BCSEE file built before these fields were kept.
+            **{field: entry.get(field) for field in FEDERAL_FIELDS},
             **source,
         }
         for entry in row["entries"] or []

@@ -362,15 +362,78 @@ export function scopeSummary(entries, separate) {
   return { heading, intro, perEntry: !allSame }
 }
 
+// DRAFT for Evan to review: the note shown once in the BC status section
+// when at least one entry has a federal status. exportDate is the date of
+// the BCSEE export in words ("May 5, 2026"), so the note follows the data.
+export const FEDERAL_NOTE = (exportDate) =>
+  `Federal statuses as recorded in BCSEE (export of ${exportDate}). COSEWIC assesses species ` +
+  'at risk in Canada; SARA Schedule 1 is the legal list under the Species at Risk Act. For ' +
+  'the current federal listing, see the Species at Risk Public Registry.'
+
+// Whether a federal field has a value: the API sends null when BCSEE's
+// cell is empty, and an older API leaves the field out.
+function present(value) {
+  return value !== null && value !== undefined && value !== ''
+}
+
+// The year of a federal date as BCSEE stores it ("2014-05-01" gives
+// "2014"), or null when there is no date. A date in any other shape is
+// shown as it is rather than dropped.
+function dateYear(date) {
+  if (!present(date)) {
+    return null
+  }
+  const year = /^(\d{4})-/.exec(date)
+  return year ? year[1] : date
+}
+
+// The federal status lines of one BCSEE entry, worded as on the card and
+// with the values word for word from BCSEE (a combined value such as
+// "Endangered / Threatened" stays whole):
+//   "COSEWIC: Endangered (2014)"
+//   "SARA Schedule 1: Threatened (2003)", or "SARA Schedule 3 (2005)" when
+//   the schedule has no status.
+// The year is left out when there is no date. An entry with no federal
+// value gives an empty list, so nothing extra is shown.
+export function federalLines(entry) {
+  const withYear = (text, date) => (dateYear(date) ? `${text} (${dateYear(date)})` : text)
+  const lines = []
+  if (present(entry.cosewic)) {
+    lines.push(withYear(`COSEWIC: ${entry.cosewic}`, entry.cosewic_date))
+  }
+  if (present(entry.sara_schedule)) {
+    const status = present(entry.sara_status) ? `: ${entry.sara_status}` : ''
+    lines.push(withYear(`SARA Schedule ${entry.sara_schedule}${status}`, entry.sara_date))
+  } else if (present(entry.sara_status)) {
+    // Not in the current data: a SARA status with no schedule. Shown
+    // rather than hidden, without inventing a schedule.
+    lines.push(withYear(`SARA: ${entry.sara_status}`, entry.sara_date))
+  }
+  return lines
+}
+
+// The BCSEE export date ("2026-05-05") in words for the federal note
+// ("May 5, 2026"); the date as it is if it cannot be read.
+export function exportDateWords(isoDate) {
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) {
+    return isoDate
+  }
+  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+}
+
 // The conservation status section. Everything in it comes from BCSEE, and
 // every status chip says so; the source and its dates are in the Sources
-// section at the bottom.
+// section at the bottom. Each entry shows its federal status under it when
+// BCSEE has one, and the federal note is added once, only when at least
+// one entry has a federal value.
 function BcseeSection({ bcsee }) {
   const entries = bcsee.entries
   const separate = bcsee.has_separate_bcsee_species
   const { heading, intro, perEntry } = entries.length > 0
     ? scopeSummary(entries, separate)
     : { heading: 'BC conservation status', intro: null, perEntry: false }
+  const anyFederal = entries.some((entry) => federalLines(entry).length > 0)
 
   return (
     <section className="card-section" aria-label="BC conservation status">
@@ -393,13 +456,17 @@ function BcseeSection({ bcsee }) {
           ))}
         </ul>
       )}
+      {anyFederal && (
+        <p className="bcsee-federal-note">{FEDERAL_NOTE(exportDateWords(bcsee.status_source_date))}</p>
+      )}
     </section>
   )
 }
 
 // One BCSEE entry: its value as a chip that names BCSEE and opens BCSEE's
-// definition, its scientific name in italics with its common name, and,
-// when the entries on the card apply to different things, what this one
+// definition, its scientific name in italics with its common name, its
+// federal status lines when BCSEE has any (see federalLines), and, when
+// the entries on the card apply to different things, what this one
 // applies to (scope; null when it is said once at the top).
 function BcseeEntry({ entry, scope }) {
   const isStatus = SHOWN_STATUSES.includes(entry.status)
@@ -418,6 +485,9 @@ function BcseeEntry({ entry, scope }) {
         <span className="scientific-name">{entry.scientific_label}</span>
         {entry.common_label && ` (common name: ${entry.common_label})`}
       </span>
+      {federalLines(entry).map((line) => (
+        <span key={line} className="bcsee-federal">{line}</span>
+      ))}
       {scope && <ScopeLine entry={entry} scope={scope} />}
     </li>
   )

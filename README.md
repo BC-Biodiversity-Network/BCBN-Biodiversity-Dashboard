@@ -2570,7 +2570,14 @@ shows, top to bottom:
   variety or population, or a separate BCSEE species, using BCSEE's own
   `classification_level`) is said once at the top when every entry is the
   same, and under each entry when they differ. "Not in BCSEE" has its own
-  message.
+  message. Under each entry, only when BCSEE has them, its federal status
+  in small grey text, word for word from BCSEE (the API passes on
+  `cosewic`, `cosewic_date`, `sara_schedule`, `sara_status` and `sara_date`
+  of each entry): "COSEWIC: Endangered (2014)", "SARA Schedule 1:
+  Threatened (2003)", or "SARA Schedule 3 (2005)" for a schedule with no
+  status. When any entry has one, a note under the list says they are as
+  recorded in BCSEE, with the export date (`FEDERAL_NOTE` in
+  `frontend/src/SpeciesCard.jsx`, a draft for Evan to review).
 - the records: count, years, how many have no date, datasets, and the GBIF
   datasets with the most records of the species (linked to GBIF), under the
   heading "GBIF datasets with the most records of this species" (the GBIF

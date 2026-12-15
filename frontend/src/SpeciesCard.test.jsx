@@ -4,7 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { gbifBcSearchUrl } from './gbifLinks'
-import SpeciesCard, { entryScope, noDateSentence, scopeSummary } from './SpeciesCard'
+import SpeciesCard, {
+  FEDERAL_NOTE, entryScope, exportDateWords, federalLines, noDateSentence, scopeSummary,
+} from './SpeciesCard'
 
 // The BC polygon file the species card's GBIF link must carry unchanged
 // (read from frontend/, where the tests run).
@@ -364,6 +366,106 @@ describe('what each BCSEE status applies to', () => {
     expect(chips[1].className).toContain('status-none')
     expect(entryTexts(panel)[1]).toBe(
       'BCSEE: Not ReviewedTurdus migratorius caurinusApplies to subspecies Turdus migratorius caurinus only.')
+  })
+})
+
+// One BCSEE entry with federal fields, as the API sends them (null where
+// BCSEE's cell is empty).
+function federalEntry(status, label, common, federal, options) {
+  return {
+    ...entry(status, label, common, options),
+    cosewic: null, cosewic_date: null, sara_schedule: null, sara_status: null, sara_date: null,
+    ...federal,
+  }
+}
+
+// The federal status lines under each entry, in order, one list per entry.
+function federalTexts(panel) {
+  return [...panel.querySelectorAll('.bcsee-entry')].map(
+    (li) => [...li.querySelectorAll('.bcsee-federal')].map((el) => el.textContent))
+}
+
+// The caribou card's BCSEE entries as the API sends them (real values).
+function caribou() {
+  const population = (status, name, federal) =>
+    federalEntry(status, 'Rangifer tarandus', `Caribou (${name} Population)`, federal, { level: 'Population' })
+  return makeCard({
+    specieskey: '4RF6J', english_name: 'Caribou',
+    bcsee: bcsee('listed', [
+      federalEntry('No Status', 'Rangifer tarandus', 'Caribou', {}),
+      population('Red', 'Southern Mountain', { cosewic: 'Endangered', cosewic_date: '2014-05-01',
+        sara_schedule: '1', sara_status: 'Threatened', sara_date: '2003-06-01' }),
+      population('Red', 'Central Mountain', { cosewic: 'Endangered', cosewic_date: '2014-12-01' }),
+    ]),
+  })
+}
+
+describe('federal status (COSEWIC, SARA) on each BCSEE entry', () => {
+  it('shows COSEWIC and SARA under an entry with both, COSEWIC only under one without SARA, and nothing under one with neither', async () => {
+    const { panel } = await showCard(caribou())
+    expect(federalTexts(panel)).toEqual([
+      [],
+      ['COSEWIC: Endangered (2014)', 'SARA Schedule 1: Threatened (2003)'],
+      ['COSEWIC: Endangered (2014)'],
+    ])
+  })
+
+  it('puts the federal lines under the entry’s BC status and names, before the scope line', async () => {
+    const { panel } = await showCard(caribou())
+    expect(entryTexts(panel)[1]).toBe(
+      'BCSEE: RedRangifer tarandus (common name: Caribou (Southern Mountain Population))' +
+      'COSEWIC: Endangered (2014)SARA Schedule 1: Threatened (2003)' +
+      'Applies to population Rangifer tarandus only.')
+  })
+
+  it('writes Schedule 3 with no SARA status as "SARA Schedule 3 (year)"', async () => {
+    const { panel } = await showCard(makeCard({
+      bcsee: bcsee('listed', [federalEntry('Yellow', 'Epipactis gigantea', 'Giant Helleborine', {
+        cosewic: 'Not at Risk', cosewic_date: '1998-05-01', sara_schedule: '3', sara_date: '2005-01-01' })]),
+    }))
+    expect(federalTexts(panel)).toEqual([['COSEWIC: Not at Risk (1998)', 'SARA Schedule 3 (2005)']])
+  })
+
+  it('shows a combined COSEWIC value word for word', async () => {
+    const { panel } = await showCard(makeCard({
+      bcsee: bcsee('in_bcsee_no_status', [federalEntry('No Status', 'Acipenser transmontanus',
+        'White Sturgeon', { cosewic: 'Endangered / Threatened', cosewic_date: '2012-11-01' })]),
+    }))
+    expect(federalTexts(panel)).toEqual([['COSEWIC: Endangered / Threatened (2012)']])
+  })
+
+  it('adds the federal note once, with the export date, when an entry has a federal value', async () => {
+    const { panel } = await showCard(caribou())
+    const notes = [...panel.querySelectorAll('.bcsee-federal-note')]
+    expect(notes).toHaveLength(1)
+    expect(notes[0].textContent).toBe(
+      'Federal statuses as recorded in BCSEE (export of May 5, 2026). COSEWIC assesses species at ' +
+      'risk in Canada; SARA Schedule 1 is the legal list under the Species at Risk Act. For the ' +
+      'current federal listing, see the Species at Risk Public Registry.')
+    expect(notes[0].querySelector('a')).toBeNull()
+    expect(bcseeSection().contains(notes[0])).toBe(true)
+  })
+
+  it('has no federal lines and no note when no entry has a federal value, also from an older API without the fields', async () => {
+    const { panel } = await showCard(makeCard({
+      bcsee: bcsee('listed', [
+        federalEntry('Yellow', 'Turdus migratorius', 'American Robin', {}),
+        entry('Not Reviewed', 'Turdus migratorius caurinus', '', { level: 'Subspecies' }),
+      ]),
+    }))
+    expect(panel.querySelector('.bcsee-federal')).toBeNull()
+    expect(panel.querySelector('.bcsee-federal-note')).toBeNull()
+    expect(bcseeSection().textContent).not.toContain('COSEWIC')
+  })
+
+  it('words the lines and dates as planned', () => {
+    expect(federalLines({ cosewic: 'Special Concern', cosewic_date: null })).toEqual(['COSEWIC: Special Concern'])
+    expect(federalLines({ sara_schedule: '1', sara_status: 'Endangered', sara_date: '2003-06-01' }))
+      .toEqual(['SARA Schedule 1: Endangered (2003)'])
+    expect(federalLines({ sara_status: 'Threatened', sara_date: '2005-01-01' })).toEqual(['SARA: Threatened (2005)'])
+    expect(federalLines({})).toEqual([])
+    expect(exportDateWords('2026-05-05')).toBe('May 5, 2026')
+    expect(FEDERAL_NOTE('May 5, 2026')).toContain('(export of May 5, 2026)')
   })
 })
 

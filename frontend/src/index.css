@@ -988,12 +988,22 @@ body {
 }
 
 /* The line under an entry saying what it applies to, when the entries on a
-   card apply to different things. */
-.bcsee-scope {
+   card apply to different things; also an entry's federal status lines
+   (COSEWIC, SARA) and the federal note under the list, in the same small
+   grey text. */
+.bcsee-scope,
+.bcsee-federal,
+.bcsee-federal-note {
   flex-basis: 100%;
   padding-left: 2px;
   font-size: 11px;
   color: #666;
+}
+
+/* A little space between the last entry and the federal note
+   (.card-section p would otherwise set its margin to 0). */
+.card-section .bcsee-federal-note {
+  margin-top: 6px;
 }
 
 /* A BCSEE value, as a small label that always names BCSEE. It is a button,

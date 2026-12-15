@@ -69,6 +69,9 @@ def test_bcsee_listed_species(client):
         "is_species_level": True,
         "is_gbif_synonym": False,
         "element_codes": ["ABPBJ20170"],
+        # Nor the federal fields, which are then null.
+        "cosewic": None, "cosewic_date": None, "sara_schedule": None,
+        "sara_status": None, "sara_date": None,
         **BCSEE_SOURCE,
     }]
 
@@ -203,6 +206,53 @@ def test_bcsee_entry_level_is_passed_on(tmp_path):
     with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
         entries = client.get("/api/species/CCCC").json()["bcsee"]["entries"]
     assert [e["classification_level"] for e in entries] == ["Species"]
+
+
+# The five federal fields on every test entry, as the current BCSEE file has
+# them: AAAA (Yellow) with COSEWIC and SARA, its added subspecies with a
+# combined COSEWIC value only, and CCCC on SARA Schedule 3 with no status
+# (as in BCSEE); ZZZZ has none.
+FEDERAL_SQL = f"""
+    SELECT * REPLACE (list_transform(entries, e -> struct_insert(e,
+        cosewic := CASE e.element_codes[1] WHEN 'ABPBJ20170' THEN 'Endangered'
+                                           WHEN 'ABPBJ2017X' THEN 'Endangered / Threatened'
+                                           WHEN 'IIHYM24000' THEN 'Not at Risk' END,
+        cosewic_date := CASE WHEN e.element_codes[1] <> 'XXXXX00000' THEN '2014-05-01' END,
+        sara_schedule := CASE e.element_codes[1] WHEN 'ABPBJ20170' THEN '1'
+                                                 WHEN 'IIHYM24000' THEN '3' END,
+        sara_status := CASE e.element_codes[1] WHEN 'ABPBJ20170' THEN 'Threatened' END::VARCHAR,
+        sara_date := CASE e.element_codes[1] WHEN 'ABPBJ20170' THEN '2003-06-01'
+                                             WHEN 'IIHYM24000' THEN '2005-01-01' END
+    )) AS entries)
+    FROM (SELECT * REPLACE (CASE WHEN gbif_species_key = 'AAAA' THEN list_append(entries,
+            {{'status': 'Blue', 'scientific_label': 'Turdus migratorius caurinus',
+              'name_source': 'BCSEE', 'common_label': '', 'is_species_level': false,
+              'is_gbif_synonym': false, 'matched_species_keys': ['AAAA'],
+              'element_codes': ['ABPBJ2017X']}}) ELSE entries END AS entries)
+          FROM ({BCSEE_WITH_NO_STATUS_SQL}))
+"""
+
+
+def federal(entry):
+    """The five federal fields of one card entry, in order."""
+    return [entry[field] for field in ("cosewic", "cosewic_date", "sara_schedule",
+                                       "sara_status", "sara_date")]
+
+
+def test_federal_status_is_passed_on_word_for_word(tmp_path):
+    """Each entry's COSEWIC and SARA values reach the card as the BCSEE
+    file has them: both, COSEWIC only (a combined value kept whole), and
+    Schedule 3 with no SARA status, which stays null."""
+    write_test_data(tmp_path, bcsee_sql=FEDERAL_SQL)
+    with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
+        robin = client.get("/api/species/AAAA").json()["bcsee"]["entries"]
+        bee = client.get("/api/species/CCCC").json()["bcsee"]["entries"]
+    assert federal(robin[0]) == ["Endangered", "2014-05-01", "1", "Threatened", "2003-06-01"]
+    assert federal(robin[1]) == ["Endangered / Threatened", "2014-05-01", None, None, None]
+    assert federal(bee[0]) == ["Not at Risk", "2014-05-01", "3", None, "2005-01-01"]
+    # The rest of the entry and the block are as before.
+    assert [e["status"] for e in robin] == ["Yellow", "Blue"]
+    assert robin[0]["status_source_date"] == "2026-05-05"
 
 
 # BBBB with its merged key OLD1 under another name, as after a synonym merge

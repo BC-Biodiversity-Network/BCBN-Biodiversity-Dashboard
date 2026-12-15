@@ -2,18 +2,21 @@
 #
 # deploy.sh - put the current main branch on the live BCBN site.
 #
-# Run it on the Mac, from the top folder of the repo:
+# Run it on your own computer (Mac, Linux, or Windows through WSL), from
+# the top folder of the repo:
 #   ./deploy/deploy.sh               show the plan, ask, then deploy
 #   ./deploy/deploy.sh --dry-run     show the plan only; change nothing
 #   ./deploy/deploy.sh --skip-tests  deploy without running the tests first
+#   ./deploy/deploy.sh --with-data   also send the data files that differ
 #
-# How it works and how to undo a deploy: deploy/README.md.
+# How it works, how to set up a new computer, and how to undo a deploy:
+# deploy/README.md.
 #
-# It never deletes anything, on the Mac or on the VM. Every file or folder
-# it replaces on the VM is renamed with "_before_<stamp>" and kept, and the
-# copies it sends stay in the home folder on the VM.
+# It never deletes anything, on this computer or on the VM. Every file or
+# folder it replaces on the VM is renamed with "_before_<stamp>" and kept,
+# and the copies it sends stay in the home folder on the VM.
 #
-# Written for the Mac's own bash (version 3.2), so it avoids newer bash
+# It works with bash 3.2 (the Mac's own bash), so it avoids newer bash
 # features. Everything that talks to the VM or to GitHub goes through
 # three small functions (fetch_origin, vm_run, copy_to_vm), so the tests
 # in deploy/test_deploy.sh can swap them for fakes.
@@ -26,7 +29,8 @@ set -euo pipefail
 # on the VM (~).
 # ---------------------------------------------------------------------------
 
-# How to log in to the VM (the ssh key is already set up on the Mac).
+# How to log in to the VM (this computer's ssh key must be on the VM; see
+# "First time on a new computer" in deploy/README.md).
 VM_LOGIN="ubuntu@199.241.167.109"
 # The address visitors open, for the browser checklist at the end.
 # (The bare IP address only gives a 404 since the domain and https went
@@ -46,7 +50,7 @@ VM_HEALTH_URL="http://127.0.0.1:8000/api/meta"
 # How long to keep trying that address after a restart, in seconds.
 HEALTH_WAIT_SECONDS=30
 # The folder the web server serves the built front end from. The VM never
-# runs npm: the front end is built here on the Mac and copied over.
+# runs npm: the front end is built here on this computer and copied over.
 VM_WEB_DIR="/var/www/bcbn"
 # Where the rollback script and log of each deploy go on the VM.
 VM_LOG_DIR="deploy-logs"
@@ -54,30 +58,36 @@ VM_LOG_DIR="deploy-logs"
 # The branch that goes live, and where it lives on GitHub.
 GIT_REMOTE="origin"
 GIT_BRANCH="main"
-# The Mac's Python environment (the one the back-end tests use).
-MAC_PYTHON=".venv/bin/python"
-# The Mac's copy of the API's data files.
-MAC_DATA_DIR="backend/data/api"
+# The places this computer's Python environment can be (the one the
+# back-end tests use): .venv/bin/python on Mac and Linux, and
+# .venv/Scripts/python.exe when the venv was made by Windows' own Python.
+LOCAL_PYTHON_CHOICES=".venv/bin/python .venv/Scripts/python.exe"
+# The oldest Python that works (the pinned starlette needs 3.11).
+PYTHON_MIN="3.11"
+# This computer's copy of the API's data files.
+LOCAL_DATA_DIR="backend/data/api"
 # The clock the deploy stamp is read in, whatever clock the VM uses.
 STAMP_TIMEZONE="America/Vancouver"
 
 # ---------------------------------------------------------------------------
 # What the script works out as it goes (filled in by the steps below).
 # Lists are space-separated names; data file names never contain spaces
-# (read_mac_data checks).
+# (read_local_data checks).
 # ---------------------------------------------------------------------------
 DRY_RUN=0
 SKIP_TESTS=0
+WITH_DATA=0         # 1 with --with-data: data files that differ are sent
+LOCAL_PYTHON=""     # the first of LOCAL_PYTHON_CHOICES that exists
 STAMP=""
-MAC_HEAD=""
+LOCAL_HEAD=""
 LIVE_COMMIT=""
 VM_STATE=""
 DATA_LIST=""        # "required name" / "optional name" lines, from the API's code
 DATA_NAMES=""       # every data file the API reads
-MAC_SHAS=""         # "name checksum" lines for the Mac's copies
-DATA_SKIPPED=""     # optional files the Mac does not have (left alone)
+LOCAL_SHAS=""       # "name checksum" lines for this computer's copies
 DATA_REPLACED=""    # files that differ on the VM
 DATA_ADDED=""       # files missing on the VM
+DATA_HELD_BACK=0    # 1 if data differs but --with-data was not given
 UPLOADS=""          # "name:checksum" for every file to copy
 CODE_CHANGED=0
 FRONT_CHANGED=0
@@ -113,6 +123,10 @@ Usage, from the top folder of the repo:
   ./deploy/deploy.sh               show the plan, ask, then deploy
   ./deploy/deploy.sh --dry-run     show the plan only; change nothing
   ./deploy/deploy.sh --skip-tests  deploy without running the tests first
+  ./deploy/deploy.sh --with-data   also send the data files that differ
+                                   from the VM's (otherwise a deploy stops
+                                   if they differ)
+The options can be combined, for example: ./deploy/deploy.sh --dry-run --with-data
 EOF
 }
 
@@ -139,9 +153,26 @@ renamed() {
   printf '%s_%s_%s.%s' "${1%.*}" "$2" "$STAMP" "${1##*.}"
 }
 
-# Prints the command that runs this deploy's rollback script from the Mac.
+# Prints the command that runs this deploy's rollback script from this
+# computer.
 rollback_command() {
   printf "ssh %s 'bash ~/%s/%s-rollback.sh'" "$VM_LOGIN" "$VM_LOG_DIR" "$STAMP"
+}
+
+# Prints the one-line command that copies every data file the API reads
+# (DATA_NAMES) from the VM into this computer's data folder, run from the
+# top folder of the repo. It replaces the local copies with the live ones.
+fetch_data_command() {
+  local name sources=""
+  for name in $DATA_NAMES; do
+    sources="$sources $VM_LOGIN:$VM_DATA_DIR/$name"
+  done
+  printf 'mkdir -p %s && scp%s %s/' "$LOCAL_DATA_DIR" "$sources" "$LOCAL_DATA_DIR"
+}
+
+# Prints the hint for when ssh to the VM does not work.
+ssh_help() {
+  printf "First time on this computer? Run ssh %s once by hand to accept the VM's key; if your key has a passphrase, run ssh-add first. Your public key must be added to the VM by its admin." "$VM_LOGIN"
 }
 
 # ---------------------------------------------------------------------------
@@ -160,7 +191,7 @@ vm_run() {
   ssh -o BatchMode=yes -o ConnectTimeout=15 "$VM_LOGIN" 'bash -s'
 }
 
-# Copies a file or folder ($1) from the Mac to a path on the VM ($2,
+# Copies a file or folder ($1) from this computer to a path on the VM ($2,
 # inside the home folder). The path must not exist yet on the VM.
 copy_to_vm() {
   scp -q -r -o BatchMode=yes -o ConnectTimeout=15 "$1" "$VM_LOGIN:$2"
@@ -175,7 +206,8 @@ copy_to_vm() {
 # backend/api/reserves.py), not from what is in the folder, so backups
 # like *_before_* are never copied.
 list_api_data_files() {
-  (cd backend && "../$MAC_PYTHON" -c '
+  # LOCAL_PYTHON is a path inside the repo, so from backend/ it is ../ that.
+  (cd backend && "../$LOCAL_PYTHON" -c '
 from api import db, reserves
 for name in list(db.REQUIRED_COLUMNS) + [db.DOWNLOAD_INFO_FILE, db.DATASETS_INFO_FILE]:
     print("required", name)
@@ -184,14 +216,19 @@ for name in (reserves.OUTLINES_FILE, reserves.CELLS_FILE, reserves.INFO_FILE):
 ')
 }
 
-# Prints the sha256 checksum of a file on the Mac.
-mac_sha256() {
-  shasum -a 256 "$1" | awk '{ print $1 }'
+# Prints the sha256 checksum of a file on this computer. Linux (and WSL)
+# has sha256sum; older Macs only have shasum, so that is the fallback.
+file_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{ print $1 }'
+  else
+    shasum -a 256 "$1" | awk '{ print $1 }'
+  fi
 }
 
 # Runs the back-end tests (about 2 to 3 minutes).
 run_backend_tests() {
-  (cd backend && "../$MAC_PYTHON" -m pytest -q)
+  (cd backend && "../$LOCAL_PYTHON" -m pytest -q)
 }
 
 # Runs the front-end tests.
@@ -204,14 +241,14 @@ build_frontend() {
   (cd frontend && npm run build)
 }
 
-# Sets STAMP to the Mac's time in Vancouver, as YYYY-MM-DD_HHMM. Every
-# folder and backup this deploy makes carries it.
+# Sets STAMP to this computer's time in Vancouver, as YYYY-MM-DD_HHMM.
+# Every folder and backup this deploy makes carries it.
 make_stamp() {
   STAMP="$(TZ="$STAMP_TIMEZONE" date +%Y-%m-%d_%H%M)"
 }
 
 # ---------------------------------------------------------------------------
-# Step 1: checks on the Mac
+# Step 1: checks on this computer
 # ---------------------------------------------------------------------------
 
 # Reads the options the script was started with.
@@ -221,22 +258,129 @@ parse_args() {
     case "$arg" in
       --dry-run) DRY_RUN=1 ;;
       --skip-tests) SKIP_TESTS=1 ;;
+      --with-data) WITH_DATA=1 ;;
       -h|--help) usage; exit 0 ;;
       *) usage >&2; die "Unknown option: $arg" ;;
     esac
   done
 }
 
-# Checks that the script runs from the top of the repo, on main, with
-# nothing uncommitted, and that main here is the same as main on GitHub.
-check_mac() {
-  local top branch changes here there
-  heading "Checking the Mac"
-
-  top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-  if [ -z "$top" ] || [ "$top" != "$(pwd -P)" ] || [ ! -d backend/api ] || [ ! -f frontend/package.json ]; then
+# Checks that the script runs from the top folder of the repo. (git
+# rev-parse --show-cdup prints nothing there, and fails outside a repo;
+# unlike comparing folder paths, this works the same on Mac, Linux and WSL.)
+check_repo_top() {
+  local cdup
+  if ! cdup="$(git rev-parse --show-cdup 2>/dev/null)" || [ -n "$cdup" ] \
+      || [ ! -d backend/api ] || [ ! -f frontend/package.json ]; then
     die "Run this from the top folder of the repo (the one with backend/ and frontend/ in it), like this: ./deploy/deploy.sh"
   fi
+}
+
+# Sets LOCAL_PYTHON to the first of LOCAL_PYTHON_CHOICES that is there.
+# Says no (and leaves it empty) if there is none.
+find_local_python() {
+  local path
+  LOCAL_PYTHON=""
+  for path in $LOCAL_PYTHON_CHOICES; do
+    if [ -f "$path" ]; then
+      LOCAL_PYTHON="$path"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Says yes if a node version (as "node --version" prints it, like v22.12.0)
+# is one the front end's Vite accepts: 20.19 or newer in the 20 series, or
+# 22.12 or newer (the same as "Requirements" in README.md).
+node_version_ok() {
+  local version="${1#v}" major minor
+  case "$version" in *.*) ;; *) return 1 ;; esac
+  major="${version%%.*}"
+  minor="${version#*.}"
+  minor="${minor%%.*}"
+  case "$major" in ''|*[!0-9]*) return 1 ;; esac
+  case "$minor" in ''|*[!0-9]*) return 1 ;; esac
+  if [ "$major" -gt 22 ]; then return 0; fi
+  if [ "$major" -eq 22 ] && [ "$minor" -ge 12 ]; then return 0; fi
+  if [ "$major" -eq 20 ] && [ "$minor" -ge 19 ]; then return 0; fi
+  return 1
+}
+
+# Checks that this computer has the tools a deploy needs, and lists every
+# problem at once, each with what to do: Python 3.11+ in .venv with pytest
+# and duckdb, a new enough node, npm, the front end's packages, ssh and
+# scp, and no setting that would point the built site at another API.
+# Runs on a dry run too, so a dry run shows a real deploy would work.
+check_tools() {
+  local problems="" pip=".venv/bin/pip" node_version env_file
+  heading "Checking the tools on this computer"
+
+  if ! find_local_python; then
+    problems="$problems
+  - No Python environment in .venv. Make one with Python $PYTHON_MIN or newer: python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt"
+  else
+    pip="${LOCAL_PYTHON%/*}/pip"
+    if ! "$LOCAL_PYTHON" -c 'import sys; want = tuple(int(p) for p in sys.argv[1].split(".")); sys.exit(0 if sys.version_info[:2] >= want else 1)' "$PYTHON_MIN" >/dev/null 2>&1; then
+      problems="$problems
+  - The Python in .venv ($LOCAL_PYTHON) is older than $PYTHON_MIN or does not run. Delete .venv and make it again with Python $PYTHON_MIN or newer, then: $pip install -r backend/requirements-dev.txt"
+    elif ! "$LOCAL_PYTHON" -c 'import pytest, duckdb' >/dev/null 2>&1; then
+      problems="$problems
+  - The Python in .venv cannot import pytest and duckdb. Install them with: $pip install -r backend/requirements-dev.txt"
+    fi
+  fi
+
+  if ! command -v node >/dev/null 2>&1; then
+    problems="$problems
+  - node is not installed. Install Node 22.12 or newer (or 20.19+), which comes with npm."
+  else
+    node_version="$(node --version 2>/dev/null || true)"
+    if ! node_version_ok "$node_version"; then
+      problems="$problems
+  - node is ${node_version:-of an unknown version}, but the front end needs 20.19+ or 22.12+. Install Node 22.12 or newer."
+    fi
+  fi
+  if ! command -v npm >/dev/null 2>&1; then
+    problems="$problems
+  - npm is not installed. It comes with Node; install Node 22.12 or newer."
+  fi
+  if [ ! -d frontend/node_modules ]; then
+    problems="$problems
+  - frontend/node_modules is missing. Install the front end's packages with: (cd frontend && npm ci)"
+  fi
+
+  if ! command -v ssh >/dev/null 2>&1; then
+    problems="$problems
+  - ssh is not installed. Install the OpenSSH client (on Ubuntu or WSL: sudo apt install openssh-client)."
+  fi
+  if ! command -v scp >/dev/null 2>&1; then
+    problems="$problems
+  - scp is not installed. It comes with the OpenSSH client (on Ubuntu or WSL: sudo apt install openssh-client)."
+  fi
+
+  if [ -n "${VITE_API_BASE+set}" ]; then
+    problems="$problems
+  - VITE_API_BASE is set in this terminal, so the built site would send its requests to another API. Clear it with: unset VITE_API_BASE"
+  fi
+  for env_file in frontend/.env*; do
+    if [ -e "$env_file" ]; then
+      problems="$problems
+  - $env_file exists, and the build would put its settings into the live site. Move it out of the frontend/ folder."
+    fi
+  done
+
+  if [ -n "$problems" ]; then
+    say "Problems with the tools on this computer (more in 'First time on a new computer', deploy/README.md):$problems"
+    die "Fix the problems above, then run again. Nothing was changed."
+  fi
+  say "OK: $LOCAL_PYTHON (Python $PYTHON_MIN+, pytest, duckdb), node $node_version, npm, frontend/node_modules, ssh, scp."
+}
+
+# Checks that this computer is on main, with nothing uncommitted, and that
+# main here is the same as main on GitHub.
+check_git() {
+  local branch changes here there
+  heading "Checking this computer's copy of the code"
 
   branch="$(git symbolic-ref --short -q HEAD || true)"
   if [ "$branch" != "$GIT_BRANCH" ]; then
@@ -258,27 +402,30 @@ check_mac() {
   there="$(git rev-parse "$GIT_REMOTE/$GIT_BRANCH")"
   if [ "$here" != "$there" ]; then
     if git merge-base --is-ancestor "$there" "$here"; then
-      die "This Mac has commits that are not on GitHub yet. Push them first: git push"
+      die "This computer has commits that are not on GitHub yet. Push them first: git push"
     elif git merge-base --is-ancestor "$here" "$there"; then
-      die "GitHub has newer commits than this Mac. Get them first: git pull --ff-only"
+      die "GitHub has newer commits than this computer. Get them first: git pull --ff-only   (then run 'npm ci' in frontend/ in case the front end's packages changed)"
     else
-      die "This Mac's $GIT_BRANCH and GitHub's have gone different ways. Sort that out (ask for help if unsure) before deploying."
+      die "This computer's $GIT_BRANCH and GitHub's have gone different ways. Sort that out (ask for help if unsure) before deploying."
     fi
   fi
-  MAC_HEAD="$here"
+  LOCAL_HEAD="$here"
   say "OK: on $GIT_BRANCH, clean, same as GitHub ($(git rev-parse --short HEAD))."
 }
 
 # ---------------------------------------------------------------------------
-# Step 3: the data files, on the Mac and on the VM
+# Step 3: the data files, on this computer and on the VM
 # ---------------------------------------------------------------------------
 
 # Reads the API's list of data files and works out the checksum of each
-# one the Mac has. Stops if a required file is missing here.
-read_mac_data() {
-  local kind name
+# one on this computer. Every file must be here, optional ones too, so it
+# can be compared with the live copy. If any is missing or empty (0 bytes),
+# lists every problem at once, prints the one-line command that copies the
+# live data from the VM, and stops.
+read_local_data() {
+  local kind name path problems=""
   if ! DATA_LIST="$(list_api_data_files)"; then
-    die "Could not read the API's list of data files from backend/api (with $MAC_PYTHON). Is the Python environment set up? See 'Running the website locally' in README.md."
+    die "Could not read the API's list of data files from backend/api (with $LOCAL_PYTHON). Is the Python environment set up? See 'First time on a new computer' in deploy/README.md."
   fi
   while read -r kind name; do
     [ -n "$name" ] || continue
@@ -286,19 +433,35 @@ read_mac_data() {
       *[!A-Za-z0-9._-]*) die "The data file name '$name' has characters this script does not handle." ;;
     esac
     DATA_NAMES="$DATA_NAMES $name"
-    if [ -f "$MAC_DATA_DIR/$name" ]; then
-      MAC_SHAS="$MAC_SHAS$name $(mac_sha256 "$MAC_DATA_DIR/$name")
-"
-    elif [ "$kind" = "required" ]; then
-      die "The API needs $name, but it is not on this Mac ($MAC_DATA_DIR/$name). Put it there and run again."
+    path="$LOCAL_DATA_DIR/$name"
+    if [ ! -f "$path" ]; then
+      if [ "$kind" = "required" ]; then
+        problems="$problems
+  - $path is missing (the API needs it)"
+      else
+        problems="$problems
+  - $path is missing (optional for the API, but needed here to compare with the live copy)"
+      fi
+    elif [ ! -s "$path" ]; then
+      problems="$problems
+  - $path is empty (0 bytes)"
     else
-      DATA_SKIPPED="$DATA_SKIPPED $name"
+      LOCAL_SHAS="$LOCAL_SHAS$name $(file_sha256 "$path")
+"
     fi
   done <<EOF
 $DATA_LIST
 EOF
   if [ -z "$DATA_NAMES" ]; then
     die "The API's list of data files came back empty, which cannot be right."
+  fi
+  if [ -n "$problems" ]; then
+    say ""
+    say "The data files on this computer are not complete:$problems"
+    say ""
+    say "Copy the live data from the VM with this one line (from the top folder of the repo):"
+    say "  $(fetch_data_command)"
+    die "Fix the data files above, then run again. Nothing was changed."
   fi
 }
 
@@ -337,7 +500,7 @@ echo "end ok"
 EOF
   )"
   if ! VM_STATE="$(vm_run <<<"$script")"; then
-    die "Could not connect to the VM ($VM_LOGIN). Check the internet connection, and that 'ssh $VM_LOGIN' works. Nothing was changed."
+    die "Could not connect to the VM ($VM_LOGIN). Check the internet connection, and that 'ssh $VM_LOGIN' works. $(ssh_help) Nothing was changed."
   fi
   if [ "$(value_of "$VM_STATE" end)" != "ok" ]; then
     die "The VM's answer was cut off. Try again. Nothing was changed."
@@ -358,9 +521,9 @@ EOF
     die "Someone changed files in the code folder on the VM by hand. See them with: ssh $VM_LOGIN 'cd ~/$VM_CODE_DIR && git status'. The deploy stopped so those changes are not lost or mixed in."
   fi
   if ! git cat-file -e "$LIVE_COMMIT^{commit}" 2>/dev/null; then
-    die "The VM is on a version this Mac does not know (${LIVE_COMMIT:0:7}). It may have been changed by hand on the VM. Ask for help before deploying."
+    die "The VM is on a version this computer does not know (${LIVE_COMMIT:0:7}). It may have been changed by hand on the VM. Ask for help before deploying."
   fi
-  if ! git merge-base --is-ancestor "$LIVE_COMMIT" "$MAC_HEAD"; then
+  if ! git merge-base --is-ancestor "$LIVE_COMMIT" "$LOCAL_HEAD"; then
     die "The VM's version (${LIVE_COMMIT:0:7}) is not an earlier version of $GIT_BRANCH, so git pull could not move it forward. Ask for help before deploying."
   fi
 
@@ -381,31 +544,42 @@ EOF
 # Says yes if anything under the given paths differs between the live
 # version and the version to deploy.
 changed_under() {
-  ! git diff --quiet "$LIVE_COMMIT" "$MAC_HEAD" -- "$@"
+  ! git diff --quiet "$LIVE_COMMIT" "$LOCAL_HEAD" -- "$@"
 }
 
 # Works out what has to change: front end, back end code, Python
-# packages, data files, and whether the API has to restart.
+# packages, data files, and whether the API has to restart. Data files
+# that differ from the VM's are sent only with --with-data; without it,
+# a difference becomes a blocker (shown after the plan), so a deploy
+# never sends someone's old or half-built local data by accident.
 plan_changes() {
-  local name mac_sha vm_sha
-  if [ "$LIVE_COMMIT" != "$MAC_HEAD" ]; then CODE_CHANGED=1; fi
+  local name local_sha vm_sha
+  if [ "$LIVE_COMMIT" != "$LOCAL_HEAD" ]; then CODE_CHANGED=1; fi
   if changed_under frontend/; then FRONT_CHANGED=1; fi
   if changed_under backend/api/ backend/shared/; then BACK_CHANGED=1; fi
   if changed_under backend/requirements-api.txt; then REQS_CHANGED=1; fi
 
   for name in $DATA_NAMES; do
-    mac_sha="$(value_of "$MAC_SHAS" "$name")"
-    [ -n "$mac_sha" ] || continue           # optional and not on the Mac
+    local_sha="$(value_of "$LOCAL_SHAS" "$name")"
     vm_sha="$(printf '%s\n' "$VM_STATE" | awk -v n="$name" '$1 == "sha" && $2 == n && !found { print $3; found = 1 }')"
     if [ "$vm_sha" = "missing" ] || [ -z "$vm_sha" ]; then
       DATA_ADDED="$DATA_ADDED $name"
-    elif [ "$vm_sha" != "$mac_sha" ]; then
+    elif [ "$vm_sha" != "$local_sha" ]; then
       DATA_REPLACED="$DATA_REPLACED $name"
     else
       continue
     fi
-    UPLOADS="$UPLOADS $name:$mac_sha"
+    if [ "$WITH_DATA" = 1 ]; then
+      UPLOADS="$UPLOADS $name:$local_sha"
+    fi
   done
+
+  if [ "$WITH_DATA" = 0 ] && [ -n "$DATA_REPLACED$DATA_ADDED" ]; then
+    DATA_HELD_BACK=1
+    BLOCKERS="$BLOCKERS
+  - Your local data is different from the live data. If you meant to update the data, run again with --with-data. Otherwise copy the live data first:
+      $(fetch_data_command)"
+  fi
 
   if [ "$BACK_CHANGED" = 1 ] || [ "$REQS_CHANGED" = 1 ] || [ -n "$UPLOADS" ]; then
     RESTART_NEEDED=1
@@ -417,19 +591,19 @@ print_plan() {
   local count name reasons=""
   heading "The plan (stamp $STAMP)"
   say "Live on the VM now:  $(describe_commit "$LIVE_COMMIT")"
-  say "Version to deploy:   $(describe_commit "$MAC_HEAD")"
+  say "Version to deploy:   $(describe_commit "$LOCAL_HEAD")"
 
   if [ "$CODE_CHANGED" = 1 ]; then
-    count="$(git rev-list --count "$LIVE_COMMIT..$MAC_HEAD")"
+    count="$(git rev-list --count "$LIVE_COMMIT..$LOCAL_HEAD")"
     say ""
     say "Commits since the live version ($count):"
-    git log --format='  %h  %s' "$LIVE_COMMIT..$MAC_HEAD"
+    git log --format='  %h  %s' "$LIVE_COMMIT..$LOCAL_HEAD"
   fi
 
   say ""
   say "What will happen:"
   if [ "$CODE_CHANGED" = 1 ]; then
-    say "  Code on the VM:   git pull --ff-only, to ${MAC_HEAD:0:7}"
+    say "  Code on the VM:   git pull --ff-only, to ${LOCAL_HEAD:0:7}"
   else
     say "  Code on the VM:   no change"
   fi
@@ -452,7 +626,7 @@ print_plan() {
     say "  Python packages:  no change"
   fi
   if [ -n "$UPLOADS" ]; then
-    say "  Data files:       CHANGED - copy to ~/deploy-$STAMP on the VM, then put in place:"
+    say "  Data files:       CHANGED, WILL BE DEPLOYED (--with-data) - copy to ~/deploy-$STAMP on the VM, then put in place:"
     for name in $DATA_REPLACED; do
       say "                      $name (different on the VM; old one kept as $(renamed "$name" before))"
     done
@@ -460,12 +634,20 @@ print_plan() {
       say "                      $name (missing on the VM; added)"
     done
     reasons="$reasons, data files"
+  elif [ "$DATA_HELD_BACK" = 1 ]; then
+    say "  Data files:       NOT DEPLOYED (no --with-data), but these differ from the live data:"
+    for name in $DATA_REPLACED; do
+      say "                      $name (different on the VM)"
+    done
+    for name in $DATA_ADDED; do
+      say "                      $name (missing on the VM)"
+    done
+    say "                    (a real deploy stops; see below)"
+  elif [ "$WITH_DATA" = 1 ]; then
+    say "  Data files:       no change (--with-data was given, but every data file is the same as on the VM)"
   else
-    say "  Data files:       no change"
+    say "  Data files:       no change (not deployed; every data file is the same as on the VM)"
   fi
-  for name in $DATA_SKIPPED; do
-    say "                    (optional $name is not on this Mac; the VM's copy, if any, is left alone)"
-  done
   if [ "$RESTART_NEEDED" = 1 ]; then
     say "  API restart:      YES (because of:${reasons#,}), then wait up to ${HEALTH_WAIT_SECONDS} s for it to answer"
   else
@@ -474,7 +656,7 @@ print_plan() {
   if [ "$SKIP_TESTS" = 1 ]; then
     say "  Tests:            SKIPPED (--skip-tests)"
   else
-    say "  Tests:            run first on the Mac (back-end tests, then npm test)"
+    say "  Tests:            run first on this computer (back-end tests, then npm test)"
   fi
   say "  Undo:             a rollback script, ~/$VM_LOG_DIR/$STAMP-rollback.sh, is put on the VM first"
   if [ "$CODE_CHANGED" = 1 ] && [ "$FRONT_CHANGED" = 0 ] && [ "$BACK_CHANGED" = 0 ] && [ "$REQS_CHANGED" = 0 ] && [ -z "$UPLOADS" ]; then
@@ -547,8 +729,8 @@ build_step() {
 make_rollback_script() {
   cat <<EOF
 #!/usr/bin/env bash
-# Undoes the BCBN deploy of $STAMP (${LIVE_COMMIT:0:7} -> ${MAC_HEAD:0:7}), made by deploy/deploy.sh.
-# Run it from the Mac with:
+# Undoes the BCBN deploy of $STAMP (${LIVE_COMMIT:0:7} -> ${LOCAL_HEAD:0:7}), made by deploy/deploy.sh.
+# Run it from the deploying computer with:
 #   $(rollback_command)
 # It deletes nothing: what this deploy put in place is renamed with
 # "_rolled_back_$STAMP", and the copies from before the deploy are put back.
@@ -563,7 +745,7 @@ EOF
   remote_var HEALTH_WAIT "$HEALTH_WAIT_SECONDS"
   remote_var GIT_BRANCH "$GIT_BRANCH"
   remote_var OLD_COMMIT "$LIVE_COMMIT"
-  remote_var NEW_COMMIT "$MAC_HEAD"
+  remote_var NEW_COMMIT "$LOCAL_HEAD"
   remote_var REPLACED_FILES "$DATA_REPLACED"
   remote_var ADDED_FILES "$DATA_ADDED"
   remote_var REQS_CHANGED "$REQS_CHANGED"
@@ -692,7 +874,7 @@ upload_step() {
     die "Could not make the folders ~/deploy-$STAMP and ~/$VM_LOG_DIR on the VM. Nothing live was changed."
   fi
 
-  # The rollback script is written to a temporary file the Mac clears by itself.
+  # The rollback script is written to a temporary file the system clears by itself.
   rollback_file="$(mktemp "${TMPDIR:-/tmp}/bcbn-rollback.XXXXXX")"
   make_rollback_script >"$rollback_file"
   say "Rollback script -> ~/$VM_LOG_DIR/$STAMP-rollback.sh"
@@ -707,7 +889,7 @@ upload_step() {
   for entry in $UPLOADS; do
     name="${entry%%:*}"
     say "$name -> ~/deploy-$STAMP/$name"
-    copy_to_vm "$MAC_DATA_DIR/$name" "deploy-$STAMP/$name" \
+    copy_to_vm "$LOCAL_DATA_DIR/$name" "deploy-$STAMP/$name" \
       || die "Could not copy $name to the VM. Nothing live was changed."
   done
 }
@@ -737,7 +919,7 @@ make_deploy_script() {
   remote_var GIT_REMOTE "$GIT_REMOTE"
   remote_var GIT_BRANCH "$GIT_BRANCH"
   remote_var OLD_COMMIT "$LIVE_COMMIT"
-  remote_var NEW_COMMIT "$MAC_HEAD"
+  remote_var NEW_COMMIT "$LOCAL_HEAD"
   remote_var UPLOADS "$UPLOADS"
   remote_var FRONT_CHANGED "$FRONT_CHANGED"
   remote_var REQS_CHANGED "$REQS_CHANGED"
@@ -745,7 +927,7 @@ make_deploy_script() {
   cat <<'EOF'
 
 set -u
-# Keep going if the Mac's connection drops halfway, rather than stopping
+# Keep going if the deploying computer's connection drops halfway, rather than stopping
 # between two steps; the log file below records what happened.
 trap '' HUP PIPE
 
@@ -847,11 +1029,11 @@ deploy_on_vm() {
     now=$(git -C "$CODE_DIR" rev-parse HEAD)
     if [ "$now" != "$NEW_COMMIT" ]; then
       git -C "$CODE_DIR" checkout -q -B "$GIT_BRANCH" "$OLD_COMMIT"
-      say "After git pull the VM was on ${now:0:7}, not on the Mac's ${NEW_COMMIT:0:7} (someone pushed meanwhile?)."
+      say "After git pull the VM was on ${now:0:7}, not on ${NEW_COMMIT:0:7}, the version being deployed (someone pushed meanwhile?)."
       say "The code was put back on ${OLD_COMMIT:0:7}; nothing else was changed. Run the deploy again."
       return 10
     fi
-    say "Code: now on ${NEW_COMMIT:0:7}, same as the Mac."
+    say "Code: now on ${NEW_COMMIT:0:7}, the version being deployed."
   fi
 
   # 2. Python packages.
@@ -940,7 +1122,7 @@ print_summary() {
   local name
   heading "Done"
   say "Live version before:  $(describe_commit "$LIVE_COMMIT")"
-  say "Live version now:     $(describe_commit "$MAC_HEAD")"
+  say "Live version now:     $(describe_commit "$LOCAL_HEAD")"
   say ""
   say "What changed:"
   if [ "$FRONT_CHANGED" = 1 ]; then say "  - front end (old pages kept as ${VM_WEB_DIR}_before_$STAMP)"; fi
@@ -953,7 +1135,7 @@ print_summary() {
     say "  - only the VM's copy of the code (docs or pipeline files; nothing the site uses)"
   fi
   say ""
-  say "To undo this deploy, run this from the Mac:"
+  say "To undo this deploy, run this from this computer:"
   say "  $(rollback_command)"
   say ""
   say "Now check in a browser ($SITE_URL):"
@@ -973,17 +1155,19 @@ print_summary() {
 # deploy, summary.
 main() {
   parse_args "$@"
-  check_mac
+  check_repo_top
+  check_tools
+  check_git
   make_stamp
   say "Deploy stamp: $STAMP (Vancouver time)"
-  read_mac_data
+  read_local_data
   ask_vm_state
   plan_changes
 
-  if [ "$CODE_CHANGED" = 0 ] && [ -z "$UPLOADS" ]; then
+  if [ "$CODE_CHANGED" = 0 ] && [ -z "$UPLOADS" ] && [ "$DATA_HELD_BACK" = 0 ]; then
     heading "Nothing to deploy"
     say "The VM already runs $(describe_commit "$LIVE_COMMIT"),"
-    say "and every data file the API reads is the same as on this Mac."
+    say "and every data file the API reads is the same as on this computer."
     exit 0
   fi
 

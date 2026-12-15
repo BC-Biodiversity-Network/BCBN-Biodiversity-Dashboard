@@ -6,15 +6,20 @@
 # Run from the top folder of the repo:
 #   bash deploy/test_deploy.sh
 #
-# Each test builds a small sandbox in the Mac's temporary folder (which
-# the Mac clears by itself):
+# Needs git 2.32 or newer (for GIT_CONFIG_GLOBAL below) and bash 3.2 or
+# newer; works on Mac, Linux and WSL.
+#
+# Each test builds a small sandbox in the system's temporary folder (which
+# the system clears by itself):
 #   origin.git   a bare git repo standing in for GitHub
-#   mac/         a tiny copy of this repo's layout, standing in for the Mac
+#   mac/         a tiny copy of this repo's layout, standing in for the
+#                computer running the deploy (with a fake .venv Python)
 #   vm/          a home folder standing in for the VM's: a git clone of
 #                origin.git, the data folder, the Python environment's pip
 #   www/bcbn     standing in for /var/www/bcbn
-#   bin/         fake sudo, systemctl, curl, plus ssh and scp that only
-#                record that they were called (they must never be)
+#   bin/         fake sudo, systemctl, curl, node and npm, plus ssh and
+#                scp that only record that they were called (they must
+#                never be), and sha256sum if the system has none
 # It loads deploy.sh, swaps the functions that reach GitHub or the VM
 # (fetch_origin, vm_run, copy_to_vm) and the slow local ones (tests,
 # build) for fakes, and runs it. The scripts deploy.sh sends to the VM
@@ -42,6 +47,16 @@ export GIT_COMMITTER_NAME="Deploy test" GIT_COMMITTER_EMAIL="test@example.invali
 # ---------------------------------------------------------------------------
 # Checking results
 # ---------------------------------------------------------------------------
+
+# Prints the sha256 checksum of a file, with sha256sum where the system has
+# it (Linux, WSL) and shasum -a 256 where it does not (older Macs).
+sum256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -c1-64
+  else
+    shasum -a 256 "$1" | cut -c1-64
+  fi
+}
 
 # Records one passed check.
 ok() {
@@ -96,7 +111,7 @@ vm_unchanged() { [ "$(snapshot)" = "$SNAPSHOT" ]; }
 # nothing there was changed.
 snapshot() {
   (cd "$S" && find vm www -name .git -prune -o -print | sort | while read -r path; do
-    if [ -f "$path" ]; then echo "$path $(shasum -a 256 "$path" | cut -c1-64)"; else echo "$path"; fi
+    if [ -f "$path" ]; then echo "$path $(sum256 "$path")"; else echo "$path"; fi
   done)
   vm_head
 }
@@ -128,6 +143,14 @@ write_tool() {
   chmod +x "$1"
 }
 
+# Makes a new git repo in folder $1 (a bare one if $2 is --bare) whose
+# first branch is main. "git init -b main" would be shorter, but git
+# older than 2.28 does not have -b.
+init_main_repo() {
+  mkdir -p "$1"
+  git init -q ${2:+"$2"} "$1" && git -C "$1" symbolic-ref HEAD refs/heads/main
+}
+
 # Builds a fresh sandbox (see the top of this file). The Mac and the VM
 # start on the same commit, with the same data files.
 make_sandbox() {
@@ -136,8 +159,10 @@ make_sandbox() {
   export FAKE_EVENTS="$S/events"
   : >"$FAKE_EVENTS"
   : >"$S/out"
-  unset FAKE_BAD_COMMIT FAKE_SUDO_PASSWORD FAKE_TESTS_FAIL FAKE_CORRUPT_COPY
-  mkdir -p "$S/bin" "$S/vm/bcbn-venv/bin" "$S/www/bcbn"
+  unset FAKE_BAD_COMMIT FAKE_SUDO_PASSWORD FAKE_TESTS_FAIL FAKE_CORRUPT_COPY \
+    FAKE_NODE_VERSION FAKE_PYTHON_OLD FAKE_PYTHON_NO_PACKAGES FAKE_VM_DOWN \
+    FAKE_VITE_API_BASE RUN_SUBDIR
+  mkdir -p "$S/bin" "$S/vm/bcbn-venv/bin" "$S/www/bcbn" "$S/mac/.venv/bin"
 
   write_tool "$S/bin/sudo" '#!/bin/bash
 # Fake sudo: runs the command, or refuses as if it wanted a password.
@@ -157,19 +182,37 @@ echo "health ok" >>"$FAKE_EVENTS"'
 echo "REAL NETWORK CALL: ssh $*" >>"$FAKE_EVENTS"; exit 99'
   write_tool "$S/bin/scp" '#!/bin/bash
 echo "REAL NETWORK CALL: scp $*" >>"$FAKE_EVENTS"; exit 99'
-  write_tool "$S/bin/sha256sum" '#!/bin/bash
+  if ! command -v sha256sum >/dev/null 2>&1; then
+    write_tool "$S/bin/sha256sum" '#!/bin/bash
+# Fake sha256sum for systems without one (older Macs): the scripts sent to
+# the VM use sha256sum, as Ubuntu has it.
 shasum -a 256 "$@"'
+  fi
+  write_tool "$S/bin/node" '#!/bin/bash
+# Fake node: only says its version (FAKE_NODE_VERSION, or one that is new enough).
+echo "${FAKE_NODE_VERSION:-v22.12.0}"'
+  write_tool "$S/bin/npm" '#!/bin/bash
+# Fake npm: only records the call (the tests replace npm test and npm run build).
+echo "npm $*" >>"$FAKE_EVENTS"'
+  write_tool "$S/mac/.venv/bin/python" '#!/bin/bash
+# Fake .venv Python for the tool check: answers the version check (fails
+# if FAKE_PYTHON_OLD=1) and the pytest and duckdb import check (fails if
+# FAKE_PYTHON_NO_PACKAGES=1).
+case "$*" in
+  *version_info*) [ "${FAKE_PYTHON_OLD:-0}" = 0 ] ;;
+  *import*) [ "${FAKE_PYTHON_NO_PACKAGES:-0}" = 0 ] ;;
+  *) echo "fake python cannot run: $*" >&2; exit 1 ;;
+esac'
   write_tool "$S/vm/bcbn-venv/bin/pip" '#!/bin/bash
 # Fake pip: only records the call.
 echo "pip $*" >>"$FAKE_EVENTS"'
 
-  git init -q --bare -b main "$S/origin.git"
-  mkdir -p "$S/mac"
+  init_main_repo "$S/origin.git" --bare
+  init_main_repo "$S/mac"
   (
     cd "$S/mac" || exit 1
-    git init -q -b main
     mkdir -p frontend/src frontend/node_modules backend/api backend/shared backend/pipeline backend/data/api
-    printf 'data/\ndist/\nnode_modules/\n' >.gitignore
+    printf 'data/\ndist/\nnode_modules/\n.venv/\n' >.gitignore
     echo "readme v1" >README.md
     echo '{"name": "frontend"}' >frontend/package.json
     echo "app v1" >frontend/src/app.js
@@ -184,6 +227,7 @@ echo "pip $*" >>"$FAKE_EVENTS"'
     echo "hex v1" >backend/data/api/species_hex.parquet
     echo "download v1" >backend/data/api/download_info.json
     echo "reserves v1" >backend/data/api/reserves_info.json
+    echo "cells v1" >backend/data/api/reserve_cells.parquet
   )
   git clone -q "$S/origin.git" "$S/vm/$CODE"
   mkdir -p "$S/vm/$CODE/backend/data/api"
@@ -199,20 +243,27 @@ commit_change() {
   NEW="$(mac_head)"
 }
 
-# Runs deploy.sh on the fake Mac with the given options, with the fakes in
-# place. Standard input is passed on (the answer to "Type yes"). Output
-# goes to $S/out, the exit code to RC.
+# Runs deploy.sh on the fake computer with the given options, with the
+# fakes in place, from the top of its repo (or from RUN_SUBDIR inside it).
+# Standard input is passed on (the answer to "Type yes"). Output goes to
+# $S/out, the exit code to RC.
 run_deploy() {
   (
-    cd "$S/mac" || exit 99
+    cd "$S/mac/${RUN_SUBDIR:-}" || exit 99
     export PATH="$S/bin:$PATH"
+    unset VITE_API_BASE
+    if [ -n "${FAKE_VITE_API_BASE:-}" ]; then export VITE_API_BASE="$FAKE_VITE_API_BASE"; fi
     # shellcheck source=deploy/deploy.sh
     source "$DEPLOY"
     VM_WEB_DIR="$S/www/bcbn"
     HEALTH_WAIT_SECONDS=2
     make_stamp() { STAMP="$STAMP_FIXED"; }
     fetch_origin() { echo "fetch_origin" >>"$FAKE_EVENTS"; git fetch --quiet origin main; }
-    vm_run() { echo "vm_run" >>"$FAKE_EVENTS"; HOME="$S/vm" bash -s; }
+    vm_run() {
+      echo "vm_run" >>"$FAKE_EVENTS"
+      if [ "${FAKE_VM_DOWN:-0}" = 1 ]; then cat >/dev/null; return 255; fi
+      HOME="$S/vm" bash -s
+    }
     copy_to_vm() {
       echo "copy_to_vm $2" >>"$FAKE_EVENTS"
       if [ -e "$S/vm/$2" ]; then echo "fake copy: $2 already exists" >&2; return 1; fi
@@ -261,11 +312,11 @@ test_static_checks() {
 test_real_data_list() {
   local list
   printf '\nThe data file list comes from the API code (real repo, no network)\n'
-  if [ ! -x "$REPO_TOP/.venv/bin/python" ]; then
-    printf '    skip  %s/.venv/bin/python not found\n' "$REPO_TOP"
+  if [ ! -f "$REPO_TOP/.venv/bin/python" ] && [ ! -f "$REPO_TOP/.venv/Scripts/python.exe" ]; then
+    printf '    skip  no Python environment in %s/.venv\n' "$REPO_TOP"
     return
   fi
-  list="$(cd "$REPO_TOP" && bash -c 'source deploy/deploy.sh && list_api_data_files')"
+  list="$(cd "$REPO_TOP" && bash -c 'source deploy/deploy.sh && find_local_python && list_api_data_files')"
   expect "8 required files" same "$(printf '%s\n' "$list" | grep -c '^required ')" 8
   expect "3 optional reserve files" same "$(printf '%s\n' "$list" | grep -c '^optional ')" 3
   expect "includes species_hex.parquet" bash -c "printf '%s\n' \"\$1\" | grep -qx 'required species_hex.parquet'" _ "$list"
@@ -336,17 +387,18 @@ test_shared_counts_as_back_end() {
 }
 
 test_data_only() {
-  start_test "Data only: copy, keep old copies, restart; then the rollback script"
+  start_test "Data only, with --with-data: copy, keep old copies, restart; then the rollback script"
   echo "hex v2" >"$S/mac/backend/data/api/species_hex.parquet"
   mv "$S/vm/$CODE/backend/data/api/reserves_info.json" "$S/vm/reserves_info.json.aside"
   SNAPSHOT="$(snapshot)"
-  run_deploy <<<"yes"
+  run_deploy --with-data <<<"yes"
   local data="$S/vm/$CODE/backend/data/api"
   expect "exit code 0" rc_is 0
   expect "plan: code no change" out_has "Code on the VM:   no change"
   expect "plan: species_hex differs" out_has "species_hex.parquet (different on the VM"
   expect "plan: reserves_info missing on VM" out_has "reserves_info.json (missing on the VM; added)"
-  expect "plan: optional file not on Mac left alone" out_has "optional reserve_cells.parquet is not on this Mac"
+  expect "plan: data will be deployed" out_has "Data files:       CHANGED, WILL BE DEPLOYED (--with-data)"
+  expect "plan: unchanged reserve_cells not listed" out_lacks "reserve_cells.parquet ("
   expect "plan: download_info not listed" out_lacks "download_info.json (different"
   expect "plan: restart" out_has "API restart:      YES"
   expect "new species_hex in place" file_is "$data/species_hex.parquet" "hex v2"
@@ -409,7 +461,7 @@ test_dry_run() {
   commit_change frontend/src/app.js "app v2" "Change the legend"
   commit_change backend/api/main.py "main v2" "Change the API"
   echo "hex v2" >"$S/mac/backend/data/api/species_hex.parquet"
-  run_deploy --dry-run </dev/null
+  run_deploy --dry-run --with-data </dev/null
   expect "exit code 0" rc_is 0
   expect "plan: front end changed" out_has "Front end:        CHANGED"
   expect "plan: back end changed" out_has "Back end code:    CHANGED"
@@ -433,7 +485,7 @@ test_failed_health_check_rolls_back() {
   commit_change backend/requirements-api.txt "duckdb==1.0" "Add duckdb"
   echo "hex v2" >"$S/mac/backend/data/api/species_hex.parquet"
   export FAKE_BAD_COMMIT="$NEW"
-  run_deploy <<<"yes"
+  run_deploy --with-data <<<"yes"
   local data="$S/vm/$CODE/backend/data/api"
   expect "exit code not 0" bash -c "[ '$RC' != 0 ]"
   expect "says the API did not answer" out_has "The API did not answer within 2 seconds"
@@ -544,7 +596,7 @@ test_damaged_copy() {
   start_test "A damaged data copy is caught on the VM before any change"
   echo "hex v2" >"$S/mac/backend/data/api/species_hex.parquet"
   export FAKE_CORRUPT_COPY=1
-  run_deploy --skip-tests <<<"yes"
+  run_deploy --skip-tests --with-data <<<"yes"
   local data="$S/vm/$CODE/backend/data/api"
   expect "exit code 1" rc_is 1
   expect "says missing or damaged" out_has "is missing or damaged"
@@ -580,6 +632,189 @@ test_stamp_taken() {
   end_test
 }
 
+test_data_differs_without_with_data() {
+  local message="Your local data is different from the live data. If you meant to update the data, run again with --with-data. Otherwise copy the live data first:"
+  start_test "Data differs but no --with-data: dry run shows the plan and the blocker; real run stops, nothing copied"
+  echo "hex v2" >"$S/mac/backend/data/api/species_hex.parquet"
+  mv "$S/vm/$CODE/backend/data/api/reserves_info.json" "$S/vm/reserves_info.json.aside"
+  SNAPSHOT="$(snapshot)"
+
+  run_deploy --dry-run </dev/null
+  expect "dry run: exit code 0" rc_is 0
+  expect "dry run: not 'Nothing to deploy'" out_lacks "Nothing to deploy"
+  expect "dry run: plan says data not deployed" out_has "Data files:       NOT DEPLOYED (no --with-data), but these differ from the live data:"
+  expect "dry run: names the different file" out_has "species_hex.parquet (different on the VM)"
+  expect "dry run: names the file missing on the VM" out_has "reserves_info.json (missing on the VM)"
+  expect "dry run: no restart for data" out_has "API restart:      no"
+  expect "dry run: blocker message" out_has "$message"
+  expect "dry run: copy command for every data file" out_has "mkdir -p backend/data/api && scp ubuntu@199.241.167.109:$CODE/backend/data/api/species_hex.parquet ubuntu@199.241.167.109:$CODE/backend/data/api/download_info.json ubuntu@199.241.167.109:$CODE/backend/data/api/reserves_info.json ubuntu@199.241.167.109:$CODE/backend/data/api/reserve_cells.parquet backend/data/api/"
+  expect "dry run: blocker comes after the plan" bash -c "[ \"\$(grep -n 'API restart:' '$S/out' | cut -d: -f1)\" -lt \"\$(grep -nF 'Your local data is different' '$S/out' | cut -d: -f1)\" ]"
+  expect "dry run: says dry run" out_has "Dry run: nothing was changed"
+
+  run_deploy <<<"yes"
+  expect "real run: exit code 1" rc_is 1
+  expect "real run: blocker message" out_has "$message"
+  expect "real run: did not ask yes" out_lacks "Type yes"
+  expect "real run: no tests, no build" bash -c "! grep -qE 'backend_tests|build_frontend' '$S/events'"
+  expect "real run: nothing copied" did_not "copy_to_vm"
+  expect "real run: no restart" did_not "systemctl"
+  expect "VM unchanged" vm_unchanged
+  no_network
+  end_test
+}
+
+test_data_differs_with_code_change() {
+  start_test "Code changed and data differs, no --with-data: still blocked"
+  commit_change backend/api/main.py "main v2" "Change the API"
+  echo "hex v2" >"$S/mac/backend/data/api/species_hex.parquet"
+  run_deploy <<<"yes"
+  expect "exit code 1" rc_is 1
+  expect "plan: restart only for the back end" out_has "API restart:      YES (because of: back end code)"
+  expect "blocker message" out_has "Your local data is different from the live data."
+  expect "nothing copied" did_not "copy_to_vm"
+  expect "VM unchanged" vm_unchanged
+  end_test
+}
+
+test_empty_data() {
+  start_test "No local data at all: lists every file, prints the copy command, stops before the VM"
+  mv "$S/mac/backend/data/api" "$S/data_aside"
+  run_deploy --dry-run </dev/null
+  expect "exit code 1" rc_is 1
+  expect "says not complete" out_has "The data files on this computer are not complete:"
+  expect "lists species_hex (required)" out_has "backend/data/api/species_hex.parquet is missing (the API needs it)"
+  expect "lists download_info (required)" out_has "backend/data/api/download_info.json is missing (the API needs it)"
+  expect "lists reserves_info (optional)" out_has "backend/data/api/reserves_info.json is missing (optional for the API"
+  expect "lists reserve_cells (optional)" out_has "backend/data/api/reserve_cells.parquet is missing (optional for the API"
+  expect "prints the copy command" out_has "  mkdir -p backend/data/api && scp ubuntu@199.241.167.109:$CODE/backend/data/api/species_hex.parquet "
+  expect "VM never asked" did_not "vm_run"
+  expect "VM unchanged" vm_unchanged
+  end_test
+}
+
+test_incomplete_data() {
+  start_test "Some local data missing: lists only those, all at once"
+  mv "$S/mac/backend/data/api/download_info.json" "$S/aside1"
+  mv "$S/mac/backend/data/api/reserve_cells.parquet" "$S/aside2"
+  run_deploy --dry-run </dev/null
+  expect "exit code 1" rc_is 1
+  expect "lists the missing required file" out_has "download_info.json is missing (the API needs it)"
+  expect "lists the missing optional file" out_has "reserve_cells.parquet is missing (optional for the API"
+  expect "does not list a file that is there" out_lacks "species_hex.parquet is missing"
+  expect "prints the copy command" out_has "Copy the live data from the VM with this one line"
+  expect "VM never asked" did_not "vm_run"
+  end_test
+}
+
+test_zero_byte_data() {
+  start_test "A 0-byte local data file is a problem, listed with any others"
+  : >"$S/mac/backend/data/api/species_hex.parquet"
+  mv "$S/mac/backend/data/api/reserves_info.json" "$S/aside"
+  run_deploy --dry-run --with-data </dev/null
+  expect "exit code 1" rc_is 1
+  expect "says the file is empty" out_has "backend/data/api/species_hex.parquet is empty (0 bytes)"
+  expect "also lists the missing file" out_has "reserves_info.json is missing"
+  expect "VM never asked" did_not "vm_run"
+  expect "nothing copied" did_not "copy_to_vm"
+  end_test
+}
+
+test_tool_check() {
+  local version
+  start_test "Tool check: lists every problem at once, even on a dry run, before GitHub or the VM"
+  rm "$S/mac/.venv/bin/python"
+  rmdir "$S/mac/frontend/node_modules"
+  echo "VITE_API_BASE=https://example.invalid/api" >"$S/mac/frontend/.env.local"
+  export FAKE_NODE_VERSION="v18.20.4" FAKE_VITE_API_BASE="https://example.invalid/api"
+  run_deploy --dry-run </dev/null
+  expect "exit code 1" rc_is 1
+  expect "no .venv Python" out_has "No Python environment in .venv. Make one with Python 3.11 or newer: python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt"
+  expect "node too old" out_has "node is v18.20.4, but the front end needs 20.19+ or 22.12+."
+  expect "node_modules missing" out_has "frontend/node_modules is missing. Install the front end's packages with: (cd frontend && npm ci)"
+  expect "VITE_API_BASE set" out_has "VITE_API_BASE is set in this terminal"
+  expect "frontend/.env.local found" out_has "frontend/.env.local exists"
+  expect "points to the README" out_has "'First time on a new computer', deploy/README.md"
+  expect "GitHub never asked" did_not "fetch_origin"
+  expect "VM never asked" did_not "vm_run"
+  end_test
+
+  start_test "Tool check: Python too old"
+  export FAKE_PYTHON_OLD=1
+  run_deploy --dry-run </dev/null
+  expect "exit code 1" rc_is 1
+  expect "says too old, with the fix" out_has "The Python in .venv (.venv/bin/python) is older than 3.11 or does not run."
+  expect "only that problem" out_lacks "node is"
+  end_test
+
+  start_test "Tool check: pytest or duckdb missing"
+  export FAKE_PYTHON_NO_PACKAGES=1
+  run_deploy --dry-run </dev/null
+  expect "exit code 1" rc_is 1
+  expect "says what to install" out_has "cannot import pytest and duckdb. Install them with: .venv/bin/pip install -r backend/requirements-dev.txt"
+  end_test
+
+  start_test "Tool check: a Windows-made venv (.venv/Scripts/python.exe) is accepted"
+  mkdir -p "$S/mac/.venv/Scripts"
+  mv "$S/mac/.venv/bin/python" "$S/mac/.venv/Scripts/python.exe"
+  commit_change backend/api/main.py "main v2" "Change the API"
+  run_deploy --dry-run </dev/null
+  expect "exit code 0" rc_is 0
+  expect "tool check names it" out_has "OK: .venv/Scripts/python.exe (Python 3.11+, pytest, duckdb)"
+  expect "plan shown" out_has "Back end code:    CHANGED"
+  end_test
+
+  printf '\nnode versions the tool check accepts\n'
+  for version in v20.19.0 v20.20.1 v22.12.0 v22.20.0 v24.0.0 v26.12.0; do
+    expect "accepts $version" bash -c "source '$DEPLOY' && node_version_ok '$version'"
+  done
+  for version in v18.20.4 v20.18.3 v21.7.3 v22.11.0 v22 "" banana; do
+    expect "refuses '$version'" bash -c "source '$DEPLOY' && ! node_version_ok '$version'"
+  done
+}
+
+test_sha256_helper() {
+  local dir
+  printf '\nThe sha256 helper: sha256sum when there is one, else shasum -a 256\n'
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/bcbn-deploy-sha.XXXXXX")"
+  mkdir -p "$dir/with" "$dir/without"
+  echo "some data" >"$dir/file"
+  write_tool "$dir/with/sha256sum" '#!/bin/bash
+echo "picked-sha256sum  $1"'
+  write_tool "$dir/with/shasum" '#!/bin/bash
+echo "picked-shasum  $3"'
+  cp "$dir/with/shasum" "$dir/without/shasum"
+  # The "without" folder is the whole PATH for its check, so it needs awk.
+  ln -s "$(command -v awk)" "$dir/without/awk"
+  expect "uses sha256sum when there is one" same \
+    "$(bash -c 'source "$1" && PATH="$2:$PATH" && file_sha256 "$3"' _ "$DEPLOY" "$dir/with" "$dir/file")" "picked-sha256sum"
+  expect "falls back to shasum -a 256 without sha256sum" same \
+    "$(bash -c 'source "$1" && PATH="$2" && file_sha256 "$3"' _ "$DEPLOY" "$dir/without" "$dir/file")" "picked-shasum"
+  expect "the real helper gives the real checksum" same \
+    "$(bash -c 'source "$1" && file_sha256 "$2"' _ "$DEPLOY" "$dir/file")" "$(sum256 "$dir/file")"
+}
+
+test_vm_unreachable() {
+  start_test "ssh to the VM fails: says how to set up a new computer"
+  commit_change backend/api/main.py "main v2" "Change the API"
+  export FAKE_VM_DOWN=1
+  run_deploy --dry-run </dev/null
+  expect "exit code 1" rc_is 1
+  expect "says it could not connect" out_has "Could not connect to the VM (ubuntu@199.241.167.109)."
+  expect "first-time hint" out_has "First time on this computer? Run ssh ubuntu@199.241.167.109 once by hand to accept the VM's key; if your key has a passphrase, run ssh-add first. Your public key must be added to the VM by its admin."
+  expect "VM unchanged" vm_unchanged
+  end_test
+}
+
+test_not_top_folder() {
+  start_test "Stops when run from a folder inside the repo, not its top"
+  RUN_SUBDIR="backend"
+  run_deploy --dry-run </dev/null
+  expect "exit code 1" rc_is 1
+  expect "says to run from the top folder" out_has "Run this from the top folder of the repo"
+  expect "VM never asked" did_not "vm_run"
+  end_test
+}
+
 # ---------------------------------------------------------------------------
 
 test_static_checks
@@ -603,6 +838,15 @@ test_sudo_password
 test_damaged_copy
 test_vm_not_on_main
 test_stamp_taken
+test_data_differs_without_with_data
+test_data_differs_with_code_change
+test_empty_data
+test_incomplete_data
+test_zero_byte_data
+test_tool_check
+test_sha256_helper
+test_vm_unreachable
+test_not_top_folder
 
 printf '\n%s passed, %s failed\n' "$PASSED" "$FAILED"
 if [ "$FAILED" != 0 ]; then exit 1; fi

@@ -41,7 +41,9 @@ so create it first:
 mkdir -p backend/data/api
 ```
 
-Then put the files in `backend/data/api/`. The whole folder is about 52 MB,
+Then put the files in `backend/data/api/`. (If your ssh key is on the VM,
+you can instead copy the live files with the one-line command in "First
+time on a new computer", [deploy/README.md](deploy/README.md).) The whole folder is about 52 MB,
 and it is the only part of `backend/data/` the site needs: the rest of
 `backend/data/` (several GB) is pipeline work and is not read by the API.
 
@@ -81,13 +83,16 @@ From the top of the repo:
 
 ```
 python3.12 -m venv .venv
-.venv/bin/pip install -r backend/requirements-api.txt
+.venv/bin/pip install -r backend/requirements-dev.txt
 cd backend
 ../.venv/bin/python -m uvicorn api.main:app --reload --port 8000
 ```
 
 Any Python 3.11 or newer works in place of `python3.12` (the pinned starlette
-needs 3.11). The first two lines
+needs 3.11). For development, install `backend/requirements-dev.txt` as above:
+it is the API's list (`backend/requirements-api.txt`) plus pytest and httpx,
+which the back-end tests and `deploy/deploy.sh` need. The server itself only
+needs `requirements-api.txt`. The first two lines
 are only needed once. The API must be started from `backend/`. `--reload`
 restarts it when a file changes, so it can be left out if you are not editing
 the code.

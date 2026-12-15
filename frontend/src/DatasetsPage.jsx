@@ -5,6 +5,7 @@ import CsvDownload from './CsvDownload'
 import DatasetDetail from './DatasetDetail'
 import SortAndFilters from './DatasetFilters'
 import DatasetMap from './DatasetMap'
+import { DATASETS_NOTE } from './dataTypeNotes'
 import DatasetsFooter from './DatasetsFooter'
 import {
   addedToDataoneLabel, describeLocation, issuedLabel, licenceListLabel, plainText, repositoryLabel,
@@ -306,6 +307,8 @@ export default function DatasetsPage({ search, navigate }) {
                 Datasets from research and government catalogues, gathered by Lunaris and DataONE. Find
                 one and follow its link to view and download it on the original site.
               </p>
+              {/* What kind of data this list is: datasets, not records. */}
+              <p className="datasets-intro">{DATASETS_NOTE}</p>
               <SearchForm initial={state.q} onSearch={applySearch} />
               <WiderSwitch checked={state.wider} onChange={(wider) => filter({ wider })} />
               <SortAndFilters state={state} options={options ?? null} onChange={filter} />

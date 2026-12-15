@@ -183,8 +183,10 @@ describe('the species map', () => {
     expect(swatches[0]).toBe('rgba(228, 108, 159, 0.851)')
     expect(swatches[7]).toBe('rgba(42, 12, 63, 0.949)')
     expect(legend.querySelector('.legend-summary').textContent).toBe('964,801 records in 2 hexagons')
-    expect(legend.querySelector('.legend-note').textContent).toContain(
-      'These maps show where people have recorded wildlife, not where wildlife is.')
+    // The whole note, word for word: records, not species ranges.
+    expect(legend.querySelector('.legend-note').textContent).toBe(
+      'These maps show where people have recorded wildlife, not where wildlife is, so they are not species ranges. '
+      + 'A hexagon with no records does not mean a species is absent. Records cluster where people go.')
   })
 
   it('asks for the resolution of the current tier, once per tier', async () => {

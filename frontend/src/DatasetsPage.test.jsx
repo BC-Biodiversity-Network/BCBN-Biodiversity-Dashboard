@@ -638,6 +638,16 @@ describe('the Datasets page with DataONE datasets', () => {
       + 'its link to view and download it on the original site.')
   })
 
+  it('says, right under the intro, that the list is of datasets, not species records', async () => {
+    stubList()
+    await showPage('?view=datasets')
+    const note = screen.getByText(/not individual species records/)
+    expect(note.textContent).toBe('These are research datasets about BC, not individual species records.')
+    // Same muted style as the intro, and the paragraph just after it.
+    expect(note.className).toBe('datasets-intro')
+    expect(note.previousElementSibling.textContent).toMatch(/^\s*Datasets from research/)
+  })
+
   it('names each repository with its catalogue, and gives "Added to DataONE" only when there is no published date', async () => {
     dataoneList()
     await showPage('?view=datasets')

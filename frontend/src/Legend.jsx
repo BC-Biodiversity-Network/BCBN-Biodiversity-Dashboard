@@ -1,9 +1,11 @@
 import { binColours, legendEdgeLabels } from './colours'
+import { LEGEND_NOTE } from './dataTypeNotes'
 
 // The colour key, bottom left: a caption saying what is shown, a strip of the
 // colours with the number each one starts at underneath (the last with a "+",
 // as it has no upper limit), an optional line of status or summary under it,
-// and the note that the maps show recording effort.
+// and the note that the maps show recording effort, not species ranges
+// (LEGEND_NOTE in dataTypeNotes.js).
 //
 // Each swatch is drawn exactly as its bin is drawn on the map, with the same
 // opacity, over the basemap's land colour (set on .legend-swatches in
@@ -47,10 +49,7 @@ export default function Legend({
         </div>
       )}
 
-      <div className="legend-note">
-        These maps show where people have recorded wildlife, not where wildlife
-        is. Records cluster where people go.
-      </div>
+      <div className="legend-note">{LEGEND_NOTE}</div>
     </div>
   )
 }

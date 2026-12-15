@@ -1,7 +1,10 @@
+import { useCallback, useState } from 'react'
+
 import App from './App'
 import DatasetsPage from './DatasetsPage'
 import IndigenousDataPage from './IndigenousDataPage'
 import { INDIGENOUS_PAGE_LABEL, INDIGENOUS_PAGE_SEARCH, readView, useLocationSearch } from './route'
+import Splash from './Splash'
 
 // The pages the top bar switches between, with the query string each one
 // opens on.
@@ -64,18 +67,36 @@ function TopBar({ view, search, onNavigate }) {
   )
 }
 
-// The whole site: the top bar, then the page the address asks for. The
-// species map page is the App component; it opens fresh each time it is
-// chosen, with the species card the address names (if any) open.
+// The pages with nothing to wait for: the splash may leave as soon as its
+// shortest stay is over.
+const PAGES_READY_AT_ONCE = ['indigenous']
+
+/**
+ * The whole site: the top bar, then the page the address asks for. The
+ * species map page is the App component; it opens fresh each time it is
+ * chosen, with the species card the address names (if any) open.
+ *
+ * On a visitor's first visit (see splashMemory.js), the splash screen
+ * covers it all when the site is opened, and
+ * goes once the page behind is ready (see Splash.jsx). Each page says when
+ * it is ready through onReady: the species map once it has drawn its first
+ * hexagons, the Datasets page once its first list has loaded; the
+ * Indigenous data sovereignty page has nothing to load. Site is never
+ * opened again while the site is open, so moving between pages does not
+ * bring the splash back.
+ */
 export default function Site() {
   const [search, navigate] = useLocationSearch()
   const view = readView(search)
   const Page = PAGE_COMPONENTS[view]
+  const [pageReady, setPageReady] = useState(false)
+  const markReady = useCallback(() => setPageReady(true), [])
 
   return (
     <div className="site">
       <TopBar view={view} search={search} onNavigate={navigate} />
-      <Page search={search} navigate={navigate} />
+      <Page search={search} navigate={navigate} onReady={markReady} />
+      <Splash ready={pageReady || PAGES_READY_AT_ONCE.includes(view)} />
     </div>
   )
 }

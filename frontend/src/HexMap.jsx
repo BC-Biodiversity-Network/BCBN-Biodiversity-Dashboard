@@ -265,6 +265,16 @@ export function buildLayers({
   return layers.filter((layer) => layer !== null)
 }
 
+/**
+ * Whether a layer from buildLayers is a map of hexagons that is drawn and
+ * has some: a visible hexagon layer with rows, not the outline of the
+ * clicked hexagon.
+ */
+export function isShownHexagonLayer(layer) {
+  return layer.props.visible !== false && !layer.id.startsWith('selected-cell-')
+    && Array.isArray(layer.props.data) && layer.props.data.length > 0
+}
+
 // The first word of a rank map's legend title, for each view: "Species of
 // Turdus per hexagon", "Records of Turdus per hexagon".
 const RANK_CAPTION_WORDS = { species: 'Species', records: 'Records' }
@@ -584,7 +594,7 @@ export default function HexMap({
   selectedArea = null, onAreaDrawn = () => {}, areaMessage = null, onDismissAreaMessage = () => {},
   onClearArea = null, onShowArea = null, onRemoveShape = () => {}, onAreaBack = null, fitArea = null,
   onAreaPasted = () => null, onAreaSizeChange = () => {}, onAreaPolygon = () => null, reserves = null,
-  reservesShown = true, onReservesShownChange = () => {},
+  reservesShown = true, onReservesShownChange = () => {}, onReady = () => {},
 }) {
   const mapRef = useRef(null)
   // The size the zoom chooses, the size an area locks the map to (null for
@@ -651,6 +661,40 @@ export default function HexMap({
     [overview.rows, resolution, schemeName, species, speciesData, outline, overviewFiltered, overviewHexes.data,
       selectedCell, rankOpen, rankData, rankId, selection],
   )
+
+  // Tells the page, once, that the map is ready to be seen (onReady), so the
+  // splash screen can go: the first time deck.gl has drawn a frame while a
+  // map with hexagons is showing (afterRender, below), or as soon as the map
+  // shown has failed to load (its error is then on screen). The layers are
+  // read through a ref, as deck.gl calls afterRender outside React.
+  const readySent = useRef(false)
+  const showingHexagons = useRef(false)
+  showingHexagons.current = layers.some(isShownHexagonLayer)
+  const onReadyRef = useRef(onReady)
+  onReadyRef.current = onReady
+  const mapFailed = Boolean(
+    species ? speciesHexes.error : rankOpen ? rankHexes.error : overviewFiltered ? overviewHexes.error : overview.error)
+
+  /** Calls onReady, the first time only. */
+  function sendReady() {
+    if (!readySent.current) {
+      readySent.current = true
+      onReadyRef.current()
+    }
+  }
+
+  /** After each frame deck.gl draws: ready once hexagons were on it. */
+  function afterRender() {
+    if (showingHexagons.current) {
+      sendReady()
+    }
+  }
+
+  useEffect(() => {
+    if (mapFailed) {
+      sendReady()
+    }
+  }, [mapFailed])
 
   // Esc cancels drawing a box. (Opening another species, rank, hexagon or
   // area ends drawing too: see pageKey below.)
@@ -1039,7 +1083,8 @@ export default function HexMap({
         onTouchEnd={finishBox}
       >
         <DeckGLOverlay layers={layers} interleaved={true} getTooltip={drawingAny ? noTooltip : tooltipFor}
-          onClick={handleClick} getCursor={drawingAny ? crosshairCursor : dragCursor} />
+          onClick={handleClick} getCursor={drawingAny ? crosshairCursor : dragCursor}
+          onAfterRender={afterRender} />
         {/* The country, province and state borders, on every map: added
             before the reserves, so the reserves and the area's outline are
             drawn above them, and above the hexagons (see BorderLayers). */}

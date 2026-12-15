@@ -146,9 +146,12 @@ const HEX_DATA_URLS = {
 //
 // historyState reads the current history entry's state (the browser's
 // window.history.state; the tests give their own).
+//
+// onReady is called once the map is ready to be seen (its first hexagons
+// drawn, or its error shown; see HexMap), so the splash screen can go.
 export default function App({
   search = '', navigate: navigateTo = () => {}, goBack = () => window.history.back(),
-  historyState = () => window.history.state,
+  historyState = () => window.history.state, onReady = () => {},
 }) {
   // Every move below goes through navigate, which adds the area's place in
   // the history to the new or replaced entry's state when the address holds
@@ -743,6 +746,7 @@ export default function App({
           reserves={reserves}
           reservesShown={reservesShown}
           onReservesShownChange={changeReservesShown}
+          onReady={onReady}
         />
 
         <div className="top-right-controls">

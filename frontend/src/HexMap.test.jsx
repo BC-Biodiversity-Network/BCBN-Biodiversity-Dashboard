@@ -57,6 +57,7 @@ vi.mock('react-map-gl/maplibre', async () => {
         mapState.layers = props.layers
         mapState.getTooltip = props.getTooltip
         mapState.onClick = props.onClick
+        mapState.onAfterRender = props.onAfterRender
       },
     }
   }
@@ -1518,5 +1519,49 @@ describe('drawing a polygon', () => {
     expect(polygonHint(250)).toBe(POLYGON_HINT)
     clickAt(A)
     expect(screen.getByRole('status').textContent).toBe(POLYGON_HINT)
+  })
+})
+
+// The map tells the page when it is ready to be seen, so the splash screen
+// can go (see Splash.jsx): once deck.gl has drawn a frame with hexagons on
+// it, or once the map has failed to load.
+describe('telling the page the map is ready', () => {
+  it('says so once, after the first frame drawn with hexagons', async () => {
+    stubHexes(() => ({ body: {} }))
+    const onReady = vi.fn()
+    render(<HexMap overview={OVERVIEW} species={null} onReady={onReady} />)
+    await settle()
+    expect(onReady).not.toHaveBeenCalled()
+    act(() => mapState.onAfterRender())
+    act(() => mapState.onAfterRender())
+    expect(onReady).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits while the overview is still loading: a frame with no hexagons does not count', async () => {
+    stubHexes(() => ({ body: {} }))
+    const onReady = vi.fn()
+    render(<HexMap overview={{ rows: {}, loading: true, error: null }} species={null} onReady={onReady} />)
+    await settle()
+    act(() => mapState.onAfterRender())
+    expect(onReady).not.toHaveBeenCalled()
+  })
+
+  it('says so when the overview failed to load, without waiting for a frame', async () => {
+    stubHexes(() => ({ body: {} }))
+    const onReady = vi.fn()
+    render(<HexMap overview={{ rows: {}, loading: false, error: 'HTTP 500' }} species={null} onReady={onReady} />)
+    await settle()
+    expect(onReady).toHaveBeenCalledTimes(1)
+  })
+
+  it('on a species link, waits for the species map, not the overview behind it', async () => {
+    // The species map's answer never comes.
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    const onReady = vi.fn()
+    render(<HexMap overview={OVERVIEW} species={ROBIN} onReady={onReady} />)
+    await settle()
+    // The species map has not arrived: the hidden overview does not count.
+    act(() => mapState.onAfterRender())
+    expect(onReady).not.toHaveBeenCalled()
   })
 })

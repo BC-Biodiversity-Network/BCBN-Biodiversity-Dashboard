@@ -9,6 +9,7 @@ which GBIF republishes monthly. Everything is queried with DuckDB reading
 parquet directly - no database server, no full-archive download.
 
 For the website itself (the front end), see [frontend/README.md](frontend/README.md).
+For the data service and the scripts behind it (the back end), see [backend/README.md](backend/README.md).
 
 ## Running the website locally
 

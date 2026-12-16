@@ -58,6 +58,10 @@ describe('the home page', () => {
     const picture = hero.querySelector('.home-picture')
     expect(picture.getAttribute('aria-hidden')).toBe('true')
     expect(picture.querySelector('svg')).not.toBeNull()
+    // A logo, not data (Lucia, Dec 15, 2026): every hexagon the same colour,
+    // so no part of the picture has a fill of its own.
+    expect(picture.querySelectorAll('svg [fill]')).toHaveLength(0)
+    expect(picture.querySelector('svg').getAttribute('fill')).toMatch(/^#[0-9a-f]{6}$/)
   })
 
   it('makes the two big buttons real links, each described by the line under it', () => {

@@ -1,16 +1,20 @@
 /**
  * Makes the picture at the top of the home page (HomePage.jsx): British
- * Columbia drawn as hexagons, from the overview counts already in the repo.
- * (It was made for the splash screen, which the home page replaced on
- * Dec 15, 2026; this file was make_splash_svg.mjs then.)
+ * Columbia drawn as hexagons, as a logo. (It was made for the splash screen,
+ * which the home page replaced on Dec 15, 2026; this file was
+ * make_splash_svg.mjs then.)
  *
- * Reads  frontend/public/data/bc_hex_r4.csv.gz  (one row per resolution-4
- * hexagon: h3_cell, occurrences, distinct_species)
+ * The picture is a logo, not data (Lucia, Dec 15, 2026): every hexagon has
+ * the same colour. It used to shade hexagons by record counts, which looked
+ * like real data but did not match the map's colours.
+ *
+ * Reads  frontend/public/data/bc_hex_r4.csv.gz, only its h3_cell column, as
+ *        the list of resolution-4 hexagons that make up BC's shape (record
+ *        and species counts are not read)
  * Writes frontend/src/bc-hexagons.svg   (a static SVG, no data loaded at
- * run time, so the picture shows at once)
+ *        run time, so the picture shows at once)
  *
- * To make it again (for example after the overview files are rebuilt), from
- * the repository's top folder:
+ * To make it again, from the repository's top folder:
  *
  *     node tools/make_bc_hexagons_svg.mjs
  *
@@ -21,15 +25,11 @@
  * - Each hexagon's corners come from h3-js and are projected with BC Albers
  *   (the province's usual map projection, EPSG:3005), so BC has its familiar
  *   shape rather than the stretched look of a web map.
- * - Hexagons are shaded by how many records they hold, in five groups with
- *   about the same number of hexagons each: the more records, the lighter,
- *   from a mid blue to white. The blues are the overview legend's own
- *   (frontend/src/colours.js), so the picture reads on the home page's dark
- *   blue background (the legend's darkest blue, #0d366b).
- * - A thin line in the background colour around every hexagon shows the
- *   hexagon grid.
- * - Coordinates are rounded to one decimal and each shade is one <path>, to
- *   keep the file small.
+ * - Every hexagon has the same fill (FILL) and a thin outline in a slightly
+ *   darker blue (OUTLINE), so the hexagon grid still shows. Both are chosen
+ *   to read on the home page's dark blue band (#0d366b).
+ * - Coordinates are rounded to one decimal and all hexagons are one <path>,
+ *   to keep the file small.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -49,24 +49,25 @@ const { cellToBoundary } = require('h3-js')
 const WIDTH = 600
 // Space left around the hexagons, in SVG units.
 const MARGIN = 4
-// The home page's top background (the legend's darkest blue), used for the
-// grid lines.
-const BACKGROUND = '#0d366b'
-// The five shades, fewest records first: legend blues, then white.
-const SHADES = ['#4e91e7', '#77adee', '#a4c8f5', '#cde2fb', '#ffffff']
+// The colours. The picture is a logo, not data (Lucia, Dec 15, 2026), so
+// every hexagon is the same: a light blue fill that stands out on the home
+// page's dark blue band (#0d366b, set in index.css), with an outline one step
+// darker so the hexagons stay visible without looking like shades of a
+// legend. Both blues are from the overview legend (frontend/src/colours.js),
+// so they belong with the rest of the site.
+// The fill of every hexagon.
+const FILL = '#a4c8f5'
+// The thin line around every hexagon.
+const OUTLINE = '#77adee'
 
 /**
- * Reads the overview file and returns its rows as [{ cell, occurrences }].
+ * Reads the overview file and returns its hexagon ids (the h3_cell column),
+ * the cells that make up BC's shape. No counts are read.
  */
-function readRows(path) {
+function readCells(path) {
   const lines = gunzipSync(readFileSync(path)).toString('utf8').trim().split('\n')
-  const header = lines[0].split(',')
-  const cellAt = header.indexOf('h3_cell')
-  const countAt = header.indexOf('occurrences')
-  return lines.slice(1).map((line) => {
-    const fields = line.split(',')
-    return { cell: fields[cellAt], occurrences: Number(fields[countAt]) }
-  })
+  const cellAt = lines[0].split(',').indexOf('h3_cell')
+  return lines.slice(1).map((line) => line.split(',')[cellAt])
 }
 
 /**
@@ -85,46 +86,32 @@ function bcAlbers([lat, lng]) {
   return [rho * Math.sin(theta), rho0 - rho * Math.cos(theta)]
 }
 
-/**
- * The shade group (0 to SHADES.length - 1) of each count: the counts sorted
- * and cut into groups with about the same number of hexagons each. Returns a
- * function from a count to its group.
- */
-function shadeGroups(counts) {
-  const sorted = [...counts].sort((a, b) => a - b)
-  const cuts = SHADES.slice(1).map((_, i) => sorted[Math.floor(((i + 1) * sorted.length) / SHADES.length)])
-  return (count) => cuts.filter((cut) => count >= cut).length
-}
-
 /** Rounds to one decimal and drops a trailing ".0", to keep the file small. */
 function short(value) {
   return String(Math.round(value * 10) / 10)
 }
 
 /**
- * Builds the SVG text: one path per shade, each hexagon a closed outline.
+ * Builds the SVG text: one path holding every hexagon, each a closed outline.
  */
-function buildSvg(rows) {
-  const shapes = rows.map((row) => ({ ...row, corners: cellToBoundary(row.cell).map(bcAlbers) }))
-  const xs = shapes.flatMap((shape) => shape.corners.map(([x]) => x))
-  const ys = shapes.flatMap((shape) => shape.corners.map(([, y]) => y))
+function buildSvg(cells) {
+  const shapes = cells.map((cell) => cellToBoundary(cell).map(bcAlbers))
+  const xs = shapes.flatMap((corners) => corners.map(([x]) => x))
+  const ys = shapes.flatMap((corners) => corners.map(([, y]) => y))
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
   const scale = (WIDTH - 2 * MARGIN) / (maxX - minX)
   const height = Math.ceil((maxY - minY) * scale + 2 * MARGIN)
 
-  const groupOf = shadeGroups(rows.map((row) => row.occurrences))
-  const paths = SHADES.map(() => [])
-  for (const shape of shapes) {
-    const points = shape.corners.map(([x, y]) => `${short((x - minX) * scale + MARGIN)} ${short((maxY - y) * scale + MARGIN)}`)
-    paths[groupOf(shape.occurrences)].push(`M${points.join('L')}Z`)
-  }
+  const d = shapes.map((corners) => {
+    const points = corners.map(([x, y]) => `${short((x - minX) * scale + MARGIN)} ${short((maxY - y) * scale + MARGIN)}`)
+    return `M${points.join('L')}Z`
+  }).join('')
 
-  const body = SHADES.map((shade, i) => `<path fill="${shade}" d="${paths[i].join('')}"/>`).join('\n')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${height}" `
-    + `stroke="${BACKGROUND}" stroke-width="1" stroke-linejoin="round">\n${body}\n</svg>\n`
+    + `fill="${FILL}" stroke="${OUTLINE}" stroke-width="1" stroke-linejoin="round">\n<path d="${d}"/>\n</svg>\n`
 }
 
-const rows = readRows(INPUT)
-const svg = buildSvg(rows)
+const cells = readCells(INPUT)
+const svg = buildSvg(cells)
 writeFileSync(OUTPUT, svg)
-console.log(`${rows.length} hexagons, ${Buffer.byteLength(svg)} bytes -> ${OUTPUT}`)
+console.log(`${cells.length} hexagons, ${Buffer.byteLength(svg)} bytes -> ${OUTPUT}`)

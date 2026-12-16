@@ -1,7 +1,7 @@
 import { useId } from 'react'
 
-// The picture: BC as hexagons, a static SVG made by
-// tools/make_bc_hexagons_svg.mjs. "?raw" puts the SVG's text into the page's
+// The picture: BC as hexagons, all the same colour (a logo, not data), a
+// static SVG made by tools/make_bc_hexagons_svg.mjs. "?raw" puts the SVG's text into the page's
 // own code, so it shows at once, with nothing more to load.
 import bcHexagons from './bc-hexagons.svg?raw'
 import { InPageLink } from './HexagonPanel'
@@ -45,9 +45,9 @@ function BigLink({ search, navigate, label, line }) {
  *     with a line saying what is there;
  *   - a smaller link to the Indigenous data sovereignty page, with its line;
  *   - the species map's footer (SiteFooter: the "About this data" fold and
- *     the Alliance line), as the picture is made from the same GBIF records.
- * Every word comes from homeText.js. The picture is decoration, hidden from
- * screen readers.
+ *     the Alliance line), as the home page leads into the map and its data.
+ * Every word comes from homeText.js. The picture is a logo, not data (every
+ * hexagon the same colour), so it is decoration, hidden from screen readers.
  */
 export default function HomePage({ navigate }) {
   return (

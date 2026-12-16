@@ -2059,7 +2059,8 @@ The site's address with no query opens the home page
 (`frontend/src/HomePage.jsx`, added on 2026-12-15 at Evan's request in place
 of the splash screen, a pop-up that faded by itself). It has a dark blue band
 with the picture of BC in hexagons (`frontend/src/bc-hexagons.svg`, made by
-`node tools/make_bc_hexagons_svg.mjs`), the heading and tagline, two big links
+`node tools/make_bc_hexagons_svg.mjs`; a logo, not data: every hexagon has
+the same colour, decided on 2026-12-15), the heading and tagline, two big links
 ("Explore species occurrences" to the map, "Browse research datasets" to the
 Datasets page), a smaller link to the Indigenous data sovereignty page, and
 the species map's footer. Every word is in `frontend/src/homeText.js`, still

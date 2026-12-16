@@ -8,6 +8,8 @@ The source is the GBIF cloud snapshot on AWS S3 (`gbif-open-data-us-east-1`),
 which GBIF republishes monthly. Everything is queried with DuckDB reading
 parquet directly - no database server, no full-archive download.
 
+For the website itself (the front end), see [frontend/README.md](frontend/README.md).
+
 ## Running the website locally
 
 These steps start the website on your own computer from a fresh clone: the

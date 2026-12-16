@@ -1,3 +1,8 @@
+// What it does: Runs the species map page and decides what shows on it.
+// Where you see it: The "Species map" tab: the whole page around the map.
+// Used by: Site.jsx
+// Details: see the comment just below.
+//
 // The species map page's "conductor". It does not draw the map (HexMap.jsx
 // does). It keeps what the visitor is looking at (species, rank, hexagon,
 // area, years, layer switches) in the address through route.js, loads the

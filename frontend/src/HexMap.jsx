@@ -1,3 +1,8 @@
+// What it does: Draws the map: base map, hexagons, layers and map controls.
+// Where you see it: The species map itself; its base map is on Datasets too.
+// Used by: App.jsx, DatasetMap.jsx
+// Details: see the comment just below.
+//
 // The map itself, on the species map page: the base map, the coloured
 // hexagons and the layers over them, and the controls on the map. The page
 // (App.jsx) decides what to show; this file draws it and reports clicks.

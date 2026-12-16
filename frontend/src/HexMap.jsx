@@ -1,3 +1,27 @@
+// The map itself, on the species map page: the base map, the coloured
+// hexagons and the layers over them, and the controls on the map. The page
+// (App.jsx) decides what to show; this file draws it and reports clicks.
+//
+// Layers, bottom to top:
+//   1. the base map (OpenFreeMap), up to its place names;
+//   2. the hexagons, deck.gl layers: the overview, a rank's or a species' map
+//      (colours from colours.js, hexagon size from zoomTiers.js);
+//   3. the base map's place names;
+//   4. country and province borders (borders.js);
+//   5. Native Land territories and names (nativeLand.js), then the white fade
+//      outside BC (bcOutline.js), both only while that layer is on;
+//   6. First Nations reserves and their names (reserves.js);
+//   7. the area's shape outlines (areaLayers.js), then a polygon being drawn;
+//   8. the open hexagon's dark outline, always on top.
+//
+// On the map: top-left controls (rank label, hexagon size, Species/Records,
+// years from YearFilter.jsx, the area button and panel from
+// AreaOfInterest.jsx, the reserves and territories switches); the legend
+// (Legend.jsx); the hover box (hexTooltip.js); the credits, bottom right.
+//
+// It tells the page: a hexagon clicked, the rank closed, new years, every
+// change to the area, and the two layer switches (see the props below).
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Source, useControl } from 'react-map-gl/maplibre'
 import { MapboxOverlay } from '@deck.gl/mapbox'
@@ -5,7 +29,7 @@ import { H3HexagonLayer } from '@deck.gl/geo-layers'
 import { cellToBoundary, cellToLatLng, getResolution } from 'h3-js'
 
 // MapLibre ships its own stylesheet. Without it the map still draws, but the
-// zoom buttons and the attribution line in the corner come out unstyled.
+// credit line in the corner comes out unstyled.
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 import { boxFromCorners, selectionTest } from './area'
@@ -62,13 +86,11 @@ const FIRST_LABEL_LAYER_ID = 'waterway_line_label'
 // in index.css) plus its margins, so a species is never fitted under it.
 const CARD_PANEL_PX = 380 + 12 + 24
 
-// Each overview resolution gets its own layer id, and so does each species
-// map at each resolution.
-//
-// They must not share an id. deck.gl matches layers between renders by id and
-// carries internal state across the match, so when one id was used for all
-// three resolutions the hexagon geometry worked out for one tier was handed to
-// the next one and part of the map drew at the wrong cell size.
+// Layer ids: every hexagon layer has its own id, one per map and per size.
+//   - deck.gl matches layers between redraws by id and carries their shapes
+//     over, so a shared id would draw one size's hexagons at another size.
+//   - So the overview has one id per size, a species' map one per species
+//     and size, and the two below one per year range too.
 export function overviewLayerId(resolution) {
   return `bc-hexagons-r${resolution}`
 }
@@ -105,21 +127,14 @@ function buildHexagonLayer(id, rows, visible, schemeName, outline, selection = n
       return selection && !selection.test(hexagon.h3Cell) ? fadedColour(colour) : colour
     },
     // DO NOT DELETE THIS. It looks redundant and is not.
-    //
-    // deck.gl works out each hexagon's colour once and keeps the answer in a
-    // buffer on the graphics card. It only works them out again when the data
-    // changes, or when updateTriggers tells it something else has. Switching
-    // scale hands the layer a brand new getFillColor function, but the data
-    // array is the same one as before, so without this line deck.gl keeps the
-    // old colours and never calls the new function at all.
-    //
-    // Measured with the line removed: clicking the toggle ran getFillColor
-    // zero times and the hexagons stayed blue, while the legend and the button
-    // both switched correctly. With the line in place the same click ran it
-    // 98,158 times, once per hexagon across all four resolutions, and the fill
-    // changed. That is the whole difference.
-    // The selected area's key does the same when an area is selected,
-    // changed or closed.
+    //   - deck.gl works out each hexagon's colour once and keeps it on the
+    //     graphics card.
+    //   - It works the colours out again only when the data changes, or when
+    //     updateTriggers names something else that has.
+    //   - Switching Species/Records gives a new colour function but the same
+    //     data, so without this line the hexagons would keep their old colours.
+    //   - The selected area's key does the same when an area is selected,
+    //     changed or cleared.
     updateTriggers: { getFillColor: [schemeName, selection?.key ?? null] },
     // Left at 1 because the opacity that matters is the one carried per hexagon
     // by getFillColor above. deck.gl multiplies the two together, so anything
@@ -163,7 +178,7 @@ export function selectedCellLayer(cell) {
 
 // While an area is selected, every hexagon outside it keeps this share of
 // its usual opacity, so the selected ones, in their normal colours, stand
-// out. 0.3 for now; 0.2 and 0.35 were shown to Lucia too (2026-11-17).
+// out.
 export const FADED_SHARE = 0.3
 
 // A hexagon's fill colour ([r, g, b, a]) faded for being outside the
@@ -203,33 +218,28 @@ export function shapesOutline(shapes, dragged = null) {
 // milliseconds, so letting go of the mouse never also opens a hexagon.
 const CLICK_AFTER_DRAW_MS = 400
 
-// Builds every layer the map holds.
+// Builds every hexagon layer the map holds (deck.gl layers).
 //
-// All four overview resolutions from the shipped files (all years) are
-// always built and handed to deck.gl, and at most one is visible: the
-// current tier, and none while a species is open (also while its map is
-// still loading or has failed, so the overview never shows under a species
-// card) or while a year range is set. The hidden ones stay loaded on the
-// graphics card without being drawn, so changing tier, closing a species
-// card or going back to all years costs nothing and no hexagons are ever
-// uploaded twice. The overview for a year range (overviewFiltered, with
-// filteredOverview the map data from the API, or null while none has
-// arrived) and the species map are the other layers, when there are any.
+// The overview from the shipped files (all years)
+//   - All four sizes are always built; at most one is visible: the size the
+//     map shows now.
+//   - None is visible while a species or a rank is open (even while its map
+//     loads or has failed), or while a year range is set.
+//   - The hidden ones stay on the graphics card, so changing size, closing a
+//     card or going back to all years needs no new upload.
 //
-// A deck.gl layer is a description of what to draw, not the drawing itself.
-// They are meant to be thrown away and made again; deck.gl keeps the real
-// work, the data already on the graphics card, and finds it again by layer
-// id. Holding on to an old layer object and handing the same one back is what
-// caused hexagons from one zoom tier to show up under another. The outline of
-// the clicked hexagon (selectedCell, or null) comes last, above the rest.
-// While an area is selected (selection, see buildHexagonLayer), every
-// hexagon outside it is faded, on every map (the overview, a rank's and a
-// single species'); the map is then locked to the area's size (see
-// areaLayers.js), so resolution is the area's.
+// The maps from the API, each added once its data has arrived
+//   - a rank's map (rankOpen, rankData; rankId names the rank): the
+//     overview's two views, colours and bins, for the rank's species only;
+//   - the overview for a year range (overviewFiltered, filteredOverview);
+//   - a species' map (speciesData), in the species map's own colours.
 //
-// A rank's map (rankOpen, with rankData its map data from the API, or null
-// while none has arrived; rankId names the rank) takes the overview's place:
-// the same two views, colours and bins, for the rank's species only.
+// Also
+//   - While an area is selected (selection), every hexagon outside it is
+//     faded, on every map; resolution is then the area's (areaLayers.js).
+//   - The open hexagon's outline (selectedCell) comes last, above the rest.
+//   - A layer object is only a description: make new ones each time and never
+//     hand an old one back, or hexagons of one size show under another.
 export function buildLayers({
   overviewRows, resolution, schemeName, speciesOpen, speciesData, outline = 1,
   overviewFiltered = false, filteredOverview = null, selectedCell = null,
@@ -317,13 +327,14 @@ export const AREA_FIT_MIN_MAP_PX = 200
 const AREA_FIT_MARGIN_PX = 24
 
 /**
- * The space to leave around an area's shapes when the map is fitted to
- * them (a map width by height in pixels): fitPadding, widened so that
- * neither the controls and panel at the top left (leftCovered, how far in
- * from the map's left edge they reach) nor the panel at the top right
- * (rightCovered, from the right edge) cover the shapes, with a margin. When
- * that would leave less than AREA_FIT_MIN_MAP_PX of map between them,
- * fitPadding alone is used, so the map can still fit the shapes.
+ * The space to leave around an area's shapes when the map is fitted to them
+ * (width and height: the map's size in pixels).
+ *   - It starts from fitPadding.
+ *   - The left side is widened past the top-left controls and panel
+ *     (leftCovered: how far in from the left edge they reach), plus a margin.
+ *   - The right side is widened past the top-right panels (rightCovered).
+ *   - If that would leave less than AREA_FIT_MIN_MAP_PX of map between them,
+ *     fitPadding alone is used, so the shapes can still fit.
  */
 export function areaFitPadding(width, height, leftCovered, rightCovered) {
   const base = fitPadding(width, height)
@@ -337,11 +348,11 @@ export function areaFitPadding(width, height, leftCovered, rightCovered) {
 
 /**
  * How far in from the map's left and right edges the panels over it reach,
- * in pixels ({ left, right }), measured on the page: the map's controls at
- * the top left (with the "Create an area of interest" panel when it is
- * open) and the panels at the top right (the area's panel, or the search
- * box alone). container is the map's element; 0 for a side with nothing
- * on screen, or where the page cannot be measured.
+ * in pixels: { left, right }. container is the map's element.
+ *   - left: the top-left controls, with the area panel when it is open.
+ *   - right: everything at the top right: the search box and the card or
+ *     panel under it.
+ *   - 0 for a side with nothing on screen, or when it cannot be measured.
  */
 export function panelsCover(container) {
   const page = container?.closest?.('.map-area')
@@ -392,7 +403,7 @@ function dragCursor({ isDragging }) {
 // The "First Nations reserves" switch in the top-left controls: a checkbox
 // styled as a switch, with a small swatch in the layer's colours. Its label
 // says "First Nations" because "Reserves" alone means little to most
-// visitors (Evan, 2026-11-10). shown is whether the layer is on;
+// visitors (Evan's decision). shown is whether the layer is on;
 // onChange(shown) changes it.
 export function ReservesSwitch({ shown, onChange }) {
   return (
@@ -406,12 +417,13 @@ export function ReservesSwitch({ shown, onChange }) {
 }
 
 // The "Indigenous territories (Native Land)" switch, under the reserves'
-// switch: the same kind of switch, with a dashed swatch in the layer's
-// colour, a "?" that opens NATIVE_LAND_NOTE (Native Land's notes on their
-// map), and under it a line while the territories load (loading) or the
-// message when they could not be (message, or null). The "?" sits outside
-// the label, so clicking it never flips the switch. shown is whether the
-// layer is on; onChange(shown) changes it.
+// switch. shown is whether the layer is on; onChange(shown) changes it.
+//   - It is the same kind of switch, with a dashed swatch in the layer's
+//     colour.
+//   - A "?" opens NATIVE_LAND_NOTE (Native Land's notes on their map); it sits
+//     outside the label, so clicking it never flips the switch.
+//   - Under it: a line while the territories load (loading), or the failure
+//     message (message, or null).
 export function TerritoriesSwitch({ shown, loading = false, message = null, onChange }) {
   return (
     <div className="territories-control">
@@ -431,16 +443,15 @@ export function TerritoriesSwitch({ shown, loading = false, message = null, onCh
   )
 }
 
-// The country, province and state borders (see borders.js): a white casing,
-// then a light grey line (gray70) on it, both MapLibre layers reading the basemap's own
-// boundary data. They have no beforeId, so the map adds them on top of
-// every basemap layer, which puts them above the hexagons (deck.gl draws
-// those just before FIRST_LABEL_LAYER_ID); being given to the map before
-// the reserves and the area's outline, they stay under those. deck.gl moves
-// the open hexagon's outline (a layer with no beforeId) back to the top
-// each time it updates, so that outline is drawn above the borders too.
-// The map listens to no clicks on them and deck.gl never picks them, so a
-// click on a border reaches the hexagon under it.
+// The country, province and state borders (see borders.js): a white casing
+// with a light grey line on it, MapLibre layers from the base map's own data.
+//   - With no beforeId they go on top of the base map, so above the hexagons
+//     and the place names.
+//   - They are given to the map before the territories, reserves and area
+//     outline, so those are drawn above them.
+//   - The open hexagon's outline is still above them: deck.gl puts it back
+//     on top each time it updates.
+//   - They take no clicks, so a click on a border reaches the hexagon under it.
 function BorderLayers() {
   return (
     <>
@@ -449,14 +460,13 @@ function BorderLayers() {
   )
 }
 
-// The reserve layer: a faint fill, the outline, and the names from
-// RESERVE_LABEL_MIN_ZOOM, all MapLibre layers above the hexagons (outlines is
-// a GeoJSON FeatureCollection, see reserveOutlines; labels one point per
-// reserve with its name, see reserveLabelPoints; shown whether they are
-// visible). The map is given no click or hover handler for these layers and
-// deck.gl never picks them, so clicks and the hover box go to the hexagon
-// underneath, as if the layer were not there. The names are shown exactly
-// as the source writes them (no change of case).
+// The reserve layer, MapLibre layers above the hexagons: a faint fill, the
+// outline, and the names from RESERVE_LABEL_MIN_ZOOM.
+//   - outlines is a GeoJSON FeatureCollection (see reserveOutlines); labels
+//     is one point per reserve with its name (see reserveLabelPoints).
+//   - shown is whether they are visible.
+//   - They take no clicks or hover, so both reach the hexagon underneath.
+//   - The names are shown exactly as the source writes them, case included.
 function ReserveLayers({ outlines, labels, shown }) {
   const visibility = shown ? 'visible' : 'none'
   return (
@@ -482,24 +492,23 @@ function ReserveLayers({ outlines, labels, shown }) {
   )
 }
 
-// The Native Land territories: their outlines as a thin dashed line (no
-// fill) and their names from TERRITORY_LABEL_MIN_ZOOM, MapLibre layers above
-// the hexagons and the borders and under the reserves (outlines is a GeoJSON
-// FeatureCollection exactly as Native Land sent it, or NO_TERRITORIES;
-// labels one point per territory with its name, see territoryLabelPoints;
-// shown whether they are visible). Like the reserves they take no click or
-// hover, so clicks reach the hexagon underneath. The source carries
-// Native Land Digital's credit, which MapLibre adds to the map's corner only
-// while one of these layers is visible, so it is there exactly while the
-// layer is on.
+// The Native Land territories, MapLibre layers above the hexagons and the
+// borders and under the reserves. shown is whether they are visible.
+//   - Outlines: a thin dashed line with no fill, exactly as Native Land sent
+//     them (outlines, or NO_TERRITORIES before they load).
+//   - Names from TERRITORY_LABEL_MIN_ZOOM (labels: one point per territory,
+//     see territoryLabelPoints).
+//   - Like the reserves, they take no clicks or hover.
+//   - The source carries Native Land Digital's credit, which MapLibre shows
+//     in the map's corner only while these layers are visible.
 //
-// Last, above the lines and names, a white veil (OUTSIDE_BC_FADE_OPACITY)
-// over everything outside BC's outline (OUTSIDE_BC in bcOutline.js), shown
-// only with the layer, so the parts of territories outside BC stay visible
-// but faded (Evan's decision, Dec 15, 2026). Nothing is cut: the lines run
-// on under the veil. Inside BC it covers nothing; with the layer off it is
-// hidden and the map is as before. It is under the reserves and the area's
-// outline, and, like the rest, takes no clicks.
+// The fade outside BC (Evan's decision)
+//   - Last, above the lines and names: a white veil over everything outside
+//     BC's outline (OUTSIDE_BC and its opacity are in bcOutline.js).
+//   - Shown only with the territories, so their parts outside BC stay
+//     visible but faded; nothing is cut.
+//   - It covers nothing inside BC, sits under the reserves and the area's
+//     outline, and takes no clicks.
 function TerritoryLayers({ outlines, labels, shown }) {
   const visibility = shown ? 'visible' : 'none'
   return (
@@ -597,77 +606,70 @@ function apiStatus(hexes, what) {
   return hexes.loading ? 'Loading hexagons...' : null
 }
 
-// The map: the overview hexagons, or, while a species card is open, that
-// species' own hexagons, both switching resolution with the zoom in the same
-// way, with the hexagon size label, the scale toggle (overview only) and the
-// legend.
+// The map. What it draws is summed up at the top of this file; its props,
+// by topic:
 //
-// overview is { rows: { 4: [...], ... }, loading, error } for the overview
-// files. species is null for the overview, or { key, name, id } for the
-// species whose card is open: key is the key the card was opened with (an
-// old merged key works), name its scientific name for the legend, and id a
-// number that changes every time a species is picked, so the map moves to
-// it again even when the same species is picked twice.
+// The maps shown
+//   - overview: { rows: { 4: [...], ... }, loading, error }, the overview
+//     files the page loaded.
+//   - species: null, or { key, name, id } for the species whose card is
+//     open; name is its scientific name, for the legend.
+//   - The key may be an old merged key; id changes on every pick, so the map
+//     moves to the species even when it is picked twice.
+//   - rank: null, or { rank, name, path, id } for the open rank (never with a
+//     species); rankId is rankKey(rank) from route.js.
+//   - A rank's map is the overview limited to the rank's species, with a
+//     "Showing genus Turdus" label whose x calls onCloseRank.
+//   - The rank's id changes on every opening, so the map moves to it again.
+//   - The Species/Records toggle shows on the overview and on a rank's map,
+//     not on a species' map.
 //
-// years is the year range for whichever map is shown (null for all years,
-// when the overview uses the shipped files and the site looks as it always
-// has), yearBounds is { firstYear, lastYear } from /api/meta or null, and
-// onYearsChange sets a new range (see YearFilter).
+// Years
+//   - years: the range for whichever map is shown, or null for all years
+//     (the overview then uses the shipped files).
+//   - yearBounds: { firstYear, lastYear } from /api/meta, or null;
+//     onYearsChange sets a new range (see YearFilter.jsx).
 //
-// selectedCell is the H3 id of the hexagon whose panel is open (null for
-// none), outlined on the map, and onCellClick(cell) is called when a
-// hexagon is clicked, on any map.
+// Hexagons
+//   - selectedCell: the id of the hexagon whose panel is open (or null),
+//     outlined on the map.
+//   - onCellClick(cell): called when a hexagon is clicked, on any map.
 //
-// rank is null, or { rank, name, path, id } for the rank whose page is open
-// (never with a species): the map is then the overview restricted to the
-// rank's species, with the same toggle, colours and bins, the legend titles
-// naming the rank, and a label above the map ("Showing genus Turdus") whose
-// x calls onCloseRank. rankId is rankKey(rank) (route.js). id changes every
-// time a rank is opened, so the map moves to it again.
+// Area of interest (the panel itself is AreaOfInterest.jsx)
+//   - selectedArea: { shapes, res, cells }, or null. While there is one, the
+//     map shows the area's hexagon size at every zoom (see areaLayers.js).
+//   - Every hexagon outside the area is faded, and each shape is outlined.
+//   - "Box": dragging draws a box instead of moving the map; Esc or "Box"
+//     again cancels; letting go calls onAreaDrawn(box, res).
+//   - The page does not use that res: the area's size is its own, Auto or
+//     picked in the panel (onAreaSizeChange(res, or null for Auto)).
+//   - "Polygon": each click adds a point and dragging still moves the map
+//     (see areaPolygon.js).
+//   - Clicking the first point, Enter, a double-click or "Finish" calls
+//     onAreaPolygon(ring): null if it was used, or why not (drawing goes on).
+//   - onAreaPasted(text): from the Paste and Upload tabs; null if it was
+//     used, or why not.
+//   - onRemoveShape(index), onAreaBack ("Previous area") and onClearArea
+//     change the area; the last two are null when there is nothing to do.
+//   - onShowArea: the "Show area" button; null while the area panel is open
+//     or covered.
+//   - areaMessage: why the last shape was refused (or null), with an x that
+//     calls onDismissAreaMessage.
+//   - fitArea: { shapes, id }; each new one moves the map to show all the
+//     shapes. A shared link's area is fitted when the map loads.
 //
-// An area of interest: the "Create an area of interest" button (on every
-// map, a single species' map too) opens a small panel (AreaOfInterest.jsx) listing the
-// area's shapes. Its "Box" button starts drawing: the map stops panning and
-// zooming by drag, the cursor is a crosshair, a hint shows, and dragging
-// (mouse or one finger) draws the box; Esc or "Box" again cancels. Letting
-// go calls onAreaDrawn(box, res) with the box (see boxFromCorners in
-// area.js), which puts it in place of the area (res, the level the map shows then,
-// plays no part any more: the area's hexagon size is its own, Auto or
-// picked in the panel, onAreaSizeChange(res or null)). Its "Polygon" button
-// starts a polygon (see areaPolygon.js): each click adds a point, dragging
-// still pans, the points and edges show with a line to the mouse, and a
-// click on the first point, Enter, a double-click or "Finish" calls
-// onAreaPolygon(ring), which puts it in place of the area and returns null, or why
-// it was refused (drawing then goes on). selectedArea is the area ({ shapes, res, cells }, or null):
-// while there is one, the whole map shows hexagons of the area's size at
-// every zoom (see areaLayers.js), every hexagon outside it is faded, and
-// each shape is outlined (SHAPE_OUTLINE). areaMessage (or
-// null) is shown in the panel, for a shape refused, with an x that calls
-// onDismissAreaMessage. onAreaPasted(text) puts the shapes of a text pasted
-// in the panel's Paste tab in place of the area and returns null, or why
-// nothing was changed. onRemoveShape(index), onAreaBack (the panel's "Previous area",
-// or null when there is no earlier area to go back to) and
-// onClearArea (or null when there is no area) change the area; onShowArea (or null when the area panel is open or covered) is
-// the "Show area" button that opens the area panel again. fitArea (or
-// null) is the shapes of the last paste (or upload) or of the area "Previous
-// area" brought back, { shapes, id }: each new one moves the map so they are
-// all in view (fitMapToShapes); a shared link's area is fitted the same way
-// when the map loads.
+// Reserves
+//   - reserves: the /api/reserves answer, or null while it loads or if it
+//     failed; unless it says available, there is no switch and no layer.
+//   - reservesShown: whether the layer is on; onReservesShownChange(shown)
+//     switches it.
 //
-// Reserves: reserves is the /api/reserves answer (null while it loads or if
-// it failed). When it is available, the outlines are drawn above the
-// hexagons on every map (see ReserveLayers) and the "First Nations reserves" switch shows
-// in the top-left controls; reservesShown is whether the layer is on and
-// onReservesShownChange(shown) switches it. When it is not available there
-// is no switch and nothing is drawn.
-//
-// Native Land territories: the "Indigenous territories (Native Land)"
-// switch is always there (see TerritoriesSwitch); territoriesShown is
-// whether it is on and onTerritoriesShownChange(shown) switches it.
-// territories is the territories' FeatureCollection once loaded (null
-// before), territoriesLoading whether they are loading, and
-// territoriesMessage the failure message (or null). The outlines are drawn
-// above the hexagons and under the reserves (see TerritoryLayers).
+// Native Land territories
+//   - The switch is always there; territoriesShown says whether it is on, and
+//     onTerritoriesShownChange(shown) switches it.
+//   - territories: their FeatureCollection once loaded, else null;
+//     territoriesLoading and territoriesMessage give the line under the switch.
+//   - The lines and the fade are drawn only once loaded and switched on.
 export default function HexMap({
   overview, species, years = null, yearBounds = null, onYearsChange = () => {}, selectedCell = null,
   onCellClick = () => {}, rank = null, rankId = null, onCloseRank = () => {},
@@ -697,7 +699,8 @@ export default function HexMap({
   const rankOpen = Boolean(rank) && !species
   const rankHexes = useRankHexes(rankOpen ? rank : null, years, resolution)
   const rankData = rankOpen ? rankHexes.data : null
-  // The overview for a year range, only asked for while no species or rank is open.
+  // The overview for a year range, only asked for while no species or rank
+  // is open.
   const overviewHexes = useOverviewHexes(species || rankOpen ? null : years, resolution)
   const overviewFiltered = years !== null
   // The id of the species the map was last moved to.
@@ -775,17 +778,15 @@ export default function HexMap({
     stopDrawing()
   }, [pageKey])
 
-  // Moves the map to a newly picked species once its first hexagons arrive:
-  // fits them in view beside the card, but no closer than FIT_MAX_ZOOM, so a
-  // species with one or two records does not fill the screen. Only the
-  // hexagons are used to move the map; no coordinates are shown anywhere.
-  // While a hexagon's panel is open the map stays on the hexagon instead
-  // (the species counts as moved to, so closing the panel does not jump).
-  // While an area is shown (selectedArea) the map stays where it is, with
-  // the area in view (Lucia, 2026-12-06): the visitor is looking at that
-  // area, whether the species came from the area's list, the search box or
-  // a link with an area (which handleLoad fits to the area). The species
-  // counts as moved to then too, so clearing the area later does not jump.
+  // Moves the map to a newly picked species once its first hexagons arrive.
+  //   - It fits them in view beside the card, but no closer than FIT_MAX_ZOOM,
+  //     so one or two records do not fill the screen.
+  //   - Only the hexagons are used to move the map; no coordinates are shown.
+  //   - It does not move while a hexagon's panel is open: the map stays there.
+  //   - It does not move while an area is shown: the visitor is looking at the
+  //     area (a link with an area is fitted to it by handleLoad).
+  //   - Either way the species counts as moved to, so closing the panel or
+  //     clearing the area later does not make the map jump.
   useEffect(() => {
     const map = mapRef.current
     if (!species || !speciesData || speciesData.rows.length === 0 || !map
@@ -804,12 +805,9 @@ export default function HexMap({
     })
   }, [species, speciesData, selectedCell, selectedArea])
 
-  // Moves the map to a newly opened rank once its first hexagons arrive, the
-  // same way as for a species: not while a hexagon's panel is open, and not
-  // while an area is shown (Lucia, 2026-12-06), whether the rank came from a
-  // classification line, the next-rank list or a link with an area (which
-  // handleLoad fits to the area). The rank counts as moved to then too, so
-  // clearing the area later does not jump.
+  // Moves the map to a newly opened rank once its first hexagons arrive, by
+  // the same rules as for a species (above): not while a hexagon's panel is
+  // open or an area is shown, and no jump later.
   const rankFittedFor = useRef(null)
   useEffect(() => {
     const map = mapRef.current
@@ -828,29 +826,29 @@ export default function HexMap({
     })
   }, [rankOpen, rank, rankData, selectedCell, selectedArea])
 
-  // Whether the map has loaded (handleLoad has run), and the resolution of
-  // the hexagons it draws now, for the effect below without making it run on
-  // every zoom. A species', rank's or year range's map keeps drawing its
-  // last hexagons while those of a new zoom tier load, so a hexagon clicked
-  // meanwhile is of their size, not the tier's.
+  // For the effect below, without making it run on every zoom:
+  //   - mapReady: whether the map has loaded (handleLoad has run).
+  //   - resolutionNow: the size of the hexagons on screen now.
+  //   - That can differ from the zoom's size: a map from the API keeps its last
+  //     hexagons while those of a new size load.
   const mapReady = useRef(false)
   const resolutionNow = useRef(resolution)
   const shownData = species ? speciesData : rankOpen ? rankData : overviewFiltered ? overviewHexes.data : null
   resolutionNow.current = shownData?.resolution ?? resolution
 
-  // Shows the open hexagon as it was when it was clicked, whenever the
-  // address names a hexagon the map does not show that way, for example
-  // after the back button returns to its panel from another box or another
-  // species' map: the map moves to it when it is off screen, and zooms to
-  // hexagons of its size when the map shows another size. While an area
-  // locks the map's size, zooming would not change the size, so the map only
-  // moves to a hexagon of another size, without zooming. The outline itself
-  // comes from the address (selectedCell), so the panel and the outline
-  // always name the same hexagon. A clicked hexagon is on screen at its own
-  // size already, so the map does not move then. Before the map has loaded,
-  // handleLoad places it instead. (map.loaded() is not used here: MapLibre
-  // says false while any source is still updating, which it is right after
-  // Back as the area's outline goes, so the map never moved.)
+  // Shows the open hexagon as it was when clicked, whenever the address names
+  // a hexagon the map does not show that way (for example after Back).
+  //   - The map moves to it when it is off screen.
+  //   - It zooms to hexagons of its size when the map shows another size.
+  //   - While an area locks the size, zooming would not help, so the map only
+  //     moves.
+  //   - A hexagon just clicked is on screen at its size, so the map stays
+  //     still.
+  //   - The outline comes from the address (selectedCell), so the panel and the
+  //     outline always name the same hexagon.
+  //   - Before the map has loaded, handleLoad places it instead.
+  //   - It checks mapReady, not map.loaded(): MapLibre says false while a
+  //     source updates, as one does right after Back, and the map would stay.
   useEffect(() => {
     const map = mapRef.current
     if (!selectedCell || !map || !mapReady.current) {
@@ -865,13 +863,12 @@ export default function HexMap({
     }
   }, [selectedCell, species?.id])
 
-  // Moves the map to the shapes of a paste or an upload, or of the area the
-  // panel's "Previous area" brought back (fitArea, { shapes, id }, a new id
-  // for each; see fitMapTo in App.jsx), so all of them are in view even when
-  // far apart, clear of the panels. Nothing else sets fitArea: a box or
-  // polygon drawn is on screen already, and "Clear area" and the browser's
-  // own Back and Forward leave the map where it is. Before the map has
-  // loaded, handleLoad fits the area instead.
+  // Moves the map so all the shapes in fitArea ({ shapes, id }) are in view,
+  // clear of the panels; each new id asks again (see fitMapTo in App.jsx).
+  //   - The page sets it after a paste, an upload or "Previous area".
+  //   - A box or polygon drawn is on screen already; "Clear area", Back and
+  //     Forward leave the map where it is.
+  //   - Before the map has loaded, handleLoad fits the area instead.
   useEffect(() => {
     const map = mapRef.current
     if (!fitArea || !map || !mapReady.current) {
@@ -987,8 +984,8 @@ export default function HexMap({
     }
   }
 
-  // Finishes the box where the mouse button or finger comes up, and hands
-  // it on with the resolution the map shows now (see onAreaDrawn).
+  // Finishes the box where the mouse button or finger comes up, and hands it
+  // on (see onAreaDrawn; the page does not use the size passed with it).
   function finishBox(event) {
     if (!drag) {
       return

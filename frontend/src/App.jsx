@@ -1,3 +1,8 @@
+// The species map page's "conductor". It does not draw the map (HexMap.jsx
+// does). It keeps what the visitor is looking at (species, rank, hexagon,
+// area, years, layer switches) in the address through route.js, loads the
+// shared data (overview files, /api/meta, reserves, territories) and decides
+// which card or panel shows on the right; the rules are above App, below.
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { fetchMeta, fetchReserves } from './api'

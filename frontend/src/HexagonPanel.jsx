@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { cellArea } from 'h3-js'
 
 import { cellExportUrl, fetchCell } from './api'
@@ -10,6 +10,7 @@ import {
   INDIGENOUS_PAGE_LABEL, INDIGENOUS_PAGE_SEARCH, NO_LIST, mapSearch, rankKey, speciesMapSearch,
 } from './route'
 import SpeciesListControls, { SpeciesListPaging, noMatchText, shownText } from './SpeciesListControls'
+import { TerritoryNote, areaOutlines, hexagonOutlines } from './TerritoryNote'
 import YearBars from './YearBars'
 import { yearsLabel } from './yearRange'
 
@@ -117,6 +118,32 @@ export function ReserveReminder({ names, onOpenPage }) {
         <InPageLink href={INDIGENOUS_PAGE_SEARCH} onFollow={onOpenPage}>{INDIGENOUS_PAGE_LABEL}</InPageLink>
       </p>
     </section>
+  )
+}
+
+// The Indigenous notes under a panel's list: the First Nations reserve note
+// (ReserveReminder, for reserveNames, the API's reserve_names), and right
+// below it the Indigenous territories note (TerritoryNote) for the hexagon
+// (cell) or the area (area), in the same kind of box. The link to the
+// Indigenous data sovereignty page is given once: in the reserve note when
+// it shows, else at the end of the territory note. onOpenPage opens that
+// page in place of following the link.
+export function IndigenousNotes({ reserveNames, cell = null, area = null, onOpenPage }) {
+  // The area's shapes as text, so the outlines are only worked out again
+  // when the shapes change, not each time the panel draws.
+  const areaKey = area ? JSON.stringify(area.shapes.map((shape) => shape.ring)) : null
+  const outlines = useMemo(
+    () => (cell ? hexagonOutlines(cell) : area ? areaOutlines(area) : []),
+    // area is read through areaKey, which changes exactly when its shapes do.
+    [cell, areaKey])
+  const reserveShown = Boolean(reserveNames && reserveNames.length > 0)
+  return (
+    <>
+      <ReserveReminder names={reserveNames} onOpenPage={onOpenPage} />
+      <TerritoryNote outlines={outlines} pageLink={reserveShown ? null : (
+        <InPageLink href={INDIGENOUS_PAGE_SEARCH} onFollow={onOpenPage}>{INDIGENOUS_PAGE_LABEL}</InPageLink>
+      )} />
+    </>
   )
 }
 
@@ -275,7 +302,7 @@ function AllSpeciesPanel({
               No species of this {rank.rank} in this hexagon{data.years_counted ? ' for these years' : ''}.
             </p>
           )}
-          <ReserveReminder names={data.reserve_names} onOpenPage={onOpenIndigenousPage} />
+          <IndigenousNotes reserveNames={data.reserve_names} cell={cell} onOpenPage={onOpenIndigenousPage} />
           {rank && (
             <p className="hexagon-show-all">
               <InPageLink href={showAllHref} onFollow={onShowAllSpecies}>
@@ -418,7 +445,9 @@ function SpeciesPanel({ cell, years, species, onClose, onShowAllSpecies, showAll
           </InPageLink>
         </p>
       )}
-      {data && !current?.error && <ReserveReminder names={data.reserve_names} onOpenPage={onOpenIndigenousPage} />}
+      {data && !current?.error && (
+        <IndigenousNotes reserveNames={data.reserve_names} cell={cell} onOpenPage={onOpenIndigenousPage} />
+      )}
       {asked && (
         <p className="hexagon-sources">
           Name from the Catalogue of Life, via GBIF. Records counted after merging keys, as on the maps.

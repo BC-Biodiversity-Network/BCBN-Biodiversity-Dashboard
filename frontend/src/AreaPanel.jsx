@@ -6,7 +6,7 @@ import { areaText, shapeAreaKm2 } from './areaShapes'
 import CsvDownload from './CsvDownload'
 import { AREA_BC_ONLY_NOTE, GBIF_COUNT_NOTE, areaGbifNote, gbifAreaSearchUrl } from './gbifLinks'
 import {
-  InPageLink, NoSpeciesRecords, PAGE_SIZE, ReserveReminder, SpeciesNameText, SpeciesRecords, SpeciesRow, StatusChips,
+  IndigenousNotes, InPageLink, NoSpeciesRecords, PAGE_SIZE, SpeciesNameText, SpeciesRecords, SpeciesRow, StatusChips,
   km2Text, notCountedText, totalsText, useListAnswer,
 } from './HexagonPanel'
 import RankName, { rankTitle } from './RankName'
@@ -178,7 +178,7 @@ function AreaListPanel({
               {data.years_counted ? ' for these years' : ''}.
             </p>
           )}
-          <ReserveReminder names={data.reserve_names} onOpenPage={onOpenIndigenousPage} />
+          <IndigenousNotes reserveNames={data.reserve_names} area={area} onOpenPage={onOpenIndigenousPage} />
           <p className="hexagon-gbif">
             <a href={gbifAreaSearchUrl({ rings: area.shapes.map((shape) => shape.ring), years: data.years_counted })}
               target="_blank" rel="noopener noreferrer">
@@ -264,7 +264,7 @@ export function AreaSpeciesPanel({
           <InPageLink href={showAllHref} onFollow={onShowAllSpecies}>Show all species in this area</InPageLink>
         </p>
       )}
-      {data && <ReserveReminder names={data.reserve_names} onOpenPage={onOpenIndigenousPage} />}
+      {data && <IndigenousNotes reserveNames={data.reserve_names} area={area} onOpenPage={onOpenIndigenousPage} />}
       {asked && (
         <p className="hexagon-sources">
           Name from the Catalogue of Life, via GBIF. Records counted after merging keys, as on the maps.

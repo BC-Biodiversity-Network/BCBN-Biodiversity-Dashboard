@@ -1984,8 +1984,21 @@ official or legal boundaries. So:
   communities are the rightful stewards of their data." While the layer is
   on, "Native Land Digital" (linked) is in the map's corner credits, and the
   species map's footer credits it with the same notes.
+- The hexagon and area panels (all four: all species or one species, in a
+  hexagon or an area) show an "Indigenous territories" note right below
+  the reserve note, in the same box with a green bar, whether or not the
+  layer is on (Evan's decision, Dec 15, 2026; draft wording in
+  `frontend/src/territoryNoteText.js`). It names the territories whose
+  shape overlaps or touches the hexagon (its h3 outline) or any of the
+  area's shapes, exactly as Native Land writes them, sorted, at most 10
+  then "and N more" (`frontend/src/TerritoryNote.jsx`). It uses the same
+  loader as the layer, so the API is asked once per page visit; while
+  loading, after a failure (503, 502) or with no overlap it shows nothing.
+  The link to the Indigenous data sovereignty page appears once, in the
+  reserve note when that shows, else in this one.
 - It is in no CSV download, not in the reserve reminder and not on the
-  Datasets page.
+  Datasets page. The territory names are never in a CSV or the address:
+  Native Land's terms do not allow passing their data on.
 
 ### The place lookup (tried, not used)
 

@@ -162,27 +162,41 @@ export function territoriesTouchingBc(collection) {
 }
 
 // The territories once asked for: a promise of their FeatureCollection, kept
-// in memory for the rest of the page load so turning the switch off and on
-// again, or moving between maps, asks only once. Forgotten after a failure,
-// so the next switch-on tries again.
+// in memory for the rest of the page load and shared by the map layer and
+// the panels' territory note, so turning the switch off and on again,
+// moving between maps or opening panels asks only once. After a failure it
+// is forgotten, so the next switch-on tries again; the failure itself is
+// kept (failedRequest), so the panels, which never retry, do not ask again
+// each time one opens (for example when the server has no key).
 let territoriesRequest = null
+let failedRequest = null
 
 // Gets the territories from our API, once per page load (see
 // territoriesRequest), and resolves to the FeatureCollection of those that
-// touch BC (territoriesTouchingBc). Rejects
-// when the API fails or the answer is not map data. fetcher is only
-// replaced by the tests.
-export function loadTerritories(fetcher = fetchNativeLandTerritories) {
+// touch BC (territoriesTouchingBc). Rejects when the API fails or the
+// answer is not map data. retryAfterFailure false (the panels) gives the
+// last failure again instead of asking once more; true (the map switch)
+// asks again. fetcher is only replaced by the tests.
+export function loadTerritories(fetcher = fetchNativeLandTerritories, { retryAfterFailure = true } = {}) {
+  if (!territoriesRequest && failedRequest && !retryAfterFailure) {
+    return failedRequest
+  }
   if (!territoriesRequest) {
-    territoriesRequest = fetcher().then((answer) => {
+    const request = fetcher().then((answer) => {
       const collection = territoryCollection(answer)
       if (!collection) {
         throw new Error('The Native Land answer was not map data.')
       }
       return territoriesTouchingBc(collection)
     })
-    territoriesRequest.catch(() => {
-      territoriesRequest = null
+    territoriesRequest = request
+    request.then(() => {
+      failedRequest = null
+    }, () => {
+      if (territoriesRequest === request) {
+        territoriesRequest = null
+      }
+      failedRequest = request
     })
   }
   return territoriesRequest
@@ -191,4 +205,5 @@ export function loadTerritories(fetcher = fetchNativeLandTerritories) {
 // Forgets the territories, as a new page load would: only for the tests.
 export function forgetTerritories() {
   territoriesRequest = null
+  failedRequest = null
 }

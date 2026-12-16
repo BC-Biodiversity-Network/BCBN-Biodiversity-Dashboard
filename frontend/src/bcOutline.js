@@ -87,21 +87,38 @@ export function pointInRing(point, ring) {
   return inside
 }
 
-// Each edge of BC's outline with its box, worked out once, so an edge far
-// from another can be passed over quickly.
-const BC_EDGES = BC_RING.slice(0, -1).map((point, i) => {
-  const next = BC_RING[i + 1]
-  return { from: point, to: next, box: ringBounds([point, next]) }
-})
+// A ring closed: the first point repeated at the end if it is not already
+// (area shapes are written open; BC's outline and h3's hexagons closed).
+export function closedRing(ring) {
+  const first = ring[0]
+  const last = ring[ring.length - 1]
+  return first && last && first[0] === last[0] && first[1] === last[1] ? ring : [...ring, first]
+}
 
-// Whether any edge of the ring crosses or touches any edge of BC's outline.
-function ringMeetsBcEdges(ring) {
+// An outline to test territories against (BC's, a hexagon's, or one of an
+// area's shapes), from its ring of [lng, lat] points: the ring closed, its
+// box, and each edge with its own box, worked out once, so an edge far from
+// another can be passed over quickly.
+export function outlineOf(ring) {
+  const closed = closedRing(ring)
+  const edges = closed.slice(0, -1).map((point, i) => {
+    const next = closed[i + 1]
+    return { from: point, to: next, box: ringBounds([point, next]) }
+  })
+  return { ring: closed, bounds: ringBounds(closed), edges }
+}
+
+// BC's outline, ready for the tests below.
+const BC_OUTLINE = outlineOf(BC_RING)
+
+// Whether any edge of the ring crosses or touches any edge of the outline.
+function ringMeetsEdges(ring, outline) {
   for (let i = 0; i < ring.length - 1; i += 1) {
     const box = ringBounds([ring[i], ring[i + 1]])
-    if (!boxesMeet(box, BC_BOUNDS)) {
+    if (!boxesMeet(box, outline.bounds)) {
       continue
     }
-    for (const edge of BC_EDGES) {
+    for (const edge of outline.edges) {
       if (boxesMeet(box, edge.box) && segmentsMeet(ring[i], ring[i + 1], edge.from, edge.to)) {
         return true
       }
@@ -117,39 +134,52 @@ function isRing(ring) {
 }
 
 // Whether one GeoJSON polygon (its rings: the outline, then any holes)
-// overlaps or touches BC's outline:
-//   - any of its edges crosses or touches BC's edge; else (no edges meet,
-//     so each shape is wholly inside or wholly outside the other)
-//   - it lies inside BC (its first point is in BC); or
-//   - BC lies inside it, and not wholly inside one of its holes.
-export function polygonTouchesBc(rings) {
+// overlaps or touches an outline (see outlineOf):
+//   - any of its edges crosses or touches the outline's edge; else (no
+//     edges meet, so each shape is wholly inside or wholly outside the
+//     other)
+//   - it lies inside the outline (its first point is inside); or
+//   - the outline lies inside it, and not wholly inside one of its holes.
+// Only looks at the shapes; never changes either.
+export function polygonTouchesOutline(rings, outline) {
   if (!Array.isArray(rings) || !rings.every(isRing)) {
     return false
   }
-  const [outline, ...holes] = rings
-  if (!boxesMeet(ringBounds(outline), BC_BOUNDS)) {
+  const [shape, ...holes] = rings
+  if (!boxesMeet(ringBounds(shape), outline.bounds)) {
     return false
   }
-  if (rings.some(ringMeetsBcEdges)) {
+  if (rings.some((ring) => ringMeetsEdges(ring, outline))) {
     return true
   }
-  if (pointInRing(outline[0], BC_RING)) {
+  if (pointInRing(shape[0], outline.ring)) {
     return true
   }
-  const bcPoint = BC_RING[0]
-  return pointInRing(bcPoint, outline) && !holes.some((hole) => pointInRing(bcPoint, hole))
+  const outlinePoint = outline.ring[0]
+  return pointInRing(outlinePoint, shape) && !holes.some((hole) => pointInRing(outlinePoint, hole))
+}
+
+// Whether a GeoJSON geometry (Polygon or MultiPolygon) overlaps or touches
+// an outline (see outlineOf). Any other geometry, or none, does not.
+export function geometryTouchesOutline(geometry, outline) {
+  if (geometry?.type === 'Polygon') {
+    return polygonTouchesOutline(geometry.coordinates, outline)
+  }
+  if (geometry?.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)) {
+    return geometry.coordinates.some((polygon) => polygonTouchesOutline(polygon, outline))
+  }
+  return false
+}
+
+// Whether one GeoJSON polygon overlaps or touches BC's outline.
+export function polygonTouchesBc(rings) {
+  return polygonTouchesOutline(rings, BC_OUTLINE)
 }
 
 // Whether a GeoJSON geometry (Polygon or MultiPolygon) overlaps or touches
 // BC's outline. Any other geometry, or none, does not.
 export function geometryTouchesBc(geometry) {
-  if (geometry?.type === 'Polygon') {
-    return polygonTouchesBc(geometry.coordinates)
-  }
-  if (geometry?.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)) {
-    return geometry.coordinates.some(polygonTouchesBc)
-  }
-  return false
+  return geometryTouchesOutline(geometry, BC_OUTLINE)
 }
 
 // How strongly the map outside BC is faded while the Native Land layer is

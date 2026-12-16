@@ -2159,7 +2159,8 @@ body {
 
 /* The reserve reminder under a panel's species list: a quiet note in the
    layer's sand and brown, not a warning colour. */
-.reserve-reminder {
+.reserve-reminder,
+.territory-note {
   margin: 10px 0 8px;
   padding: 8px 10px;
   border-left: 3px solid #6b5a2e;
@@ -2169,18 +2170,32 @@ body {
   font-size: 13px;
 }
 
-.reserve-reminder p {
+.reserve-reminder p,
+.territory-note p {
   margin: 0 0 4px;
 }
 
-.reserve-reminder p:last-child {
+.reserve-reminder p:last-child,
+.territory-note p:last-child {
   margin-bottom: 0;
 }
 
-.reserve-reminder-title {
+.reserve-reminder-title,
+.territory-note-title {
   margin: 0 0 4px;
   font-size: 13px;
   font-weight: 600;
+}
+
+/* The Indigenous territories note (TerritoryNote.jsx): the reserve note's
+   box (the rules above), with its left bar in the territory layer's green
+   (TERRITORY_STYLE in nativeLand.js) so the two notes can be told apart. */
+.territory-note {
+  border-left-color: #1b7837;
+}
+
+.territory-note a {
+  color: inherit;
 }
 
 /* The Indigenous data page: a heading and the text. The

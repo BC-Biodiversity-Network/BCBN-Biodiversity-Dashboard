@@ -54,7 +54,10 @@ function rangedAnswer(asked = {}, fields = {}) {
 function stubArea(body) {
   const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => body }))
   vi.stubGlobal('fetch', fetchMock)
-  return () => fetchMock.mock.calls.map(([url]) => url)
+  // The panel's Indigenous territories note also asks for the territories
+  // (see TerritoryNote.jsx); that request is not about the area, so it is
+  // left out here.
+  return () => fetchMock.mock.calls.map(([url]) => url).filter((url) => !url.endsWith('/native-land/territories'))
 }
 
 // The panel for the robin in the box, with these props, once its answer

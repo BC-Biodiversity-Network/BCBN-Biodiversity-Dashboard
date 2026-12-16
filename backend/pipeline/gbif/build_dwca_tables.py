@@ -15,8 +15,8 @@ Input:
 Output: all in --outdir.
   - bc_occurrence.parquet: one row per kept record, with its hexagons.
     Read by build_species_tables.py (step 6), build_species_image.py,
-    build_species_summary.py and check_sensitive_records.py. Step 4's
-    duplicate_species_names.csv is made from it.
+    build_species_summary.py, check_sensitive_records.py and
+    find_duplicate_species_names.py (step 4a).
   - bc_media.parquet: the images, sounds and videos of kept records.
     Read by build_species_image.py.
   - bc_datasets.parquet: one row per dataset. Read by

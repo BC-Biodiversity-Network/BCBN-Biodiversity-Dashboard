@@ -4,9 +4,9 @@ What it does: Looks up in the Catalogue of Life every species key of
 When to run: Every month, step 4 of the monthly update.
 Input:
   - duplicate_species_names.csv (--input): one row per species name and
-    key, with the classification and record count. No script in the
-    repository makes this file; it lists the names with more than one
-    specieskey in bc_occurrence.parquet (step 2).
+    key, with the classification and record count, for the names with
+    more than one specieskey in bc_occurrence.parquet (step 2). Written
+    by backend/pipeline/gbif/find_duplicate_species_names.py (step 4a).
   - duplicate_species_lookup_cache.jsonl next to it, if there: answers
     saved by an earlier run of this script.
   - GBIF's website (which release it uses) and ChecklistBank's website

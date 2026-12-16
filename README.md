@@ -2180,7 +2180,7 @@ closes the panel. A shared link with
 `cell` opens the map at that hexagon, at a zoom that shows hexagons of its
 size, and while a panel is open the map stays on the hexagon rather than
 moving to a newly opened species. The page tests the history rules on a
-real browser history (`frontend/src/AppHexagon.test.jsx`).
+real browser history (`frontend/tests/AppHexagon.test.jsx`).
 
 **Create an area of interest (the area search).** A "Create an area of
 interest" button sits with the map's controls at the top left, on every
@@ -2571,7 +2571,7 @@ and `cellQuery` write a list's options the way the API takes them, the list
 requests (`fetchDatasets`, `fetchRank`, `fetchCell`) add the page to them,
 and `datasetsExportUrl`, `rankExportUrl` and `cellExportUrl` never do, so a
 download always asks for exactly what its list shows, every page of it.
-`frontend/src/CsvDownload.test.jsx` checks that, and the three list tests
+`frontend/tests/CsvDownload.test.jsx` checks that, and the three list tests
 check where the button is and when it is greyed out.
 
 While a species card is open, the map shows that species' own hexagons
@@ -2620,8 +2620,8 @@ address. With a year range set, every number on the rank card counts only
 those years, as the map does, and the card says so ("Every number on this
 card counts only the records from 2000 to 2020, as on the map."), with how
 many records with no date are not counted. The tests are in
-`frontend/src/RankCard.test.jsx`,
-`frontend/src/AppHexagon.test.jsx` and the rank parts of the map, panel,
+`frontend/tests/RankCard.test.jsx`,
+`frontend/tests/AppHexagon.test.jsx` and the rank parts of the map, panel,
 route and API tests.
 
 One year control, under the scale toggle (`frontend/src/YearFilter.jsx`),
@@ -2828,8 +2828,10 @@ below it and always shows.
 **Front-end tests.** `npm test` (in `frontend/`) runs the tests once with
 Vitest 4.1, React Testing Library 16.3 and jsdom 26.1, all dev dependencies, so
 none of it goes into the built site. They use fake API answers, so the API does
-not need to be running. They live next to the code as `src/*.test.js(x)`:
-for example `api.test.js` (the letter-and-digit count, checked against the
+not need to be running. They live in `frontend/tests/`, apart from the site's
+own code in `frontend/src/` (as the back end keeps its tests in
+`backend/tests/`), as `tests/*.test.js(x)`, and import the code they check
+from `../src/`: for example `api.test.js` (the letter-and-digit count, checked against the
 API's own rule, and how failures are reported) and `SearchBox.test.jsx` (the
 250 ms wait, the 2-character minimum, stale answers, keyboard use, labels and
 messages).

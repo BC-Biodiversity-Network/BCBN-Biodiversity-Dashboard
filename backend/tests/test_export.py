@@ -36,7 +36,7 @@ CELL_A = "872800b30ffffff"
 CELL_B = "8728c9b40ffffff"
 ANIMALIA = {"kingdom": "Animalia"}
 
-# The front end's own example (frontend/src/gbifLinks.test.js): the robin,
+# The front end's own example (frontend/tests/gbifLinks.test.js): the robin,
 # key 59PMB, in hexagon 8728d1aacffffff, for 2000 to 2020. This is the link
 # gbifCellSearchUrl in frontend/src/gbifLinks.js gives for it, made by
 # running that file with node on 2026-11-09.

@@ -17,7 +17,7 @@ species' BC records on GBIF" (`gbifBcSearchUrl` in `../gbifLinks.js`).
   `request_gbif_download.py --wkt` on that file.
 - Copied here unchanged on 2026-11-09. SHA-1
   `07b56f163b7ada86023a415c9d007bbb4cfff125`, the same as the Results
-  file; `../gbifLinks.test.js` checks it. Do not edit it by hand: the link
+  file; `frontend/tests/gbifLinks.test.js` checks it. Do not edit it by hand: the link
   must use the same polygon as the download. When the download is redone
   with a new polygon, copy the new file here and update this note and the
   checksum in the test.

@@ -2,7 +2,7 @@
 // To change the wording, edit the heading and the three paragraphs below:
 // the first paragraph is TERRITORY_TEXT; the second and third are written
 // out inside IndigenousDataPage, around their links. The test in
-// reserves.test.jsx checks the text word for word, so update it too.
+// frontend/tests/reserves.test.jsx checks the text word for word, so update it too.
 //
 // The page (?view=indigenous) is linked from the top bar and from the
 // reserve reminder in the hexagon and area panels. Its text is Evan's

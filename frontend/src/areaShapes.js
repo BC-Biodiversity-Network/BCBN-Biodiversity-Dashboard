@@ -61,9 +61,19 @@ export class AreaProblem extends Error {}
 
 // --- Python's ways with text, so the messages match exactly -------------
 
-// The characters Python's str.strip() takes off the ends (str.isspace).
-const PYTHON_SPACE = '\t\n\v\f\r\x1c\x1d\x1e\x1f \x85\xa0        '
-  + '        　'
+// The characters Python's str.strip() takes off the ends (str.isspace),
+// each written as an escape so none is invisible in the file:
+//   \x1c-\x1f   file, group, record and unit separators
+//   \x85        next line; \xa0 no-break space
+//   \u1680      Ogham space mark
+//   \u2000-\u200a  en quad, em quad, en space, em space, three-, four- and
+//               six-per-em spaces, figure, punctuation, thin and hair spaces
+//   \u2028      line separator; \u2029 paragraph separator
+//   \u202f      narrow no-break space; \u205f medium mathematical space
+//   \u3000      ideographic (full-width) space
+const PYTHON_SPACE = '\t\n\v\f\r\x1c\x1d\x1e\x1f \x85\xa0\u1680'
+  + '\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a'
+  + '\u2028\u2029\u202f\u205f\u3000'
 
 // Returns text with white space taken off both ends, as Python's strip()
 // does (JavaScript's trim() takes a slightly different set of characters).

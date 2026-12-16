@@ -36,124 +36,133 @@ const HEX_DATA_URLS = {
   7: 'data/bc_hex_r7.csv.gz',
 }
 
-// The whole page: the map (the overview, or the species whose card is open),
-// the search box and species card on the right, and the footer. search is
-// the address's query string, which names the species whose card is open
-// (?species=<key>) and the hexagon whose panel is open (?cell=<H3 id>, see
-// route.js), and navigate changes it, so a card or a hexagon can be linked
-// to and the back button returns to it. goBack is the browser's back button
-// (the card's "Back to this hexagon's species" link uses it).
+// The species map page: the map of BC in hexagons, with the search box, the
+// cards and the panels down the right side, and the footer below. The map
+// shows every species (the overview), one species, or one rank (a genus, a
+// family and so on).
 //
-// The side panel under the search box shows one thing at a time:
-//   - the hexagon panel when the address has a cell: on the overview, every
-//     species in the hexagon; on a species map, that species alone in the
-//     hexagon; on a rank map, that rank's species in the hexagon; on both of
-//     these, with a link to show every species (which switches to the
-//     overview for the same hexagon); a card is then only covered, not
-//     closed;
-//   - else the species card when the address has a species;
-//   - else the rank card when the address has a rank (?rank=...&<path>, see
-//     route.js); its map is the overview restricted to the rank's species;
-//   - else nothing (the plain overview).
-// History: the first hexagon click (no cell in the address yet) adds an
-// address entry, so Back closes the panel and returns to what was there
-// before; further clicks while the panel is open replace that entry, so
-// clicking hexagon after hexagon does not fill the history. Opening a
-// species from the panel's list adds an entry, so Back returns to the panel;
-// the card then shows a link that does the same. The panel's x acts like
-// Back when the panel's entry was added by a click in this visit (it is
-// marked with PANEL_FROM_CLICK in the history state), so no dead entry is
-// left; when the panel came from a shared link, with nothing to go back to,
-// the x removes the cell in place. Either way the overview shows again, or
-// the species card on a species map. "Show all species" on a species map's
-// panel adds an entry (not marked), so Back returns to the species panel and
-// the x then closes the overview's panel in place. Picking a species in the
-// search box replaces the entry, as before, which closes the panel.
+// The side panel under the search box shows one thing at a time, the first
+// of these that applies:
+//   1. a hexagon's panel, when a hexagon has been clicked;
+//   2. the area panel, when there is an area and its panel is open;
+//   3. the species card, when a species is open;
+//   4. the rank card, when a rank is open;
+//   5. nothing (the plain overview).
+// Anything covered stays loaded underneath and shows again when the top one
+// closes.
 //
-// Ranks: opening a rank (picked in the search box, or from a card's
-// classification line or a rank card's next rank down) adds an entry, which
-// remembers the address it came from, so Back returns there; so does
-// opening a species from a rank card (whose card then offers the way back).
-// Opening the rank already shown only moves the map to it again. Closing a
-// rank (the x on its card or on the map's "Showing ..." label) returns to
-// all species: like Back when the rank was opened in this visit from the
-// plain map, so no dead entry is left; else in place, keeping an open
-// hexagon.
+// All of this lives in the address (see route.js): links share it, Back works.
 //
-// Species lists: the rank card's and the hexagon panel's lists keep their
-// options (name filter, order, BC statuses, page) in the address (see
-// readList in route.js), so a filtered list can be shared. Changing them
-// replaces the entry, keeping its history state, so Back and the x's still
-// work as above. Clicking another hexagon, or opening another rank, keeps
-// the list's order and statuses and starts with no name filter on page 1.
+// Hexagons
+//   - The first click on a hexagon adds a history entry, so Back closes the
+//     panel; clicking other hexagons while it is open replaces that entry.
+//   - Clicking the hexagon that is already open does nothing.
+//   - The panel keeps the map under it: on a species' map it shows that
+//     species, on a rank's map that rank's species; an area stays.
+//   - The panel's x works like Back when a click in this visit opened it;
+//     a panel from a shared link is closed in place instead.
+//   - Either way, whatever the panel covered shows again (see the list above).
+//   - Opening a species from the panel's list adds an entry; its card then
+//     has a "Back to this hexagon's species" link, which works like Back.
+//   - "Show all species" on a species' or a rank's map adds an entry for the
+//     overview's panel of the same hexagon, so Back returns to the first one.
+//   - That overview panel's x then closes it in place, not like Back.
+//   - Picking a species in the search box replaces the entry and closes any
+//     hexagon panel or rank; an area stays.
 //
-// Areas: an area of interest is one or more shapes (boxes drawn, and
-// polygons pasted as WKT or GeoJSON), made with the map's "Create an area
-// of interest" panel; it selects every hexagon any shape touches, all at one
-// hexagon size whatever the map's zoom: "Auto" (the default, no area_res in
-// the address) prefers about 7 km (about 3 km only for a shape too small for
-// it, larger only for an area too big), again whenever a shape is removed,
-// and the visitor can pick a size in the panel instead (area_res), kept
-// until changed, cleared, or a new shape replaces the area, which is at
-// Auto again (see areaSize.js). It opens the area panel listing their species. The area
-// stays, on the map and in the address (area=<area text>, area_res,
-// area_q, ...; see readArea in route.js), until "Clear area" removes it; every other move (a hexagon, a
-// species, a rank, the years) keeps it. On a single species' map it is shown
-// too, its panel about that species alone (on top of the card), and closing
-// the card returns to the area's list.
-// History:
-//   - the area is one shape at a time (Evan, 2026-11-18): each box or
-//     polygon drawn, and each paste, replaces the whole area as a new entry
-//     (the first one after an entry without an area), and closes an open
-//     hexagon panel; a paste of several polygons (a MULTIPOLYGON, a
-//     FeatureCollection) gives all its shapes as one entry, and an old link
-//     of several shapes still shows them all;
-//     removing a shape with its x is a new entry too, so the browser's back
-//     button undoes each of them (removing the only shape leaves no area,
-//     which Back also undoes); so is changing the hexagon size;
-//   - the area panel's "Previous area" goes back to the entry just before the
-//     area's last change (areaBackSteps in route.js), so it shows the area
-//     as it was before the last shape drawn, pasted or removed or the last
-//     size picked; it is greyed out when that would bring back no earlier
-//     area that is not empty (no area yet, the first area after none, a
-//     shared link's area not changed since), or would show another species
-//     than now (it never moves between a species' map and the overview);
-//   - clicking a hexagon opens its panel on top of the area panel, by the
-//     hexagon rules above (a new entry for the first click), so its x or
-//     Back returns to the area panel;
-//   - the area panel's x only closes the panel (area_panel=closed), in
-//     place; the map's "Show area" button opens it again, in place;
-//   - "Clear area" takes the area out of the history, not only out of the
-//     current address: every entry holding the area keeps its place in the
-//     history (withAreaHistory in route.js), so "Clear area" goes back past
-//     all of them to the entry from before the box was drawn, then adds the
-//     current address without the area after it when that is different (a
-//     hexagon's panel stays open). The x's and Back then never bring the
-//     cleared area back. An area that came with the page (a shared link) is
-//     taken out of the entries since the page opened in the same way;
-//   - changing the area's list replaces the entry.
-// A shape the API would refuse (too small, too big, too many points...) is
-// not added: the panel says why instead, in the API's own words
-// (areaTextProblem in areaShapes.js, autoSize and pickedSizeProblem in
-// areaSize.js, which adds a hint about another size when one was picked).
+// Ranks
+//   - Opening a rank (from the search box, a card's classification line or a
+//     rank card) adds an entry that remembers where it came from.
+//   - A rank's map is the overview limited to the rank's species.
+//   - Opening the rank already shown, with no hexagon panel open, only moves
+//     the map back to it.
+//   - Opening a species from a rank card adds an entry; its card then has a
+//     "Back to <rank>" link, which works like Back.
+//   - Closing a rank (its card's x, or the x on the map's "Showing ..."
+//     label) shows all species again.
+//   - That works like Back when the rank was opened from the plain map in this
+//     visit and no hexagon panel or area is open; otherwise it is in place.
 //
-// Years: the year range is in the address too, and every move between maps,
-// cards and hexagons keeps it. Changing it replaces the entry in the same
-// way, so the map, the hexagon panel and the rank card all follow it. The
-// reserve layer's switch (reserves=off) is kept and changed the same way.
+// Species lists
+//   - The lists of the hexagon panel, the rank card and the area panel keep
+//     their name filter, order, BC statuses and page in the address.
+//   - Changing them replaces the entry and keeps its history marks, so Back
+//     and the x's still work as described here.
+//   - A new hexagon, rank or area keeps its list's order and statuses, but
+//     starts with no name filter, on page 1.
 //
-// Reserves: the outlines come from /api/reserves, fetched once. They can be
-// seen but not clicked (see reserves.js); the panels name the reserves the
-// chosen hexagons touch and link to the Indigenous data page.
+// Areas (made in the map's "Create an area of interest" panel)
+//   - An area is one or more shapes: a box or polygon drawn, polygons pasted
+//     (WKT or GeoJSON) or a GeoJSON file uploaded.
+//   - It selects every hexagon any shape touches, all at one hexagon size at
+//     every zoom: Auto, or a size the visitor picks (see areaSize.js).
+//   - One shape at a time (Evan's decision): each box, polygon, paste or
+//     upload replaces the whole area, at Auto, as a new entry.
+//   - A paste of several polygons gives one area of several shapes; an old
+//     link with several shapes still shows them all.
+//   - A new area closes any hexagon panel and opens the area panel. Drawing
+//     the area that is already there adds no entry.
+//   - Removing a shape (its x) and picking a hexagon size are new entries
+//     too, so Back undoes each; removing the last shape leaves no area.
+//   - A shape or size the API would refuse is not used: the panel says why,
+//     in the API's own words (see areaShapes.js and areaSize.js).
+//   - After a paste, an upload or "Previous area" the map moves to show the
+//     shapes; drawing, "Clear area", Back and Forward leave the map still.
+//   - "Previous area" goes back, like Back, to the area before its last
+//     change (see areaBackSteps in route.js).
+//   - The years and layer switches of that earlier entry come back with it.
+//   - It is greyed out when there is no earlier area, or when going back
+//     would show a different species.
+//   - The area stays through every other move (a hexagon, a species, a rank,
+//     the years) until "Clear area".
+//   - "Clear area" also takes the area out of the history, so no x or Back
+//     brings it back (see clearAreaMove in route.js); a hexagon panel stays.
+//   - The area panel's x only hides the panel, in place; the map's "Show
+//     area" button opens it again.
+//   - A hexagon's panel opens on top of the area panel; its x or Back shows
+//     the area panel again.
+//   - Opening a species from the area's list adds an entry; its card then
+//     has a "Back to this area's species" link, which works like Back.
+//   - On a species' map the area panel is about that species, on top of its
+//     card; closing the card shows the area's list of every species.
+//   - There, "Show all species in this area" adds an entry, so Back returns
+//     to the species in the area.
+//   - An address whose shapes fit no hexagon size (only a hand-made link)
+//     shows no area.
 //
-// Native Land territories: off by default (territories=on in the address
-// turns them on, kept like the reserves' switch). They are fetched from our
-// API only when first switched on, once per page load, and kept in memory
-// (see nativeLand.js); if that fails, the map says so and the switch goes
-// back off.
+// Years and layers
+//   - The year range and the reserves and territories switches are in the
+//     address, and stay the same through every move between maps and panels.
+//   - Changing them replaces the entry and keeps its history marks, so Back
+//     and the x's still work.
+//   - The map, the species card, the rank card and both panels count only
+//     the years chosen (see yearRange.js).
+//   - The year control needs /api/meta (the first and last years), fetched
+//     once; it also gives the species card its GBIF download citation.
 //
-// historyState reads the current history entry's state (the browser's
-// window.history.state; the tests give their own).
+// Reserves
+//   - The outlines come from /api/reserves, fetched once; if that fails, the
+//     map has no reserve layer and no switch for it.
+//   - They can be seen but not clicked (see reserves.js).
+//   - The panels name the reserves their hexagons touch and link to the
+//     Indigenous data page, as a new entry, so Back returns to the map.
+//
+// Native Land
+//   - The territories layer is off unless the address says territories=on.
+//   - The territories are loaded once per page load, by whichever needs them
+//     first: the switch, or the note in a hexagon or area panel.
+//   - They are kept in memory only, never in the browser's storage (see
+//     nativeLand.js).
+//   - If loading fails, the map says so and the switch turns back off;
+//     turning it on again tries again (the panels never retry).
+//   - Territory names stay on screen only, never in the address or a CSV
+//     (see TerritoryNote.jsx).
+//
+// What the page is given
+//   - search is the address's query string; navigate changes it, adding or
+//     replacing a history entry.
+//   - goBack is the browser's Back; historyState reads the current entry's
+//     history state (the browser's own, or one the tests give).
 export default function App({
   search = '', navigate: navigateTo = () => {}, goBack = () => window.history.back(),
   historyState = () => window.history.state,

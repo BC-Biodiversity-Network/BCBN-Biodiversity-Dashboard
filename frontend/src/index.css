@@ -49,7 +49,9 @@ body {
   min-height: 0;
 }
 
-/* The footer along the bottom of every page. */
+/* The footer along the bottom of the species map, the home page (both
+   SiteFooter) and the Datasets page (DatasetsFooter). The Indigenous data
+   page has none. */
 .site-footer {
   flex: none;
   padding: 5px 12px 6px;
@@ -776,9 +778,9 @@ body {
   color: #333;
 }
 
-/* The controls of a species list (a rank card's, a hexagon panel's): the
-   filter box, the order, and the BC status boxes, each with how many
-   species it would show, and a one-line note under them. */
+/* The controls of a species list (a rank card's, a hexagon panel's, an
+   area panel's): the filter box, the order, and the BC status boxes, each
+   with how many species it would show, and a one-line note under them. */
 .species-list-controls {
   margin: 0 0 6px;
 }

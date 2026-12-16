@@ -1,4 +1,30 @@
 """
+What it does: Turns the province's two BCSEE archives into one table of
+  each species' and community's status, year by year.
+When to run: Not a monthly step, and nothing reads its output yet; run
+  it when a newer status history is wanted (the province adds a year
+  to the archives once a year).
+Input:
+  - The two archive files from the BC Data Catalogue, or, without
+    --refresh, the copies already in --data-dir/bcsee_raw/.
+Output: in --data-dir.
+  - bcsee_raw/cdc_bcsee_history_plants_animals.csv and
+    bcsee_raw/cdc_bcsee_history_communities.csv: the downloads. Read
+    again by this script's next run without --refresh.
+  - bcsee_history.parquet: one row per entity per year. Read by no
+    script or page yet.
+Rules:
+  1. Stops if a download comes back as a web page instead of a CSV, if
+     a needed column is missing, or if two headings tidy to the same
+     name.
+  2. Drops rows whose Year is not a number (notes at the end of the
+     files) and rows with no Element Code.
+  3. Renames sara, mbca and biogeoclimatic_units to the names
+     bcsee_status.parquet uses.
+  4. Keeps every column; a column found in only one file is blank for
+     the other file's rows.
+Details: below.
+
 Build the year-by-year conservation status history from BCSEE's archives.
 
 BCSEE, the BC Species and Ecosystems Explorer, is the province's list of

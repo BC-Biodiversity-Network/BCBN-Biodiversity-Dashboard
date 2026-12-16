@@ -1,5 +1,49 @@
 """
-check_sensitive_records.py
+What it does: Reports how far GBIF publishers already blur the places
+  of BC's at-risk species in our records, and which records still look
+  exact.
+When to run: Not a monthly step; only when the sensitive-species check
+  is run or redone. It changes nothing the site uses.
+Input:
+  - lists mode: species_card_gbif.parquet (--cards, from
+    build_species_tables.py, step 6),
+    bcsee_status_by_gbif_species.parquet (--bcsee-by-species, from
+    build_bcsee_status_display.py, step 10) and bcsee_status.parquet
+    (--bcsee, from pull_bcsee.py, step 8).
+  - records mode: the download zip (--zip, from
+    request_gbif_download.py, step 1); bc_occurrence.parquet and
+    bc_datasets.parquet (from build_dwca_tables.py, step 2);
+    species_card_gbif.parquet (step 6); and the species list file
+    (--lists, from lists mode, with a list_d column added by hand if
+    wanted).
+Output:
+  - lists mode: the species list CSV (--out). Read by records mode.
+  - records mode: occurrence_fields.csv in --workdir (read again with
+    --reuse-extract), and the report tables (2c_, 3_, 4_ and 5_ CSVs)
+    and report.txt in --outdir, for people to read; no script reads
+    them.
+Rules:
+  1. List a: BCSEE Red or Blue on the species or any entry on its key.
+     List b: SARA Schedule 1, or COSEWIC Endangered, Threatened, Special
+     Concern or Extirpated.
+  2. A record counts under its species card, merged keys included.
+  3. A note: dataGeneralizations or informationWithheld is not empty.
+     Notes are cut at 300 characters.
+  4. Large uncertainty: coordinateUncertaintyInMeters over 10,000 m.
+     Generalised: a note or a large uncertainty.
+  5. Coordinates are read as text from verbatimLatitude and
+     verbatimLongitude when the file has both, otherwise from
+     decimalLatitude and decimalLongitude; the decimal places are the
+     larger of the two counts.
+  6. Possibly exact: on list a, b or d, 4 or more decimal places,
+     uncertainty under 100 m or missing, and no note.
+  7. Publisher groups: iNaturalist (its research-grade dataset), eBird
+     (EOD), museum and herbarium collections (PRESERVED_SPECIMEN), and
+     the rest.
+  8. The per-dataset table keeps datasets with at least 100 records;
+     the note texts table keeps the 500 most common; the examples come
+     from the 20 species with the most possibly exact records.
+Details: below.
 
 A report, not a pipeline step: how far GBIF publishers already generalise
 the locations of BC's at-risk species in our records, and which records of

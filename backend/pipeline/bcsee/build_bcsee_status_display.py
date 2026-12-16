@@ -1,4 +1,64 @@
 """
+What it does: Gathers the BC conservation statuses of each GBIF species
+  into one row, for the species pages to show.
+When to run: Every month, step 10 of the monthly update, with
+  --key-merge (and --col-release, needed when GBIF names must be
+  looked up).
+Input:
+  - bcsee_gbif_match.parquet in --data-dir. Written by
+    match_bcsee_gbif.py (step 9).
+  - bcsee_status.parquet in --data-dir. Written by pull_bcsee.py
+    (step 8).
+  - bcsee_raw/gbif_match_answers_v2.jsonl in --data-dir (written by
+    match_bcsee_gbif.py, step 9) and bcsee_raw/gbif_key_answers.jsonl
+    (written by this script): GBIF's names.
+  - species_key_merge.csv (--key-merge, optional). Written by
+    make_species_key_merge.py (step 5).
+  - bcsee_gbif_overrides.csv in --data-dir, if there: keys checked by
+    hand. Hand-kept in --data-dir, not in git.
+  - bcsee_extra_keys.csv (--extra-keys, default next to this script):
+    BCSEE entries checked by hand to also apply to another key.
+    Hand-kept, in git; required, but it may hold only its header.
+  - GBIF's website, only for names not saved yet, and to check which
+    Catalogue of Life release GBIF uses now.
+Output: in --data-dir.
+  - bcsee_status_by_gbif_species.parquet: one row per GBIF species.
+    Read by the site's API (loaded by backend/api/db.py),
+    check_sensitive_records.py and
+    pipeline/lunaris/match_dataset_species.py.
+  - bcsee_status_by_gbif_species.csv: the same table, to open in a
+    spreadsheet. Read by no script.
+  - bcsee_raw/gbif_key_answers.jsonl: GBIF names looked up by key. Read
+    by this script's next run.
+Rules:
+  1. Uses a BCSEE entry only if its join_ok is true, or its key is set
+     in bcsee_gbif_overrides.csv, which is applied before anything
+     else.
+  2. With --key-merge, an entry on an old key moves to its kept key.
+  3. Keeps Red, Blue, Yellow and Exotic, and Not Reviewed, Unknown,
+     Accidental and No Status; leaves out every other value, such as
+     Extinct and Other.
+  4. Stops if an override names an element_code twice, names one not in
+     the match, or leaves a key blank; if a used entry is missing from
+     bcsee_status.parquet; or if bcsee_status.parquet mixes two pulls.
+  5. Stops, listing every problem, if a row of bcsee_extra_keys.csv has
+     a blank value or is repeated; its entry is not a shown
+     species-level entry or its BCSEE name is wrong; its extra key is
+     the entry's own key, an old key of the merge, a key that already
+     has a BCSEE entry, or named by two rows; or GBIF's name for that
+     key differs from the row's or is not a species.
+  6. Before looking up any GBIF name, stops unless --col-release is
+     given and GBIF still uses that Catalogue of Life release.
+  7. Entries of one species with the same status, scientific name and
+     English name are merged into one; stops if they differ in a
+     federal (COSEWIC or SARA) value.
+  8. Marks an entry as the species overall only when the GBIF species
+     has exactly one species-level BCSEE entry.
+  9. Order: species-level entries first, then Red, Blue, Yellow,
+     Exotic, Not Reviewed, Unknown, Accidental and No Status, then by
+     scientific name and English name.
+Details: below.
+
 Build one table of BC conservation statuses per GBIF species, for the
 front end to show on a species page.
 
@@ -21,7 +81,9 @@ Inputs, all in --data-dir:
                                answers are saved in
                                bcsee_raw/gbif_key_answers.jsonl so each key
                                is only asked about once.
-    species_key_merge.csv      optional, only with --key-merge: the species
+    species_key_merge.csv      optional, only with --key-merge, read from
+                               the path given there (not from --data-dir):
+                               the species
                                key merge from make_species_key_merge.py
                                (old_key, kept_key, ...). Read with the same
                                one-step check as build_species_tables.py.
@@ -48,8 +110,10 @@ Rules:
      Status) are kept, so the site can tell "in BCSEE but no status" from
      "not in BCSEE". Extinct entries are left out, as the GBIF cleaning
      leaves out extinct taxa, and so is the one Other entry, until it is
-     decided; the run lists both. A species whose entries are all without
-     a shown status gets a row with an empty statuses list, and every
+     decided; the run lists both. Any other value, or an empty one, is
+     left out and listed in the same way. A species whose entries are
+     all without a shown status gets a row with an empty statuses list,
+     and every
      entry keeps its own BCSEE value as its status, so a Not Reviewed
      subspecies is never mixed up with its species' Yellow.
   2. Each BCSEE entry becomes one status entry:
@@ -106,8 +170,8 @@ Rules:
      do not, the run stops and lists them, rather than pick one.
   4. Order: species-level BCSEE entries first, then Red, Blue, Yellow,
      Exotic, then Not Reviewed, Unknown, Accidental, No Status (any other
-     value last). Ties are broken by scientific_label, so every run gives
-     the same order.
+     value last). Ties are broken by scientific_label, then common_label,
+     so every run gives the same order.
 
 The species key merge (--key-merge, off by default):
   The site shows one species card per kept_key of the merge, and none for
@@ -144,7 +208,8 @@ Extra keys (bcsee_extra_keys.csv):
   for it, the entry is not at species level, the extra key is the entry's
   own key or an old key of the merge, the extra key already has a BCSEE
   entry (or two rows point to it), or GBIF's name for the extra key is not
-  extra_gbif_scientific_name. Every row applied is printed with both names.
+  extra_gbif_scientific_name or is not at species rank. Every row applied
+  is printed with both names.
 
 Output, one row per GBIF species:
     bcsee_status_by_gbif_species.parquet
@@ -164,7 +229,7 @@ Output, one row per GBIF species:
         to show next to every status: status_source ("BC Species and
         Ecosystems Explorer (BCSEE)"), status_source_date (the date the
         province made the BCSEE export) and status_pulled_on (the date
-        pull_bcsee.py downloaded it)
+        pull_bcsee.py ran; see its pulled_on)
     bcsee_status_by_gbif_species.csv
         the same table to open in a spreadsheet. The lists are written as
         text: statuses, element_codes and the entries in status_display
@@ -945,7 +1010,7 @@ def read_status_source(data):
     """
     Return (status_source_date, status_pulled_on) from bcsee_status.parquet:
     the date the province made the BCSEE export (source_generated) and the
-    date pull_bcsee.py downloaded it (pulled_on). Either is "" if unknown.
+    date pull_bcsee.py ran (pulled_on). Either is "" if unknown.
     Stops if the file mixes more than one pull, since then no single date
     describes it.
     """

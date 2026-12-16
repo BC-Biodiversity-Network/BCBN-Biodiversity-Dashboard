@@ -1,5 +1,17 @@
 """
-build_species_summary.py
+What it does: Counts the BC records of every species, in one small CSV.
+When to run: Not a monthly step; only when the Lunaris species matching
+  (pipeline/lunaris/build_lunaris_taxa.py) needs a newer BC species
+  list, or to compare with Evan's for_lucia.csv.
+Input:
+  - bc_occurrence.parquet (--occurrence). Written by
+    build_dwca_tables.py (step 2).
+Output:
+  - bc_species_summary.csv (--out): one row per species, with n_bc.
+    Read by pipeline/lunaris/build_lunaris_taxa.py (--species).
+Rules: None: it only groups the records by kingdom, phylum, class,
+  order, family, genus and species, and counts them.
+Details: below.
 
 Build a species-level summary from the BC occurrence records. For each
 species, count how many records fall in BC.

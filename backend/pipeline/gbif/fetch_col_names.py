@@ -1,5 +1,31 @@
 """
-fetch_col_names.py
+What it does: Downloads one Catalogue of Life release and keeps the
+  name and authorship of every name in it.
+When to run: Step 3 of the monthly update, but only when the download
+  uses a new Catalogue of Life release; otherwise skip it.
+Input:
+  - The release number (--release), copied by hand from col_release in
+    download_info.json (written by build_dwca_tables.py, step 2).
+  - The release's export and details, from ChecklistBank's website.
+  - coldp_<release>.zip in the release folder, if an earlier run saved
+    it: not downloaded again when its size matches.
+Output: all in --outdir/<release>/.
+  - coldp_<release>.zip: the download, kept for reruns. Read only by
+    this script.
+  - col_names_<release>.parquet: one row per name. Read by
+    make_species_key_merge.py (step 5) and build_species_tables.py
+    (step 6), both with --col-names.
+  - col_release.json: the release's alias, version and dates. Read by
+    build_species_tables.py (step 6), which stops if it is missing.
+Rules:
+  1. Stops if the downloaded zip is not the size ChecklistBank gave, or
+     has no dataset-<release>.tsv.
+  2. Keeps the 13 columns listed below, all as text.
+  3. Replaces col_names_<release>.parquet only if it has rows, every
+     name has an id and no id appears twice. Otherwise the old file is
+     kept, col_release.json is not written, and the run ends with
+     status 1.
+Details: below.
 
 Download one Catalogue of Life release from ChecklistBank and keep the name
 and authorship of every name in it, so build_species_tables.py can show each
@@ -31,7 +57,8 @@ Output, in --outdir/<release>/:
         id, parent_id, status, rank, scientific_name, authorship,
         kingdom, phylum, class, order, family, genus, species
     col_release.json           key, alias, version, issued, title, the
-                               export URL and when it was downloaded
+                               export URL, when it was downloaded, the
+                               names file's name and its row count
 
 The parquet is written to a temporary name first and only replaces the real
 file when it has been checked: it has rows, every id is filled in and no id

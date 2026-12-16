@@ -1,5 +1,39 @@
 """
-build_species_image.py
+What it does: Picks one picture per species for the species cards, from
+  the tables step 2 already wrote.
+When to run: Only when the pictures must be picked again without
+  redoing step 2 (which runs the same code every month), for example
+  after the credit rule in shared/image_credit.py changes; then rerun
+  step 6.
+Input:
+  - bc_occurrence.parquet, bc_media.parquet and bc_datasets.parquet in
+    --tables. Written by build_dwca_tables.py (step 2).
+  - bc_species_image.parquet in --tables, if there: the current
+    pictures, to compare with.
+  - species_key_merge.csv (--key-merge, optional), only to count the
+    cards that will have a picture. Written by
+    make_species_key_merge.py (step 5).
+Output:
+  - bc_species_image.parquet in --tables. Read by
+    build_species_tables.py (step 6).
+Rules:
+  1. Only a StillImage whose record has a species key, and that passes
+     the credit check in shared/image_credit.py: an image address, a
+     link to the original, a creator and a readable licence.
+  2. Best licence first: CC0 or Public Domain Mark, then CC BY, CC
+     BY-SA, CC BY-ND, CC BY-NC, CC BY-NC-SA, CC BY-NC-ND. Any other
+     licence is never used.
+  3. An image with no licence from a Beaty Biodiversity Museum dataset
+     ranks 8th, but fails the credit check, so none is picked for now.
+  4. Among equals: the newest record (records with no date last), then
+     the lowest gbifid, then the first media item.
+  5. Replaces the real file only if there is one row per species, every
+     picked image passes the credit check, the number of species with a
+     picture equals the number with a passing StillImage, and no
+     species whose current picture passes loses it or gets another.
+     Otherwise it keeps the old file and exits with status 1.
+  6. Stops if one of the three input tables is missing.
+Details: below.
 
 Picks one image per species for the species card and writes
 bc_species_image.parquet. build_dwca_tables.py calls build_species_image()

@@ -1,5 +1,29 @@
 """
-build_bc_clean.py
+What it does: Holds the record filter and the BC boundary code that
+  step 2 uses; run on its own, it filters the old bc_raw.parquet into
+  bc_clean.parquet.
+When to run: Not used on its own any more; kept because
+  build_dwca_tables.py (step 2) runs its filter and
+  make_gbif_boundary.py uses its boundary code.
+Input:
+  - bc_raw.parquet (--raw). Written by legacy/download_bc_raw.py, which
+    is no longer used.
+  - BC's legal boundary (ABMS), downloaded from the BC Geographic
+    Warehouse on every run.
+Output:
+  - bc_clean.parquet (--out). Read by no script any more.
+Rules:
+  1. Keeps only records inside BC's exact boundary, sea included.
+  2. Keeps only records whose occurrencestatus is PRESENT.
+  3. Keeps only records whose basisofrecord is filled in and is not
+     FOSSIL_SPECIMEN or LIVING_SPECIMEN.
+  4. Keeps only records with a species name.
+  5. Keeps only records with a latitude and a longitude.
+  6. Drops a record GBIF tagged with any of the 12 coordinate-quality
+     flags in GEO_ISSUES; a record with no flags at all is kept.
+  7. Stops if the boundary service returns nothing; repairs the
+     boundary if it comes back invalid.
+Details: below.
 
 Layer 2 of the pipeline: turn the raw BC-bbox download (Layer 1) into a
 clean "occurrence" product that the dashboard will read.

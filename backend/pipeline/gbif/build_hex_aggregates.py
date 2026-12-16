@@ -1,5 +1,31 @@
 """
-build_hex_aggregates.py
+What it does: Counts the records and species in every hexagon, for the
+  overview map.
+When to run: Every month, step 7 of the monthly update.
+Input:
+  - species_hex.parquet (--species-hex). Written by
+    build_species_tables.py (step 6), with --key-merge.
+Output:
+  - bc_hex_r4.parquet to bc_hex_r7.parquet in --outdir: kept for
+    analysis; no script or page reads them.
+  - bc_hex_r4.csv.gz to bc_hex_r7.csv.gz in --frontend-dir: copied by
+    hand into frontend/public/data, where the overview map
+    (frontend/src/App.jsx) reads them.
+Rules:
+  1. Stops if species_hex.parquet or one of its needed columns is
+     missing.
+  2. Builds H3 resolutions 4, 5, 6 and 7 only.
+  3. A hexagon's species count is its distinct species keys after the
+     merge; a record with no species key counts as a record but not as
+     a species.
+  4. Records with no hexagon are left out (so any such record makes
+     the total check in rule 5 fail).
+  5. Writes everything under temporary names and replaces the real
+     files only if, at every resolution, the record total equals
+     species_hex's, each hexagon has one row, and the CSV holds exactly
+     the parquet's rows. Otherwise it keeps the old files and exits
+     with status 1.
+Details: below.
 
 Bin the BC records into H3 hexagons so the dashboard's overview map can draw
 a density surface. Tens of millions of points cannot go to the browser; the

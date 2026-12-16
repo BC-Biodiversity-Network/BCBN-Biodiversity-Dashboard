@@ -1,5 +1,20 @@
 """
-safe_outputs.py
+What it does: Helps a step write its outputs under temporary names and
+  replace the real files only when every check has passed.
+When to run: Never on its own: fetch_col_names.py (step 3),
+  build_species_tables.py (step 6), build_hex_aggregates.py (step 7)
+  and build_species_image.py use it.
+Input: None: it only renames or deletes the calling step's files.
+Output: None of its own: the calling step's real files, put in place.
+Rules:
+  1. The temporary name puts ".tmp" before the file's extensions
+     (species_hex.tmp.parquet, bc_hex_r5.tmp.csv.gz).
+  2. Temporary files left by an earlier run are deleted before a new
+     run starts.
+  3. Each real file is replaced in one rename, so it is never half
+     written. After a failed check the real files are left as they
+     were, and the temporary ones stay for inspection.
+Details: below.
 
 Helpers so a pipeline step never overwrites good outputs with bad ones.
 
@@ -10,7 +25,8 @@ and only then replaces the real files. If a check fails, the real files are
 left exactly as they were, and the temporary files stay where they are so
 they can be looked at.
 
-Used by build_species_tables.py and build_hex_aggregates.py.
+Used by build_species_tables.py, build_hex_aggregates.py,
+build_species_image.py and fetch_col_names.py.
 """
 
 import os

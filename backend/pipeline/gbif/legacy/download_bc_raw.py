@@ -1,5 +1,18 @@
 """
-download_bc_raw.py
+What it does: Copied every GBIF record in BC's bounding box out of
+  GBIF's monthly cloud copy (S3) into one unfiltered file.
+When to run: Not used any more; kept until the GBIF download path
+  (request_gbif_download.py, step 1) has fully replaced it.
+Input:
+  - GBIF's cloud copy for one month (--snapshot), read over the web.
+Output:
+  - bc_raw.parquet (--out). Read by build_bc_clean.py, which is no
+    longer run on its own either.
+Rules:
+  1. Keeps every record inside BC's bounding box (a rectangle a bit
+     larger than BC); no other filter.
+  2. Keeps every column.
+Details: below.
 
 Layer 1 of the pipeline: download the "raw" BC slice of GBIF to a local
 parquet file, so later steps read from disk instead of streaming S3 every

@@ -1,5 +1,69 @@
 """
-build_dwca_tables.py
+What it does: Turns the GBIF download zip into the tables of BC records,
+  their media, the datasets, one picture per species, and the citation
+  details.
+When to run: Every month, step 2 of the monthly update.
+Input:
+  - <key>.zip (--zip): the GBIF download. Written by
+    request_gbif_download.py (step 1).
+  - <key>.download.json next to the zip, if there: the Catalogue of
+    Life release. Written by request_gbif_download.py (step 1).
+  - BC's legal boundary (ABMS), downloaded from the BC Geographic
+    Warehouse on every run (build_bc_clean.get_bc_geometry).
+  - GBIF's record of the download, from its website, for the DOI and
+    other details. The run goes on without it if GBIF can't be reached.
+Output: all in --outdir.
+  - bc_occurrence.parquet: one row per kept record, with its hexagons.
+    Read by build_species_tables.py (step 6), build_species_image.py,
+    build_species_summary.py and check_sensitive_records.py. Step 4's
+    duplicate_species_names.csv is made from it.
+  - bc_media.parquet: the images, sounds and videos of kept records.
+    Read by build_species_image.py.
+  - bc_datasets.parquet: one row per dataset. Read by
+    build_species_tables.py (step 6, for dataset titles),
+    build_species_image.py and check_sensitive_records.py.
+  - bc_species_image.parquet: one picture per species. Read by
+    build_species_tables.py (step 6).
+  - download_info.json: the download key, DOI, citation, date, query
+    and Catalogue of Life release. Read by build_species_tables.py
+    (step 6) and by the site's API (backend/api/db.py), which shows the
+    GBIF citation.
+Rules:
+  1. Stops if the zip's name is not a GBIF download key (like
+     0009771-260928105237408.zip), if the zip has no occurrence.txt, or
+     if occurrence.txt lacks one of the 50 columns used.
+  2. Stops if a number field can't be read as a number, rather than
+     leaving it blank.
+  3. Keeps a record only if all of these hold (the filter in
+     build_bc_clean.py): it is inside BC's exact boundary;
+     occurrenceStatus is PRESENT; basisOfRecord is filled in and is not
+     FOSSIL_SPECIMEN or LIVING_SPECIMEN; it has a species name; it has
+     a latitude and a longitude; and GBIF gave it none of the 12
+     coordinate-quality flags in build_bc_clean.GEO_ISSUES.
+  4. Counts the records each filter removed, and stops if that count's
+     "kept" differs from what the filter kept.
+  5. Puts each record in its H3 hexagon at resolutions 4, 5, 6 and 7,
+     each worked out straight from its coordinates, never from a
+     smaller hexagon.
+  6. Keeps a media item only if its record was kept, and reads a short
+     licence code from its licence text. A text it can't read, or one
+     naming both SA and ND, gets no code.
+  7. Gives each dataset the publisher named on most of its records (all
+     its records in the zip, before filtering; a tie goes to the name
+     first in alphabetical order), and warns when a dataset names more
+     than one.
+  8. Picks one picture per species with the code of
+     build_species_image.py: only a StillImage that passes the credit
+     check in shared/image_credit.py; best licence first, then the
+     newest record, then the lowest gbifid. Its checks are printed as
+     PASS or FAIL, but a FAIL does not stop the run.
+  9. Takes the DOI from the zip, or else from GBIF's website.
+  10. Leaves the Catalogue of Life release empty if <key>.download.json
+      is missing or has none; step 6 then needs it given with
+      --col-release.
+  11. Writes every output straight over the old one, with no checks
+      before replacing (unlike steps 6 and 7).
+Details: below.
 
 Turn a GBIF Darwin Core Archive download (the zip GBIF emails you) into the
 tables the dashboard reads: occurrences, media, datasets and one image per
@@ -28,7 +92,11 @@ Output, all in --outdir:
                               BY-NC-ND (see build_species_image.py, which can
                               also redo this step on its own). license_rank
                               and license_source say which.
-    download_info.json        download key, DOI, date and query.
+    download_info.json        download key, DOI, citation, date and query,
+                              GBIF's own record of the request (predicate,
+                              created, total_records, license), the zip's
+                              name, and col_release (the Catalogue of Life
+                              release, copied from <key>.download.json).
 
 How the occurrence table is built:
   1. occurrence.txt is copied to a temporary parquet with the bc_clean column

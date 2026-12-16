@@ -1,5 +1,26 @@
 """
-make_gbif_boundary.py
+What it does: Writes BC's outline as a small polygon, pushed out 2 km,
+  to use as the area of the GBIF download.
+When to run: Only when the download's outline must change (a new BC
+  boundary, or a new buffer or tolerance); not a monthly step.
+Input:
+  - BC's legal boundary (ABMS), downloaded from the BC Geographic
+    Warehouse (build_bc_clean.get_bc_geometry).
+Output:
+  - bc_boundary_gbif.wkt (--out). Read by request_gbif_download.py
+    (step 1, --wkt) and by the Lunaris and DataONE place filters. A
+    copy in frontend/src/geo/ draws the map's BC outline and goes into
+    the GBIF links.
+Rules:
+  1. Pushes the boundary out 2,000 m (--buffer-m) and simplifies it
+     with a 1,900 m tolerance (--tolerance-m); stops if the tolerance
+     is not smaller than the buffer.
+  2. Keeps only the outer edge (no holes) and rounds to 5 decimals.
+  3. Writes the points counter-clockwise, as GBIF expects.
+  4. After writing, stops if the file's polygon is not valid, does not
+     contain all of BC's boundary, or is not counter-clockwise. The
+     file is already written by then, and is left in place.
+Details: below.
 
 Write BC's boundary as a small WKT polygon to paste into a GBIF download
 filter (the "geometry" predicate).

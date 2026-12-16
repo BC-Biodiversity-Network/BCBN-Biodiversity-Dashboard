@@ -1,5 +1,50 @@
 """
-build_species_tables.py
+What it does: Builds the two tables behind species search, species maps
+  and species cards, with each merged pair of keys counted as one
+  species.
+When to run: Every month, step 6 of the monthly update.
+Input:
+  - bc_occurrence.parquet, bc_species_image.parquet, bc_datasets.parquet
+    and download_info.json, all in --tables. Written by
+    build_dwca_tables.py (step 2).
+  - col_names_<release>.parquet (--col-names) and col_release.json next
+    to it. Written by fetch_col_names.py (step 3).
+  - species_key_merge.csv (--key-merge, optional). Written by
+    make_species_key_merge.py (step 5).
+Output: both in --outdir.
+  - species_hex.parquet: records per species, year and hexagon. Read by
+    build_hex_aggregates.py (step 7) and by the site's API (loaded by
+    backend/api/db.py).
+  - species_card_gbif.parquet: one row per species. Read by the site's
+    API (loaded by backend/api/db.py), check_sensitive_records.py and
+    pipeline/lunaris/match_dataset_species.py.
+Rules:
+  1. Stops if an input file or a needed column is missing.
+  2. Stops if --col-release and download_info.json name different
+     releases, or if neither names one.
+  3. Stops if the merge list merges a key twice, or into a key that is
+     itself merged away.
+  4. Stops, before building anything, unless each merge row's two keys
+     have records under exactly one species name each, and the two
+     names are the same or the Catalogue of Life lists the old name as
+     a plain synonym under the kept key (the rule step 5 uses for
+     hand-checked rows).
+  5. Counts every record of an old key under its kept key;
+     bc_occurrence.parquet itself is not changed.
+  6. The card's name and authorship come from the kept key's own entry
+     in the Catalogue of Life file, never from the records.
+  7. The card's classification is the most common one among those found
+     on the kept key's own records.
+  8. The card's picture is the best one of the key and the keys merged
+     into it: best licence first, then the kept key's own.
+  9. The card lists the 5 datasets with the most records.
+  10. Writes both tables under temporary names and replaces the real
+      ones only if every check passes: the record totals match, the
+      card has one row per species, each hexagon's records and species
+      match the records at resolutions 4 to 7, every card key is in the
+      Catalogue of Life file, and that file is the release the download
+      used. Otherwise it keeps the old files and exits with status 1.
+Details: below.
 
 Build the two tables behind species search and the species card: where
 each species was recorded, by year, and one summary row per species.

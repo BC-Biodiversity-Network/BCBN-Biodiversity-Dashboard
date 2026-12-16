@@ -1,5 +1,37 @@
 """
-lookup_duplicate_species_keys.py
+What it does: Looks up in the Catalogue of Life every species key of
+  the species names that have more than one key in our records.
+When to run: Every month, step 4 of the monthly update.
+Input:
+  - duplicate_species_names.csv (--input): one row per species name and
+    key, with the classification and record count. No script in the
+    repository makes this file; it lists the names with more than one
+    specieskey in bc_occurrence.parquet (step 2).
+  - duplicate_species_lookup_cache.jsonl next to it, if there: answers
+    saved by an earlier run of this script.
+  - GBIF's website (which release it uses) and ChecklistBank's website
+    (each key, its sector and the source checklist).
+Output: next to the input file.
+  - duplicate_species_lookup.csv: one row per key, with the Catalogue
+    of Life status, rank, name, authorship and source. Read by
+    make_species_key_merge.py (step 5).
+  - duplicate_species_lookup_cache.jsonl: every answer so far. Read by
+    this script's next run.
+Rules:
+  1. Uses the Catalogue of Life release that GBIF names for its
+     checklist on the day of the run, not the one the download used,
+     and reuses a saved answer only if it is from that same release.
+  2. A key not in that release gets "not in this Catalogue of Life
+     release" in its error column (step 5 then keeps its pair apart).
+  3. Waits 0.3 s before every request. After a network error, a server
+     error or "too many requests", tries up to 4 more times, waiting 3,
+     6, 9 and 12 s (longer if the server asks). Stops on any other
+     error, or when the last try fails.
+  4. Stops if the input lacks species, specieskey, kingdom, phylum or
+     record_count.
+  5. Decides nothing: the merge rule printed at the end is advice only;
+     make_species_key_merge.py (step 5) makes the decisions.
+Details: below.
 
 Look up the species names that have two specieskeys in bc_occurrence, to
 decide whether the two keys are the same species (and can be merged) or two

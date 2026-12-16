@@ -1,4 +1,33 @@
 """
+What it does: Downloads the province's full BCSEE list and saves it as
+  one clean table of every species and community with its status.
+When to run: Every month, step 8 of the monthly update, with --refresh
+  (without it, the copy already on disk is used again).
+Input:
+  - SummaryExportAll.xlsx from www.env.gov.bc.ca, or, without
+    --refresh, the copy already in --data-dir/bcsee_raw/.
+Output: in --data-dir.
+  - bcsee_raw/SummaryExportAll.xlsx: the province's file. Read again by
+    this script's next run without --refresh.
+  - bcsee_status.parquet: one row per species or community. Read by
+    match_bcsee_gbif.py (step 9), build_bcsee_status_display.py
+    (step 10) and check_sensitive_records.py.
+Rules:
+  1. Saves nothing, and ends with status 1, if what comes back is not
+     an Excel file.
+  2. Stops if a needed column (element_code, scientific_name, bc_list,
+     prov_status, global_status, name_category) is missing, or if two
+     headings tidy to the same name.
+  3. Drops rows with no Element Code; stops if an Element Code appears
+     twice.
+  4. Cleans every cell: odd spaces become plain ones, dates lose the
+     midnight time, and empty cells become blank.
+  5. Warns, without stopping, if the province made its copy more than
+     180 days ago, or if that date can't be found.
+  6. pulled_on is the day the script ran, even when it used a copy
+     downloaded earlier.
+Details: below.
+
 Pull the current BC Species and Ecosystems Explorer list into one table.
 
 BCSEE is the province's list of every species and ecological community it
@@ -26,8 +55,11 @@ Output:
     bcsee_status.parquet   one row per species or community, all 93 columns
                            with tidy names, plus three added columns: where
                            the data came from (source), the date the province
-                           made the file (source_generated), and the date we
-                           downloaded it (pulled_on)
+                           made the file (source_generated), and the date
+                           this script ran (pulled_on). That is the download
+                           date only when the run downloaded the file: a run
+                           without --refresh that finds a copy on disk uses
+                           that copy and still writes today's date.
 
 Usage:
     python pull_bcsee.py

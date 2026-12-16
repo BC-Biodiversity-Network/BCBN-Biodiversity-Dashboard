@@ -1,5 +1,53 @@
 """
-make_species_key_merge.py
+What it does: Decides which pairs of species keys that share one species
+  name are the same species, and writes the list of keys to merge.
+When to run: Every month, step 5 of the monthly update.
+Input:
+  - duplicate_species_lookup.csv (--lookup): one row per key. Written by
+    lookup_duplicate_species_keys.py (step 4).
+  - species_key_merge_manual.csv (--manual, next to this script): pairs
+    checked by hand. Hand-kept, in git; it may hold only its header.
+  - col_names_<release>.parquet (--col-names): the Catalogue of Life
+    release. Written by fetch_col_names.py (step 3). Needed only when
+    the manual file has rows.
+  - species_key_merge.csv next to the lookup, if there: the last run's
+    list, read only to print what changed.
+Output: next to the lookup file.
+  - species_key_merge.csv: one row per merged pair. Read by
+    build_species_tables.py (step 6) and build_bcsee_status_display.py
+    (step 10), both with --key-merge; build_species_image.py
+    --key-merge only counts from it.
+  - species_key_not_merged.csv: one row per name kept apart, with the
+    rule that stopped it. Read by no script; it is for checking by hand.
+Rules:
+  1. A name is merged automatically only if rules 2 to 5 all hold; a
+     name kept apart is reported under the first one it fails.
+  2. It has exactly two keys.
+  3. Both keys were found in the lookup (no lookup error).
+  4. Iron rule: kingdom, phylum, class, order, family, genus and
+     species are the same letter for letter wherever both keys have a
+     value.
+  5. At most 1 of those seven levels is empty, counting both keys, and
+     it is never genus or species.
+  6. Authors and years decide nothing; author_match and year_match only
+     record them for review.
+  7. The key kept is the accepted one, then the one with more records,
+     then the one first in alphabetical order.
+  8. A row of the manual file is accepted only if the Catalogue of Life
+     lists the old key's exact name and authorship as a plain synonym
+     (not an "ambiguous synonym") under the kept key, with the row's
+     col_synonym_id; reason, checked_by and checked_date are filled in;
+     and both keys are in the Catalogue of Life file, the kept key is
+     accepted there, and the row's names and authorships are exactly
+     the ones it gives.
+  9. If any manual row fails rule 8, or the manual file has rows but no
+     --col-names file is found, the run stops and writes nothing.
+  10. An accepted manual row replaces any automatic decision on either
+      of its keys, and its kept_key is used as given.
+  11. Stops and writes nothing if a key would be merged twice, or into
+      a key that is itself merged away, so a merge is always one step.
+  12. Stops if the lookup file lacks a column it needs.
+Details: below.
 
 Decide which pairs of specieskeys that share a species name are the same
 species, and write them as a merge list for build_species_tables.py
@@ -33,6 +81,8 @@ first, and the pairs newly merged, no longer merged, or merged with the
 other key kept are printed.
 
 A pair of keys is merged automatically only if all of these hold:
+  0. The species name has exactly two keys in the lookup. A name with one
+     key, or with three or more, is kept apart ("not exactly two keys").
   1. Iron rule: kingdom, phylum, class, order, family, genus and species
      match letter for letter wherever both keys have a value. The species
      name must always match exactly.
@@ -41,8 +91,8 @@ A pair of keys is merged automatically only if all of these hold:
      genus or species. A key with no order and the other with no family is
      two levels, so that pair is not merged.
   3. Both keys were found in the lookup (no lookup error).
-  The checks run in the order lookup, iron rule, empty values; a pair kept
-  apart is reported under the first rule it fails.
+  The checks run in the order two keys, lookup, iron rule, empty values; a
+  pair kept apart is reported under the first rule it fails.
 Authors and years are not used to decide anything. Two columns record them
 for review: author_match (yes when the validly publishing authors match
 after normalising the spelling, see below; no otherwise, including when

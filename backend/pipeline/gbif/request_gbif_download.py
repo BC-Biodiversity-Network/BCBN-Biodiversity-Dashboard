@@ -1,5 +1,42 @@
 """
-request_gbif_download.py
+What it does: Asks GBIF for every BC record as one download, waits for
+  GBIF to build it, and saves the zip.
+When to run: Every month, step 1 of the monthly update.
+Input:
+  - bc_boundary_gbif.wkt (--wkt): BC's outline, pushed out 2 km. Written
+    by make_gbif_boundary.py.
+  - <key>.download.json in --outdir, only when picking up a download
+    with --key: what an earlier run of this script recorded.
+  - Your GBIF username, password and email, from the environment
+    variables GBIF_USER, GBIF_PWD and GBIF_EMAIL (only to submit).
+  - GBIF's and ChecklistBank's websites: the download, its status, and
+    which Catalogue of Life release GBIF uses now.
+Output:
+  - <key>.zip in --outdir: the download. Read by build_dwca_tables.py
+    (step 2) and check_sensitive_records.py.
+  - <key>.download.json in --outdir: the key, the request, GBIF's
+    status, DOI and record count, and the Catalogue of Life release.
+    Read by build_dwca_tables.py (step 2), which copies the release
+    into download_info.json.
+Rules:
+  1. Asks only for records marked PRESENT inside the polygon, named
+     with the Catalogue of Life checklist (the key in
+     match_bcsee_gbif.py), with the media file (Multimedia) included.
+  2. Stops before sending if the polygon file is not one valid polygon,
+     or its points run clockwise.
+  3. Stops if a credential is missing, if GBIF refuses the login (401),
+     says too many downloads are running (429), or rejects the request.
+  4. Checks the status every 5 minutes (--poll-minutes). A network
+     error while waiting is printed and tried again. Stops if GBIF
+     reports CANCELLED, KILLED, FAILED or FILE_ERASED.
+  5. Records the Catalogue of Life release at submission. With --key it
+     is looked up only if not recorded yet; a recorded one is never
+     replaced. A failed lookup is a warning, never a stop.
+  6. Does not download again if a zip of the size GBIF reports is
+     already there. Stops if the downloaded size differs, or the zip
+     has no occurrence.txt.
+  7. Never prints or saves the username, password or email.
+Details: below.
 
 First step of the GBIF pipeline: ask GBIF for a Darwin Core Archive download
 of every PRESENT record inside BC's boundary, wait for GBIF to build it, and

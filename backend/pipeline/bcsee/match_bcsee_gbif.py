@@ -1,4 +1,48 @@
 """
+What it does: Asks GBIF which of its species each BCSEE name is, and
+  saves the answers as a lookup from BCSEE code to GBIF species key.
+When to run: Every month, step 9 of the monthly update, with --refresh
+  (without it, saved answers are used again, even from an older
+  Catalogue of Life release).
+Input:
+  - bcsee_status.parquet in --data-dir. Written by pull_bcsee.py
+    (step 8).
+  - bcsee_raw/gbif_match_answers_v2.jsonl in --data-dir: answers saved
+    by earlier runs of this script (not read with --refresh).
+  - GBIF's name matching service, on its website.
+Output: in --data-dir.
+  - bcsee_gbif_match.parquet: one row per BCSEE species, subspecies,
+    variety or population. Read by build_bcsee_status_display.py
+    (step 10).
+  - bcsee_raw/gbif_match_answers_v2.jsonl: every answer so far. Read by
+    this script's next run and by build_bcsee_status_display.py
+    (step 10), for GBIF's names.
+Rules:
+  1. Sends only Species, Subspecies, Variety and Population entries,
+     never ecological communities or systems.
+  2. Asks first with the name plus BCSEE's kingdom, phylum, class,
+     order and family as hints, against the Catalogue of Life
+     checklist.
+  3. If that is not an exact match, asks with the name alone, and keeps
+     that answer only if it is exact, its kingdom fits the BCSEE group,
+     and, for animals, its class (or its order, when GBIF gives no
+     class) fits BCSEE's, allowing the other spellings in CLASS_NAMES.
+  4. join_ok is true only if GBIF gave a species key; the match is
+     exact, or a population, subspecies or variety was matched to its
+     species; the name is not a placeholder such as "Cottus sp. 9"; and
+     GBIF does not call the name an ambiguous synonym or misapplied.
+  5. needs_review marks close spellings (VARIANT, CANONICAL,
+     AMBIGUOUS), ambiguous synonyms and misapplied names, placeholders
+     that got a key anyway, and BCSEE species that GBIF matched only
+     "at a higher rank".
+  6. Asks about 4 names at a time. A network error, a server error or
+     "too many requests" is tried up to 3 more times, waiting longer
+     each time; any other error from GBIF is not tried again.
+  7. A name with no answer is written with blank GBIF columns (so
+     join_ok is false), and the run ends with status 1 so the next run
+     asks again.
+Details: below.
+
 Match every BCSEE species name to its GBIF species key.
 
 BCSEE gives each species its own code (element_code) and GBIF gives each
@@ -57,12 +101,14 @@ joining on the subspecies key would miss nearly everything.
 
 join_ok is true only for an exact match, or for a population, subspecies
 or variety that GBIF matched to its species, and never for a placeholder
-name such as "Cottus sp. 9" or "Steiroxys cf. strepens". Close-spelling
-matches (VARIANT, and the rarer CANONICAL and AMBIGUOUS) are left out for
-now, even at confidence 100: most are the same species spelled with a
-different Latin ending, but some can be a different species, and the two
-cannot yet be told apart without a person checking. needs_review marks
-those rows, and the few other answers that look odd, for that check.
+name such as "Cottus sp. 9" or "Steiroxys cf. strepens", nor for a name
+GBIF calls an ambiguous synonym or misapplied (REVIEW_STATUSES).
+Close-spelling matches (VARIANT, and the rarer CANONICAL and AMBIGUOUS)
+are left out for now, even at confidence 100: most are the same species
+spelled with a different Latin ending, but some can be a different
+species, and the two cannot yet be told apart without a person checking.
+needs_review marks those rows, and the few other answers that look odd,
+for that check.
 
 GBIF's answers are saved as they arrive, so a run that stops halfway picks
 up where it left off, and a second run asks GBIF only about names that

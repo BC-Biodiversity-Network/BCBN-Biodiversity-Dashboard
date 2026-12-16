@@ -1,3 +1,9 @@
+// Loads the overview hexagon files: the four files, one per hexagon size,
+// that the species map shows when it opens with no species, rank or year
+// range chosen. They are fetched from the website itself (public/data/),
+// not from the API, all four at once when the map page opens (App.jsx).
+// Every other map comes from the API instead (see speciesHexes.js).
+
 // Every gzip file starts with these same two bytes. They are the marker that
 // tells us we are looking at a compressed file rather than plain text.
 const GZIP_FIRST_BYTE = 0x1f

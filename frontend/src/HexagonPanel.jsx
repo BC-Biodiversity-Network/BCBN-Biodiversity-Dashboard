@@ -1,3 +1,9 @@
+// The panel for one clicked hexagon (HexagonPanel, at the bottom of this
+// file). This file also holds small parts that other files borrow: the
+// in-page link (HomePage.jsx, RankCard.jsx, AreaPanel.jsx), the species row
+// (RankCard.jsx, AreaPanel.jsx), the area size text (AreaPanel.jsx), the
+// "records with no date not counted" line (SpeciesCard.jsx, AreaPanel.jsx),
+// and the panel's list pieces that the area panel reuses (AreaPanel.jsx).
 import { useEffect, useId, useMemo, useState } from 'react'
 import { cellArea } from 'h3-js'
 

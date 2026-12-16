@@ -1,3 +1,23 @@
+/* The look of the whole website (layout, colours, text, buttons, panels),
+   all in this one file.
+
+   The sections come roughly in the order the parts of the site were built,
+   not page by page:
+     1. the page frame and the footer;
+     2. the species map: its top-left controls, the year boxes and slider,
+        the colour key, the search box, the species card, the hexagon
+        panel and its species lists, then more of the species card;
+     3. "--- The top bar and the Datasets page": the top bar, the Datasets
+        page and its phone layout, then the rank card, the "Download CSV"
+        button and the area buttons over the map;
+     4. "--- First Nations reserves": the reserves switch;
+     5. "--- Native Land territories": the territories switch, the reserve
+        and territory notes in the panels, the Indigenous data page, then
+        the "Create an area of interest" panel;
+     6. "--- The home page".
+   To find the styles for one part, search this file for its name or its
+   class name. */
+
 /* The map fills the whole window, so every default margin has to go and
    every ancestor of the map needs a real height. Without the heights the
    map collapses to nothing and the page looks blank. */

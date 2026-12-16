@@ -4,8 +4,9 @@ import { ALLIANCE_ACKNOWLEDGEMENT } from './sources'
 export const FOOTER_SUMMARY = 'About this data'
 
 /**
- * The footer frame both pages share (the species map's SiteFooter and the
- * Datasets page's DatasetsFooter): the page's footer text (children),
+ * The footer frame three pages share: the species map and the home page
+ * (through SiteFooter) and the Datasets page (through DatasetsFooter). It
+ * holds the page's footer text (children),
  * folded away under an "About this data" line that is closed when the page
  * opens, and below it the acknowledgement of the Digital Research Alliance
  * of Canada (ALLIANCE_ACKNOWLEDGEMENT), which always shows.

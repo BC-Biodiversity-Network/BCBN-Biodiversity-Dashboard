@@ -4,8 +4,8 @@
 // out inside IndigenousDataPage, around their links. The test in
 // frontend/tests/reserves.test.jsx checks the text word for word, so update it too.
 //
-// The page (?view=indigenous) is linked from the top bar and from the
-// reserve reminder in the hexagon and area panels. Its text is Evan's
+// The page (?view=indigenous) is linked from the top bar, from the home
+// page and from the reserve reminder in the hexagon and area panels. Its text is Evan's
 // (added 2026-12-08), shown word for word. Evan asked on Dec 15, 2026 to
 // remove the line that said the page was a draft.
 

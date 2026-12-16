@@ -8,6 +8,9 @@ folder of that name.
 BC's boundary as one WKT polygon (266 points, counter-clockwise, 5,533
 characters), used as the `geometry` of the species card's link "See this
 species' BC records on GBIF" (`gbifBcSearchUrl` in `../gbifLinks.js`).
+`../bcOutline.js` also reads it as BC's outline for the "Indigenous
+territories (Native Land)" layer: to pick the territories that touch BC,
+and to fade the map outside BC while that layer is on.
 
 - Written by `backend/pipeline/gbif/make_gbif_boundary.py` (BC's ABMS
   boundary pushed out 2 km and simplified), saved on 2026-10-03 as

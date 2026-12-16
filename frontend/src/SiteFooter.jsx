@@ -3,8 +3,10 @@ import OglBcStatement from './OglBcStatement'
 import { NATIVE_LAND_DIGITAL_URL, OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'
 
 /**
- * The small footer along the bottom of every page, below the map, whether
- * or not a species card is open. It says, in order: where the conservation
+ * The small footer along the bottom of two pages: the species map (below
+ * the map, whether or not a card or panel is open) and the home page. The
+ * Datasets page has its own footer (DatasetsFooter) and the Indigenous data
+ * page has none. It says, in order: where the conservation
  * statuses come from and that BCBN does not set them; the attribution
  * statement the Open Government Licence – British Columbia asks for (the
  * BCSEE export is under it); where the taxonomy comes from (Evan's wording,

@@ -1,3 +1,10 @@
+// Gets from the API the hexagons the map draws whenever they are not the
+// overview files loaded when the page opens (see loadHexData.js): a single
+// species' map, a rank's map (a genus, family and so on), and the overview
+// for a chosen year range. Each answer is turned into one row per hexagon
+// and kept for the rest of the visit, so going back to it needs no new
+// request, and while the next map loads the last one stays on screen, so
+// the map never goes blank.
 import { useEffect, useRef, useState } from 'react'
 
 import { fetchOverviewHexes, fetchRankHexes, fetchSpeciesHexes } from './api'

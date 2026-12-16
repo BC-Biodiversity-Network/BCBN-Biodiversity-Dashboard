@@ -1,6 +1,6 @@
-// The "Download CSV" button of a list (the Datasets list, a rank card's
-// species, a hexagon's species). How to read the file is not repeated
-// here: its own 4th line says it.
+// The "Download CSV" button of a list: the Datasets list, and the species
+// lists of a rank card, a hexagon's panel and an area's panel. How to read
+// the file is not repeated here: its own 4th line says it.
 //
 // The button is a plain link to the API's export address (see the
 // *ExportUrl functions in api.js): the browser asks the API for the file and

@@ -1,4 +1,6 @@
-// Which page buttons the Datasets list shows: always the first and last
+// Which page buttons a list shows (every list on the site that has pages:
+// the Datasets list and the species lists, see PageButtons.jsx): always the
+// first and last
 // page, the current page and `around` pages on each side of it, with a gap
 // ('gap', shown as "...") for the pages left out. The number of items stays
 // the same on every page (2 * around + 5, or all the pages when there are no

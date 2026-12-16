@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { pageItems } from './paging'
 
 // The page buttons under a list: on the Datasets page, and under the species
-// lists of a rank card and a hexagon's panel, so every list on the site
-// pages the same way. (The class names still say "datasets", where they
+// lists of a rank card, a hexagon's panel and an area's panel, so every list
+// on the site pages the same way. (The class names still say "datasets", where they
 // began.)
 
 // Below this width (in pixels) the page buttons show no pages on either side

@@ -1,6 +1,10 @@
 // The citations and licences of the sources the site shows, used by the
-// Sources section of the species card and the page footer. Each one is the
-// source's own recommended wording; where it came from is noted next to it.
+// Sources section of the species card, both footers (the species map's and
+// the Datasets page's), and the Native Land credits: the credit in the map's
+// corner while the territories layer is on, and the link in the
+// "Indigenous territories" note of the hexagon and area panels. Each one is
+// the source's own recommended wording; where it came from is noted next to
+// it.
 
 // The Catalogue of Life release the names come from: its official citation
 // as ChecklistBank gives it for the release (https://api.checklistbank.org/

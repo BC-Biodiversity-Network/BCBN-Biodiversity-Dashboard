@@ -4,8 +4,8 @@ import { MIN_SEARCH_CHARACTERS, searchableLength } from './api'
 import Paging from './PageButtons'
 import { LIST_STATUSES } from './route'
 
-// The controls of a species list, on a rank card and in a hexagon's panel,
-// which work the same way: the API filters, sorts and counts (see
+// The controls of a species list, on a rank card, in a hexagon's panel and
+// in an area's panel, which all work the same way: the API filters, sorts and counts (see
 // backend/api/species_list.py), and the options live in the address (see
 // readList in route.js), so a filtered list can be shared.
 

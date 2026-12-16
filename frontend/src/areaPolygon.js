@@ -1,3 +1,8 @@
+// What it does: Drawing a polygon on the map, point by point.
+// Where you see it: The "Polygon" button in the area panel's Draw tab.
+// Used by: AreaOfInterest.jsx, HexMap.jsx
+// Details: see the comment just below.
+//
 // Drawing a polygon on the map for an area of interest (the panel's
 // "Polygon" button, Draw tab), kept apart from HexMap.jsx so the map itself
 // changes little.

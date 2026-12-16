@@ -1,3 +1,8 @@
+// What it does: All the words of the Indigenous territories note.
+// Where you see it: Hexagon and area panels: "Indigenous territories".
+// Used by: TerritoryNote.jsx
+// Details: see the comment just below.
+//
 // The words of the "Indigenous territories" note in the hexagon and area
 // panels (see TerritoryNote.jsx), all in one place.
 //

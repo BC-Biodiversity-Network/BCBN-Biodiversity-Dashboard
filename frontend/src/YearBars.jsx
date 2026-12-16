@@ -1,3 +1,8 @@
+// What it does: A small bar chart of one species' records per year.
+// Where you see it: Species map: a hexagon's or area's panel for one species.
+// Used by: HexagonPanel.jsx
+// Details: see the comment above YearBars below.
+
 import { useState } from 'react'
 
 // The bars' colour: a middle step of the species map's pink-to-purple ramp

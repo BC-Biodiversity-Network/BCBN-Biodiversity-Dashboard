@@ -1,3 +1,8 @@
+// What it does: The words the Datasets page uses for a dataset.
+// Where you see it: Datasets page: list, details, map key and footer.
+// Used by: DatasetDetail.jsx, DatasetsFooter.jsx, DatasetsPage.jsx
+// Details: see the comment just below.
+//
 // The words the Datasets page uses for a dataset, from Lunaris or DataONE:
 // which repository and catalogue it comes from, its link, licences, dates,
 // and what the map draws and says about its location. All

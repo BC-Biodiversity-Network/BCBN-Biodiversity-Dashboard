@@ -1,3 +1,8 @@
+// What it does: A box's rules: its size, the hexagons it selects, the fading.
+// Where you see it: Not visible; used for areas on the species map.
+// Used by: AreaPanel.jsx, HexMap.jsx, areaShapes.js, areaSize.js
+// Details: see the comment just below.
+//
 // The area search's rules on the front end for a box: the box between two
 // corners of a drag, its area, the hexagons it selects, and which map
 // hexagons stay bright (backend/api/area.py, whose rules these copy; a

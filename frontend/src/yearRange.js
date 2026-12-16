@@ -1,3 +1,9 @@
+// What it does: The year range used by the maps and cards: rules, wording.
+// Where you see it: Year boxes and slider; the year lines on cards and panels.
+// Used by: App.jsx, HexMap.jsx, HexagonPanel.jsx, RankCard.jsx,
+//   SpeciesCard.jsx, YearFilter.jsx, speciesHexes.js
+// Details: see the comment just below.
+//
 // The year range shared by all three maps: what it looks like, how it is
 // written, and which recent years are still incomplete.
 //

@@ -1,3 +1,8 @@
+// What it does: The colour key: what is shown, the colours and their numbers.
+// Where you see it: Species map, bottom left.
+// Used by: HexMap.jsx
+// Details: see the comment above Legend below.
+
 import { binColours, legendEdgeLabels } from './colours'
 import { LEGEND_NOTE } from './dataTypeNotes'
 

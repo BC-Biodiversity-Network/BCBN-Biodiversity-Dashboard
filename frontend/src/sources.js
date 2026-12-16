@@ -1,3 +1,9 @@
+// What it does: The citations and licences of the site's sources.
+// Where you see it: Species card Sources, the footers, Native Land credits.
+// Used by: CollapsibleFooter.jsx, DatasetsFooter.jsx, OglBcStatement.jsx,
+//   SiteFooter.jsx, SpeciesCard.jsx, TerritoryNote.jsx, nativeLand.js
+// Details: see the comment just below.
+//
 // The citations and licences of the sources the site shows, used by the
 // Sources section of the species card, both footers (the species map's and
 // the Datasets page's), and the Native Land credits: the credit in the map's

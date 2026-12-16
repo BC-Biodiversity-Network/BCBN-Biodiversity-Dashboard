@@ -1,3 +1,8 @@
+// What it does: All the words on the home page, in one place.
+// Where you see it: The home page, and the "Home" link on narrow screens.
+// Used by: HomePage.jsx, Site.jsx
+// Details: see the comment just below.
+//
 // The words on the home page (see HomePage.jsx), and the short "Home" link
 // in the top bar on narrow screens. All of it is kept here, in one place,
 // so the wording can be changed without touching the page itself.

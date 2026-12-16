@@ -1,5 +1,7 @@
-// A rank's name as the site writes it: a genus in italics, as scientific
-// names are; a family, order, class, phylum or kingdom in plain type.
+// What it does: Writes a rank's name: a genus in italics, others plain.
+// Where you see it: Wherever a rank is named: cards, panels, search, the map.
+// Used by: App.jsx, AreaPanel.jsx, HexMap.jsx, HexagonPanel.jsx, RankCard.jsx,
+//   SearchBox.jsx
 export default function RankName({ rank, name }) {
   return rank === 'genus' ? <i>{name}</i> : name
 }

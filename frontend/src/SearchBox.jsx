@@ -1,3 +1,8 @@
+// What it does: The species search box and its list of species and ranks.
+// Where you see it: Species map, top right.
+// Used by: App.jsx
+// Details: see the comment above SearchBox below.
+
 import { Fragment, useEffect, useState } from 'react'
 
 import { MIN_SEARCH_CHARACTERS, searchSpecies, searchableLength } from './api'

@@ -1,3 +1,8 @@
+// What it does: The year control: two year boxes, "All years" and a slider.
+// Where you see it: Species map, top-left controls.
+// Used by: HexMap.jsx
+// Details: see the comments above YearFilter and YearSlider.
+
 import { useEffect, useId, useRef, useState } from 'react'
 
 import {

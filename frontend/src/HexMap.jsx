@@ -1019,6 +1019,9 @@ export default function HexMap({
   // The legend's line while an area locks the map's size, or null.
   const areaNote = areaLegendNote(lockedRes)
 
+  // The legend, chosen in this order: a rank's map, a species' map, the
+  // overview for a year range, then the plain overview, which waits for the
+  // overview files to load.
   let legend = null
   if (rankOpen) {
     legend = (
@@ -1073,6 +1076,9 @@ export default function HexMap({
       )}
       {!species && !rankOpen && overview.loading && <div className="status-message">Loading hexagons...</div>}
 
+      {/* The top-left controls wait for the overview files, unless a species
+          or rank is open. The Species/Records choice (schemeName) is kept
+          only in the map, not in the address. */}
       {(species || rankOpen || overviewReady) && (
         <div className="top-left-controls">
           {rankOpen && (

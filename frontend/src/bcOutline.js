@@ -1,3 +1,8 @@
+// What it does: BC's outline: which territories touch BC, the fade outside.
+// Where you see it: Species map, while the Native Land layer is on.
+// Used by: HexMap.jsx, TerritoryNote.jsx, nativeLand.js
+// Details: see the comment just below.
+//
 // BC's outline on the species map, for the "Indigenous territories (Native
 // Land)" layer: which territories touch BC (only those are drawn), and the
 // white veil that fades the map outside BC while that layer is on.

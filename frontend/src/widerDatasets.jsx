@@ -1,3 +1,8 @@
+// What it does: The switch and tag for datasets that may include BC.
+// Where you see it: Datasets page: the "Also show..." switch and the tag.
+// Used by: DatasetDetail.jsx, DatasetsPage.jsx
+// Details: see the comment just below (how to remove them).
+//
 // The datasets that may include BC (national and global data: the API's
 // "pending" group), kept apart so they can be taken off the site in one
 // place. Supervisors have not decided whether they stay. To take them off,

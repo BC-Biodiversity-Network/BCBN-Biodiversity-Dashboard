@@ -1,3 +1,8 @@
+// What it does: A small button that opens a short explanation next to it.
+// Where you see it: The "?" and status chip tips: species card, map, datasets.
+// Used by: DatasetDetail.jsx, HexMap.jsx, SpeciesCard.jsx
+// Details: see the comment above InfoTip below.
+
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 // How far below its button a tip appears, and how wide it may be, in pixels.

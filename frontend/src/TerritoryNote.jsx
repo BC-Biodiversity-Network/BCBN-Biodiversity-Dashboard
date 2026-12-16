@@ -1,3 +1,8 @@
+// What it does: Names the Native Land territories a hexagon or area overlaps.
+// Where you see it: Hexagon and area panels, under the reserve note.
+// Used by: HexagonPanel.jsx
+// Details: see the comment below the imports.
+
 import { useEffect, useId, useMemo, useState } from 'react'
 import { cellToBoundary } from 'h3-js'
 

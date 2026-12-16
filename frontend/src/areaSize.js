@@ -1,3 +1,8 @@
+// What it does: Chooses an area's hexagon size: Auto, or one picked.
+// Where you see it: "Hexagon size" in the "Create an area of interest" panel.
+// Used by: App.jsx, AreaOfInterest.jsx, areaLayers.js
+// Details: see the comment just below.
+//
 // The hexagon size of an area of interest, chosen without regard to the
 // map's zoom: "Auto" (the default) prefers hexagons of about 7 km
 // (AUTO_PREFERRED), and a visitor can pick a size of their own in the panel

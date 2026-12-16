@@ -1,3 +1,8 @@
+// What it does: The footer frame: text folded under "About this data".
+// Where you see it: Bottom of the species map, home page and Datasets page.
+// Used by: DatasetsFooter.jsx, SiteFooter.jsx
+// Details: see the comment above CollapsibleFooter below.
+
 import { ALLIANCE_ACKNOWLEDGEMENT } from './sources'
 
 // The words on the line that opens and closes the footer text.

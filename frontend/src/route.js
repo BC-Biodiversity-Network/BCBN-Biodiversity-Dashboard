@@ -1,3 +1,10 @@
+// What it does: Keeps the page and view in the address, so links and Back work.
+// Where you see it: Not visible; the browser's address bar.
+// Used by: App.jsx, DatasetDetail.jsx, DatasetFilters.jsx, DatasetsPage.jsx,
+//   HexagonPanel.jsx, HomePage.jsx, RankCard.jsx, SearchBox.jsx, Site.jsx,
+//   SpeciesCard.jsx, SpeciesListControls.jsx, homeText.js, speciesHexes.js
+// Details: see the list of addresses below the imports.
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { RESERVES_SHOWN_BY_DEFAULT } from './reserves'

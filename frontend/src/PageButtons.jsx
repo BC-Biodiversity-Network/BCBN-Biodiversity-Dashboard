@@ -1,11 +1,15 @@
+// What it does: The page buttons under a list: Previous, numbers, Next.
+// Where you see it: Under the Datasets list and every species list.
+// Used by: DatasetsPage.jsx, SpeciesListControls.jsx
+
 import { useEffect, useRef, useState } from 'react'
 
 import { pageItems } from './paging'
 
 // The page buttons under a list: on the Datasets page, and under the species
 // lists of a rank card, a hexagon's panel and an area's panel, so every list
-// on the site pages the same way. (The class names still say "datasets", where they
-// began.)
+// on the site pages the same way. (The class names still say "datasets",
+// where they began.)
 
 // Below this width (in pixels) the page buttons show no pages on either side
 // of the current one, so the row fits on one line: a phone, or a narrow

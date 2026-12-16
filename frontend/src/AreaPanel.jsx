@@ -1,3 +1,8 @@
+// What it does: The panel for an area: its size, records and species list.
+// Where you see it: Species map, right side, once an area of interest is made.
+// Used by: App.jsx
+// Details: see the comments above AreaPanel and AreaSpeciesPanel.
+
 import { useEffect } from 'react'
 
 import { areaExportUrl, fetchArea, fetchAreaSpecies } from './api'

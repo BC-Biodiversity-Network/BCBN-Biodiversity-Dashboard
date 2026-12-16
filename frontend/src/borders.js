@@ -1,3 +1,8 @@
+// What it does: The country and province border lines over the hexagons.
+// Where you see it: Species map: the grey border lines.
+// Used by: HexMap.jsx
+// Details: see the comment just below.
+//
 // Country, province and state borders on the species map, drawn above the
 // hexagons so a visitor can see where BC ends.
 //

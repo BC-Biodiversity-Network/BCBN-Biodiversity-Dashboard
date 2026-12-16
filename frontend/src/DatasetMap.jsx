@@ -1,3 +1,7 @@
+// What it does: The map of the one dataset that is open: its boxes and points.
+// Where you see it: Datasets page, the map beside the list.
+// Used by: DatasetsPage.jsx
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Source } from 'react-map-gl/maplibre'
 

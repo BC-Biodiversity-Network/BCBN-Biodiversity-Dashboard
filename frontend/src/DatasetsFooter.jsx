@@ -1,3 +1,8 @@
+// What it does: The Datasets page footer text: sources, licences, credits.
+// Where you see it: Bottom of the Datasets page, under "About this data".
+// Used by: DatasetsPage.jsx
+// Details: see the comment above DatasetsFooter below.
+
 import { Fragment, useEffect, useState } from 'react'
 
 import { fetchMeta } from './api'

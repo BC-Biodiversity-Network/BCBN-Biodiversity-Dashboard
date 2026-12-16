@@ -1,8 +1,9 @@
-import { getHexagonEdgeLengthAvg } from 'h3-js'
+// What it does: Which hexagon size each map shows at each zoom.
+// Where you see it: Species map: hexagons get smaller as you zoom in.
+// Used by: App.jsx, HexMap.jsx, areaLayers.js, areaSize.js
+// Details: see the comment above pickResolution below.
 
-// Which hexagon resolution the map shows at which zoom, shared by the
-// overview map and the species map so both switch at exactly the same
-// places. Moved here unchanged from App.jsx.
+import { getHexagonEdgeLengthAvg } from 'h3-js'
 
 // The four resolutions, coarsest first.
 export const RESOLUTIONS = [4, 5, 6, 7]

@@ -1,11 +1,12 @@
+// What it does: Links to GBIF's search, to see the records behind a number.
+// Where you see it: Species card, hexagon panel and area panel.
+// Used by: AreaPanel.jsx, HexagonPanel.jsx, SpeciesCard.jsx
+
 import { cellToBoundary } from 'h3-js'
 
 // BC's boundary, the polygon our GBIF download used, read as plain text
 // exactly as it is in the file (see geo/README.md for where it comes from).
 import BC_BOUNDARY_WKT from './geo/bc_boundary_gbif.wkt?raw'
-
-// Links to GBIF's own occurrence search, so a visitor can see the records
-// behind a number on the site.
 
 // GBIF's occurrence search page.
 export const GBIF_OCCURRENCE_SEARCH = 'https://www.gbif.org/occurrence/search'

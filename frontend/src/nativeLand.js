@@ -1,3 +1,8 @@
+// What it does: The Native Land territories layer: loading, look, labels.
+// Where you see it: Species map: the "Indigenous territories" switch and layer.
+// Used by: App.jsx, HexMap.jsx, TerritoryNote.jsx, route.js
+// Details: see the rules just below.
+//
 // The "Indigenous territories (Native Land)" layer on the species map: the
 // territories Native Land Digital (native-land.ca) maps in and around BC,
 // drawn as outlines with their names.
@@ -8,9 +13,10 @@
 //     asks Native Land with the server's key, so the key is never in the
 //     website (see backend/api/native_land.py).
 //   - Native Land's terms forbid storing their data and altering the
-//     boundaries. The page asks for it only when the switch is turned on,
-//     at most once per page load, and keeps it in memory only (never in the
-//     browser's storage); the outlines and names are drawn exactly as sent.
+//     boundaries. The page asks for it once per page load, when the switch
+//     is first turned on or a panel's territory note first needs it (see
+//     loadTerritories), and keeps it in memory only (never in the browser's
+//     storage); the outlines and names are drawn exactly as sent.
 //   - The layer can be seen but not clicked: like the reserves, it is drawn
 //     with MapLibre's own layers, which deck.gl never picks and the map
 //     gives no click or hover handlers, so a click reaches the hexagon under

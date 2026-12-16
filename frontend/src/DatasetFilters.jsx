@@ -1,3 +1,8 @@
+// What it does: The sort menu, the Filters button and the Filters panel.
+// Where you see it: Datasets page, the row under the search box.
+// Used by: DatasetsPage.jsx
+// Details: see the comments above FilterPanel and SortAndFilters.
+
 import { useEffect, useRef, useState } from 'react'
 
 import { MIN_SEARCH_CHARACTERS, searchableLength } from './api'

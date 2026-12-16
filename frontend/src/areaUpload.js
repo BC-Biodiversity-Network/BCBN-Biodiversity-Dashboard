@@ -1,3 +1,8 @@
+// What it does: Reads a GeoJSON file chosen in the Upload tab, and checks it.
+// Where you see it: The Upload tab of the "Create an area of interest" panel.
+// Used by: AreaOfInterest.jsx
+// Details: see the comment just below.
+//
 // A GeoJSON file loaded in the "Create an area of interest" panel's Upload
 // tab (Evan asked for file upload on 2026-11-10; GeoJSON only for now).
 //

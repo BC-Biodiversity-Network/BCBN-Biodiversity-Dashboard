@@ -1,5 +1,7 @@
-/* The look of the whole website (layout, colours, text, buttons, panels),
-   all in this one file.
+/* What it does: The look of the whole website, all in this one file.
+   Where you see it: Every page (layout, colours, text, buttons, panels).
+   Used by: main.jsx
+   Details: its sections and their order are described just below.
 
    The sections come roughly in the order the parts of the site were built,
    not page by page:

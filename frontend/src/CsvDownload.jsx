@@ -1,3 +1,8 @@
+// What it does: The "Download CSV" button: a link to the API's export.
+// Where you see it: Under the Datasets list and every species list.
+// Used by: AreaPanel.jsx, DatasetsPage.jsx, HexagonPanel.jsx, RankCard.jsx
+// Details: see the comment just below.
+//
 // The "Download CSV" button of a list: the Datasets list, and the species
 // lists of a rank card, a hexagon's panel and an area's panel. How to read
 // the file is not repeated here: its own 4th line says it.

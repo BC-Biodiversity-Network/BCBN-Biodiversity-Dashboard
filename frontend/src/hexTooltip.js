@@ -1,3 +1,8 @@
+// What it does: The little box shown when the pointer is over a hexagon.
+// Where you see it: Species map, on hover.
+// Used by: HexMap.jsx
+// Details: see the comment just below.
+//
 // The little box that appears when the pointer is over a hexagon. Which of
 // the two boxes below is shown is chosen in HexMap.jsx (tooltipFor): the
 // second on a single species' map, the first on every other map.

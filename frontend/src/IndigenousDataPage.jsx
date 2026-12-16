@@ -1,13 +1,19 @@
+// What it does: The Indigenous data sovereignty page and its text.
+// Where you see it: The "Indigenous data sovereignty" tab in the top bar.
+// Used by: Site.jsx
+// Details: see the comment just below (how to change the text).
+//
 // THE TEXT OF THE INDIGENOUS DATA SOVEREIGNTY PAGE LIVES IN THIS FILE.
 // To change the wording, edit the heading and the three paragraphs below:
 // the first paragraph is TERRITORY_TEXT; the second and third are written
 // out inside IndigenousDataPage, around their links. The test in
-// frontend/tests/reserves.test.jsx checks the text word for word, so update it too.
+// frontend/tests/reserves.test.jsx checks the text word for word, so update
+// it too.
 //
 // The page (?view=indigenous) is linked from the top bar, from the home
-// page and from the reserve reminder in the hexagon and area panels. Its text is Evan's
-// (added 2026-12-08), shown word for word. Evan asked on Dec 15, 2026 to
-// remove the line that said the page was a draft.
+// page and from the reserve reminder in the hexagon and area panels. Its
+// text is Evan's (added 2026-12-08), shown word for word. Evan asked on
+// Dec 15, 2026 to remove the line that said the page was a draft.
 
 // The Native Land map of traditional territories, linked in the second
 // paragraph, and BCBN's email address, linked in the third.

@@ -1,3 +1,8 @@
+// What it does: The footer text of the species map and the home page.
+// Where you see it: Bottom of the species map and of the home page.
+// Used by: App.jsx, HomePage.jsx
+// Details: see the comment above SiteFooter below.
+
 import CollapsibleFooter from './CollapsibleFooter'
 import OglBcStatement from './OglBcStatement'
 import { NATIVE_LAND_DIGITAL_URL, OGL_CANADA_URL, RESERVES_DATASET_URL } from './sources'

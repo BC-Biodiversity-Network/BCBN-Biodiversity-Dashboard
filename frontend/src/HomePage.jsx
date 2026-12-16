@@ -1,8 +1,14 @@
+// What it does: The home page: picture of BC, title and links to each page.
+// Where you see it: The site's address with nothing after it.
+// Used by: Site.jsx
+// Details: see the comment above HomePage below.
+
 import { useId } from 'react'
 
 // The picture: BC as hexagons, all the same colour (a logo, not data), a
-// static SVG made by tools/make_bc_hexagons_svg.mjs. "?raw" puts the SVG's text into the page's
-// own code, so it shows at once, with nothing more to load.
+// static SVG made by tools/make_bc_hexagons_svg.mjs. "?raw" puts the SVG's
+// text into the page's own code, so it shows at once, with nothing more to
+// load.
 import bcHexagons from './bc-hexagons.svg?raw'
 import { InPageLink } from './HexagonPanel'
 import {

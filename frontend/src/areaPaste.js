@@ -1,3 +1,8 @@
+// What it does: Reads shapes pasted as WKT or GeoJSON, and checks them.
+// Where you see it: The Paste tab of the "Create an area of interest" panel.
+// Used by: App.jsx, AreaOfInterest.jsx, areaUpload.js
+// Details: see the comment just below.
+//
 // Shapes pasted into the "Create an area of interest" panel's Paste tab:
 // WKT (POLYGON, MULTIPOLYGON) or GeoJSON (Polygon, MultiPolygon, a Feature
 // with one of these, or a FeatureCollection of them), longitude then

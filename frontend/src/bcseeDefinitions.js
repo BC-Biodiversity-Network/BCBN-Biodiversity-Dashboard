@@ -1,3 +1,8 @@
+// What it does: What each BCSEE status means, in BCSEE's own words.
+// Where you see it: Species card, when a status chip is hovered or tapped.
+// Used by: SpeciesCard.jsx
+// Details: see the comment just below.
+//
 // What each BCSEE "B.C. List" value means, shown when a status chip on the
 // species card is hovered, focused or tapped.
 //

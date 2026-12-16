@@ -1,3 +1,8 @@
+// What it does: The top bar, and which page to show for the address.
+// Where you see it: The bar along the top of every page.
+// Used by: main.jsx
+// Details: see the comment above Site at the bottom.
+
 import App from './App'
 import DatasetsPage from './DatasetsPage'
 import HomePage from './HomePage'

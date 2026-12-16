@@ -1,3 +1,8 @@
+// What it does: The maps' colour scales, and which colour a number gets.
+// Where you see it: Species map: the hexagons' colours and the legend.
+// Used by: HexMap.jsx, Legend.jsx
+// Details: see the comment just below.
+//
 // The colour scales of the three maps: the overview coloured by species, the
 // overview coloured by records, and the map of one species' records.
 //

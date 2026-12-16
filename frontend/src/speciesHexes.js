@@ -1,3 +1,8 @@
+// What it does: Gets the species, rank and year-range maps from the API.
+// Where you see it: Not visible; the hexagons of those maps.
+// Used by: HexMap.jsx
+// Details: see the comment just below.
+//
 // Gets from the API the hexagons the map draws whenever they are not the
 // overview files loaded when the page opens (see loadHexData.js): a single
 // species' map, a rank's map (a genus, family and so on), and the overview

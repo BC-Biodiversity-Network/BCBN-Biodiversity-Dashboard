@@ -1,3 +1,8 @@
+// What it does: Short notes on what kind of data each part shows.
+// Where you see it: Under the map legend, and on the Datasets page.
+// Used by: DatasetsPage.jsx, Legend.jsx
+// Details: see the comment just below.
+//
 // Short notes that say what kind of data each part of the site shows: the
 // maps show records (not species ranges), and the Datasets page lists
 // datasets (not records). Each note is kept here, in one place, so the

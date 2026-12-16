@@ -1,3 +1,8 @@
+// What it does: The panel for a clicked hexagon, plus parts others borrow.
+// Where you see it: Species map, right side, after a hexagon is clicked.
+// Used by: App.jsx, AreaPanel.jsx, HomePage.jsx, RankCard.jsx, SpeciesCard.jsx
+// Details: see just below, and above HexagonPanel at the bottom.
+//
 // The panel for one clicked hexagon (HexagonPanel, at the bottom of this
 // file). This file also holds small parts that other files borrow: the
 // in-page link (HomePage.jsx, RankCard.jsx, AreaPanel.jsx), the species row

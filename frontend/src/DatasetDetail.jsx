@@ -1,3 +1,8 @@
+// What it does: One dataset in full: title, links, abstract, details.
+// Where you see it: Datasets page, once a dataset in the list is opened.
+// Used by: DatasetsPage.jsx
+// Details: see the comment above DatasetDetail at the bottom.
+
 import { Fragment, useState } from 'react'
 
 import {

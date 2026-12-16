@@ -1,3 +1,7 @@
+// What it does: The name filter, order menu and status filter of a list.
+// Where you see it: Rank card, hexagon panel and area panel species lists.
+// Used by: AreaPanel.jsx, HexagonPanel.jsx, RankCard.jsx
+
 import { useEffect, useState } from 'react'
 
 import { MIN_SEARCH_CHARACTERS, searchableLength } from './api'
@@ -5,9 +9,9 @@ import Paging from './PageButtons'
 import { LIST_STATUSES } from './route'
 
 // The controls of a species list, on a rank card, in a hexagon's panel and
-// in an area's panel, which all work the same way: the API filters, sorts and counts (see
-// backend/api/species_list.py), and the options live in the address (see
-// readList in route.js), so a filtered list can be shared.
+// in an area's panel, which all work the same way: the API filters, sorts
+// and counts (see backend/api/species_list.py), and the options live in the
+// address (see readList in route.js), so a filtered list can be shared.
 
 // How long to wait after the last key press in the filter box before
 // filtering, in milliseconds (the same as the search box).

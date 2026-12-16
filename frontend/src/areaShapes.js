@@ -1,3 +1,9 @@
+// What it does: Areas of several shapes: how they are written and checked.
+// Where you see it: Not visible; its messages show in the area panel.
+// Used by: App.jsx, AreaOfInterest.jsx, AreaPanel.jsx, api.js, areaLayers.js,
+//   areaPaste.js, areaPolygon.js, areaSize.js, areaUpload.js, route.js
+// Details: see the comment just below.
+//
 // An area made of several shapes, on the front end: the shapes themselves,
 // the area text that carries them in the page's address and to the API,
 // every check the API makes (with the API's own messages), their sizes and

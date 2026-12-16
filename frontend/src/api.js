@@ -1,3 +1,10 @@
+// What it does: Every request the website makes to its own API, in one place.
+// Where you see it: Not visible; it fetches the data the pages show.
+// Used by: App.jsx, AreaPanel.jsx, DatasetFilters.jsx, DatasetsFooter.jsx,
+//   DatasetsPage.jsx, HexagonPanel.jsx, RankCard.jsx, SearchBox.jsx,
+//   SpeciesCard.jsx, SpeciesListControls.jsx, nativeLand.js, speciesHexes.js
+// Details: see the comment just below.
+//
 // Everything the front end needs to talk to the species API (backend/api/).
 //
 // The API's address is set here, and only here. By default it is "/api" on the

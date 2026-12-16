@@ -1,3 +1,8 @@
+// What it does: The card for a rank (genus, family...): totals and species.
+// Where you see it: Species map, right side, after a rank is opened.
+// Used by: App.jsx, SpeciesCard.jsx
+// Details: see the comment above RankCard below.
+
 import { useEffect, useState } from 'react'
 
 import { fetchRank, rankExportUrl } from './api'

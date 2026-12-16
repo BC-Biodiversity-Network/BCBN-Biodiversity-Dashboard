@@ -1,3 +1,8 @@
+// What it does: The "Create an area of interest" button and its panel of tabs.
+// Where you see it: Species map, top left, with the map's other controls.
+// Used by: HexMap.jsx
+// Details: see below the imports, and above AreaOfInterest.
+
 import { useEffect, useRef, useState } from 'react'
 
 import { PASTE_EXAMPLE, PASTE_HELP } from './areaPaste'
@@ -10,13 +15,13 @@ import { UPLOAD_ACCEPT, UPLOAD_HELP, readUploadedFile, uploadedAreaText } from '
 // map's other controls at the top left (as in Lucia's approved mockup,
 // Results/Claude outputs/area_of_interest_mockup.html). The panel lists the
 // area's shapes (one shape on its own, several each with an x that
-// removes it), and has tabs for the ways
-// to make the area: "Draw" with "Box" and "Polygon" (see areaPolygon.js) and
-// "Paste" (WKT or GeoJSON, see areaPaste.js) and "Upload" (a GeoJSON file,
-// see areaUpload.js), then "Previous area" (back to the
-// area before the last change) and "Clear area" (removes it all). The area is one
-// shape at a time (Evan, 2026-11-18): a new box, polygon or paste replaces
-// the current area; one paste may still give several polygons at once.
+// removes it), and has tabs for the ways to make the area: "Draw" with
+// "Box" and "Polygon" (see areaPolygon.js), "Paste" (WKT or GeoJSON, see
+// areaPaste.js) and "Upload" (a GeoJSON file, see areaUpload.js), then
+// "Previous area" (back to the area before the last change) and "Clear
+// area" (removes it all). The area is one shape at a time (Evan,
+// 2026-11-18): a new box, polygon or paste replaces the current area; one
+// paste may still give several polygons at once.
 
 // The tooltip of "Previous area" while it is greyed out: going back would
 // bring back no earlier area that is not empty.

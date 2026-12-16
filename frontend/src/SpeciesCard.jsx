@@ -1,3 +1,8 @@
+// What it does: The species card: names, statuses, records, links, sources.
+// Where you see it: Species map, right side, after a species is picked.
+// Used by: App.jsx
+// Details: see the comment above SpeciesCard below.
+
 import { Fragment, useEffect, useState } from 'react'
 
 import { fetchSpecies } from './api'

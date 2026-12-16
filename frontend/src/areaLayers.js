@@ -1,12 +1,18 @@
+// What it does: How the map shows an area: locked size, fading, outlines.
+// Where you see it: Species map, while an area of interest is shown.
+// Used by: HexMap.jsx
+// Details: see the comment just below.
+//
 // How the map shows an area of interest, kept apart from HexMap.jsx so the
 // map itself changes little.
 //
 // An area has its own hexagon size (Auto or picked, see areaSize.js). While
 // an area has at least one shape, on every map (the overview, a rank's and a
-// single species'), the whole map is locked to that size at every zoom (lockedResolution), so
-// every map hexagon is either one of the area's or not: the area's keep
-// their colours, the rest are faded (selectionTest in area.js), and
-// hexagons with no records are not drawn, so the basemap shows through.
+// single species'), the whole map is locked to that size at every zoom
+// (lockedResolution), so every map hexagon is either one of the area's or
+// not: the area's keep their colours, the rest are faded (selectionTest in
+// area.js), and hexagons with no records are not drawn, so the basemap
+// shows through.
 // "Clear area" unlocks it, and the size follows the zoom again.
 //
 // Order on the map, bottom to top: the map's hexagons (deck.gl layers just

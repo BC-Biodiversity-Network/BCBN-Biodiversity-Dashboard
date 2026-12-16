@@ -1,3 +1,8 @@
+// What it does: The Datasets page: search, filters, list, details and map.
+// Where you see it: The "Datasets" tab in the top bar.
+// Used by: Site.jsx
+// Details: see the comment above DatasetsPage at the bottom.
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { MIN_SEARCH_CHARACTERS, datasetsExportUrl, fetchDataset, fetchDatasets, searchWords, searchableLength } from './api'

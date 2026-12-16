@@ -1,3 +1,8 @@
+// What it does: The First Nations reserves layer, switch and panel note.
+// Where you see it: Species map: reserve outlines; a note in the panels.
+// Used by: HexMap.jsx, HexagonPanel.jsx, nativeLand.js, route.js
+// Details: see the comment just below.
+//
 // First Nations reserves on the species map: the outline layer, its on/off
 // switch, and the reminder in the hexagon and area panels.
 //

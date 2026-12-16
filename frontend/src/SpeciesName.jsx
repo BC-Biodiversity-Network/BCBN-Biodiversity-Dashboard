@@ -1,5 +1,6 @@
-// A species' name on the site: its English name from BCSEE with the
-// scientific name in brackets and italics, or the scientific name alone.
+// What it does: Writes a species' name: English (scientific), or scientific.
+// Where you see it: Datasets page, wherever a species is named.
+// Used by: DatasetDetail.jsx, DatasetsPage.jsx
 // species is { col_name, english_name } as the API sends it.
 export default function SpeciesName({ species }) {
   return species.english_name

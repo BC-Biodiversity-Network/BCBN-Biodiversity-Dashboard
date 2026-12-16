@@ -1,3 +1,8 @@
+// What it does: Loads the four overview hexagon files.
+// Where you see it: Not visible; the first hexagons the species map shows.
+// Used by: App.jsx
+// Details: see just below, and above loadHexData.
+//
 // Loads the overview hexagon files: the four files, one per hexagon size,
 // that the species map shows when it opens with no species, rank or year
 // range chosen. They are fetched from the website itself (public/data/),

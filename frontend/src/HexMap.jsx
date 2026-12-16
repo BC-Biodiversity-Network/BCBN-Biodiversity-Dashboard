@@ -17,6 +17,7 @@ import { BORDER_LAYERS } from './borders'
 import { drawingFeatures, useAreaPolygon } from './areaPolygon'
 import { COLOUR_SCHEMES, HEXAGON_OUTLINE, OVERVIEW_SCHEMES, hexagonColour, outlineOpacity } from './colours'
 import { getSpeciesTooltip, getTooltip } from './hexTooltip'
+import { OUTSIDE_BC, OUTSIDE_BC_FADE_COLOUR, OUTSIDE_BC_FADE_OPACITY } from './bcOutline'
 import InfoTip from './InfoTip'
 import Legend from './Legend'
 import {
@@ -491,6 +492,14 @@ function ReserveLayers({ outlines, labels, shown }) {
 // Native Land Digital's credit, which MapLibre adds to the map's corner only
 // while one of these layers is visible, so it is there exactly while the
 // layer is on.
+//
+// Last, above the lines and names, a white veil (OUTSIDE_BC_FADE_OPACITY)
+// over everything outside BC's outline (OUTSIDE_BC in bcOutline.js), shown
+// only with the layer, so the parts of territories outside BC stay visible
+// but faded (Evan's decision, Dec 15, 2026). Nothing is cut: the lines run
+// on under the veil. Inside BC it covers nothing; with the layer off it is
+// hidden and the map is as before. It is under the reserves and the area's
+// outline, and, like the rest, takes no clicks.
 function TerritoryLayers({ outlines, labels, shown }) {
   const visibility = shown ? 'visible' : 'none'
   return (
@@ -514,6 +523,10 @@ function TerritoryLayers({ outlines, labels, shown }) {
           paint={{
             'text-color': TERRITORY_STYLE.text, 'text-halo-color': TERRITORY_STYLE.textHalo, 'text-halo-width': 1.5,
           }} />
+      </Source>
+      <Source id="outside-bc-fade" type="geojson" data={OUTSIDE_BC}>
+        <Layer id="outside-bc-fade" type="fill" layout={{ visibility }}
+          paint={{ 'fill-color': OUTSIDE_BC_FADE_COLOUR, 'fill-opacity': OUTSIDE_BC_FADE_OPACITY }} />
       </Source>
     </>
   )

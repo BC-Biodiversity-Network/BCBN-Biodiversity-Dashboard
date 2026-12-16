@@ -1952,6 +1952,26 @@ official or legal boundaries. So:
   Native Land layer…" shows while they load. If that fails, the map says
   "The Native Land layer could not be loaded." and the switch goes back
   off; switching it on again tries again.
+- Only the territories that touch BC are drawn, and the map outside BC is
+  faded while the layer is on (Evan's decision, Slack, Dec 15, 2026: the
+  box around BC brings in about 140 territories, many reaching far into
+  Alberta, Saskatchewan, Alaska and the US). The page keeps a territory
+  only if its shape overlaps or touches BC's outline
+  (`territoriesTouchingBc` in `frontend/src/nativeLand.js`), and keeps it
+  whole, exactly as Native Land sent it; one that does not touch BC is
+  dropped whole. No territory is cut or changed, as Native Land's Data
+  Sovereignty Treaty says not to "Modify or alter Indigenous land
+  boundaries". BC's outline is `frontend/src/geo/bc_boundary_gbif.wkt`, the
+  polygon the GBIF download used, so the area the hexagons' records come
+  from. The test is plain code in `frontend/src/bcOutline.js` (edges
+  crossing, or one shape inside the other), since neither the API nor the
+  front end has a geometry package that can do it; it is done in the
+  browser, where the outline already is, so the API still passes Native
+  Land's answer on unchanged. The fade is a white fill at opacity 0.6
+  (`OUTSIDE_BC_FADE_OPACITY`) over the whole map with BC cut out as a
+  hole, above the territory lines and names and under the reserves and the
+  area's outline; lines outside BC stay visible under it. With the layer
+  off it is hidden and the map is as before.
 - The outlines are a thin dashed dark green line (`#1b7837`), no fill, one
   colour for all rather than Native Land's own colours, which would clash
   with the hexagons. By CIEDE2000 the green is 46.3 from the closest step of
@@ -2350,8 +2370,8 @@ the box being dragged, beside them). It is a MapLibre line layer, added
 again whenever the area changes so it stays above the hexagons (bottom to
 top: the basemap's own layers, the map's hexagons, which deck.gl draws just
 under the basemap's place names, the place names, the country, province and
-state borders, the Native Land territory outlines and names, the reserve
-outlines and names, the area's shapes and a
+state borders, the Native Land territory outlines and names, the white
+fade outside BC (only with that layer), the reserve outlines and names, the area's shapes and a
 polygon being drawn, and on top the open hexagon's outline, which deck.gl
 puts back on top each time it updates). A shared link fits the shapes in view
 (`shapesBounds`).

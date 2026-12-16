@@ -56,12 +56,16 @@ vi.mock('@deck.gl/geo-layers', () => ({
 }))
 
 // Imported after the stand-ins above, which vitest puts in place first.
+import {
+  BC_BOUNDS, BC_RING, OUTSIDE_BC, OUTSIDE_BC_FADE_OPACITY, geometryTouchesBc, pointInRing,
+} from './bcOutline'
 import DatasetsFooter from './DatasetsFooter'
 import HexMap from './HexMap'
 import {
   NATIVE_LAND_ATTRIBUTION, NATIVE_LAND_NOTE, NO_TERRITORIES, TERRITORIES_FAILED_MESSAGE,
   TERRITORIES_LOADING_MESSAGE, TERRITORIES_SHOWN_BY_DEFAULT, TERRITORY_LABEL_MIN_ZOOM, TERRITORY_STYLE,
-  forgetTerritories, loadTerritories, territoryCollection, territoryLabelPoints, territoryName,
+  forgetTerritories, loadTerritories, territoriesTouchingBc, territoryCollection, territoryLabelPoints,
+  territoryName,
 } from './nativeLand'
 import { mapSearch, readTerritoriesShown, withReserves, withTerritories, withYears } from './route'
 import SiteFooter from './SiteFooter'
@@ -230,7 +234,8 @@ describe('the Native Land layer', () => {
   it('sits above the borders and under the reserves and the area outline', () => {
     show({ territories: TERRITORIES, territoriesShown: true, reserves: RESERVES, reservesShown: true })
     const ids = Object.keys(mapState.mapLayers)
-    const borders = ids.filter((id) => !id.startsWith('native-land') && !id.startsWith('reserves'))
+    const borders = ids.filter((id) => !id.startsWith('native-land') && !id.startsWith('reserves')
+      && id !== 'outside-bc-fade')
     expect(ids.indexOf('native-land-line')).toBeGreaterThan(Math.max(...borders.map((id) => ids.indexOf(id))))
     expect(ids.indexOf('native-land-label')).toBeLessThan(ids.indexOf('reserves-fill'))
   })
@@ -283,7 +288,11 @@ describe('loading the territories', () => {
     const second = await loadTerritories(fetcher)
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(second).toBe(first)
-    expect(first.features).toBe(ANSWER)
+    // The territories that touch BC, as the very objects of the answer (the
+    // one with no shape is dropped).
+    expect(first.features).toEqual([ANSWER[0], ANSWER[1]])
+    expect(first.features[0]).toBe(ANSWER[0])
+    expect(first.features[1]).toBe(ANSWER[1])
     expect(setItem).not.toHaveBeenCalled()
     setItem.mockRestore()
   })
@@ -296,7 +305,7 @@ describe('loading the territories', () => {
     const notMapData = vi.fn(async () => ({ error: 'x' }))
     await expect(loadTerritories(notMapData)).rejects.toThrow('not map data')
     const working = vi.fn(async () => ANSWER)
-    await expect(loadTerritories(working)).resolves.toEqual(TERRITORIES)
+    await expect(loadTerritories(working)).resolves.toEqual(territoriesTouchingBc(TERRITORIES))
   })
 
   it('asks our own API, never native-land.ca, so no key is in the page', async () => {
@@ -350,5 +359,157 @@ describe('the credits', () => {
   it('the Datasets page\'s footer does not mention Native Land', () => {
     render(<DatasetsFooter />)
     expect(screen.getByRole('contentinfo').textContent).not.toMatch(/Native Land/i)
+  })
+})
+
+// A square Polygon feature, half a degree a side, with its south-west corner
+// at [lng, lat], and made-up properties in Native Land's shape.
+function squareTerritory(name, lng, lat) {
+  return {
+    type: 'Feature',
+    properties: { Name: name, ID: 7, Slug: name.toLowerCase(), description: 'https://native-land.ca/x', color: '#ABCDEF' },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[[lng, lat], [lng + 0.5, lat], [lng + 0.5, lat + 0.5], [lng, lat + 0.5], [lng, lat]]],
+    },
+  }
+}
+
+// The answer as text, to show nothing in it was changed.
+function asText(value) {
+  return JSON.stringify(value)
+}
+
+describe('only the territories that touch BC (Evan, Dec 15, 2026)', () => {
+  // Inside BC: around Williams Lake.
+  const inside = squareTerritory('Inside', -122.4, 51.9)
+  // Across the Alberta border: from Kootenay Lake, BC (-117) to Lethbridge,
+  // Alberta (-112.8), a long box, with a hole in Alberta.
+  const crossing = {
+    type: 'Feature',
+    properties: { Name: 'Crossing', ID: 8, Slug: 'crossing', description: 'https://native-land.ca/y', color: '#123456' },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [[-117, 49.5], [-112.8, 49.5], [-112.8, 50.5], [-117, 50.5], [-117, 49.5]],
+        [[-113.5, 49.8], [-113.5, 50.2], [-113.2, 50.2], [-113.2, 49.8], [-113.5, 49.8]],
+      ],
+    },
+  }
+  // Wholly outside BC: around Edmonton, Alberta, and around Seattle.
+  const edmonton = squareTerritory('Edmonton', -113.7, 53.3)
+  const seattle = squareTerritory('Seattle', -122.6, 47.4)
+  // A MultiPolygon with one part in Saskatchewan and one in BC (Prince
+  // George): kept, both parts, as it touches BC.
+  const twoParts = {
+    type: 'Feature',
+    properties: { Name: 'Two parts' },
+    geometry: {
+      type: 'MultiPolygon',
+      coordinates: [
+        [[[-106, 52], [-105.5, 52], [-105.5, 52.5], [-106, 52]]],
+        [[[-122.9, 53.8], [-122.6, 53.8], [-122.6, 54], [-122.9, 53.8]]],
+      ],
+    },
+  }
+  // A territory so large that BC lies wholly inside it, crossing no edge.
+  const aroundBc = squareTerritory('Around BC', -150, 40)
+  aroundBc.geometry.coordinates = [[[-150, 40], [-100, 40], [-100, 70], [-150, 70], [-150, 40]]]
+
+  it('keeps a territory inside BC', () => {
+    expect(geometryTouchesBc(inside.geometry)).toBe(true)
+  })
+
+  it('keeps a territory crossing the border, exactly as sent', () => {
+    const answer = [crossing]
+    const before = asText(answer)
+    const kept = territoriesTouchingBc(territoryCollection(answer))
+    expect(kept.features).toEqual([crossing])
+    // The very same object, with the same coordinates (Alberta part and
+    // hole included) and properties: nothing cut or changed.
+    expect(kept.features[0]).toBe(crossing)
+    expect(asText(answer)).toBe(before)
+    expect(kept.features[0].geometry.coordinates[0][1]).toEqual([-112.8, 49.5])
+    expect(kept.features[0].geometry.coordinates[1]).toHaveLength(5)
+  })
+
+  it('drops a territory wholly outside BC', () => {
+    expect(geometryTouchesBc(edmonton.geometry)).toBe(false)
+    expect(geometryTouchesBc(seattle.geometry)).toBe(false)
+  })
+
+  it('keeps a MultiPolygon with any part in BC, all its parts, and one around BC', () => {
+    expect(geometryTouchesBc(twoParts.geometry)).toBe(true)
+    expect(geometryTouchesBc(aroundBc.geometry)).toBe(true)
+    const kept = territoriesTouchingBc(territoryCollection([twoParts]))
+    expect(kept.features[0].geometry.coordinates).toHaveLength(2)
+  })
+
+  it('filters a mixed answer in order, keeping the kept ones untouched', () => {
+    const answer = [edmonton, inside, seattle, crossing, { type: 'Feature', properties: { Name: 'No shape' }, geometry: null }]
+    const before = asText(answer)
+    const kept = territoriesTouchingBc(territoryCollection(answer))
+    expect(kept.type).toBe('FeatureCollection')
+    expect(kept.features.map((feature) => feature.properties.Name)).toEqual(['Inside', 'Crossing'])
+    expect(kept.features[0]).toBe(inside)
+    expect(kept.features[1]).toBe(crossing)
+    expect(asText(answer)).toBe(before)
+  })
+
+  it('is applied when the territories load', async () => {
+    const collection = await loadTerritories(async () => [edmonton, inside, crossing, seattle])
+    expect(collection.features).toEqual([inside, crossing])
+  })
+
+  it('uses the GBIF download\'s BC outline: one closed ring of 266 points around BC', () => {
+    expect(BC_RING).toHaveLength(266)
+    expect(BC_RING[0]).toEqual(BC_RING[BC_RING.length - 1])
+    const [west, south, east, north] = BC_BOUNDS
+    expect(west).toBeCloseTo(-139.13, 2)
+    expect(east).toBeCloseTo(-114.02, 2)
+    expect(south).toBeCloseTo(48.21, 2)
+    expect(north).toBeCloseTo(60.02, 2)
+    expect(pointInRing([-123.1, 49.3], BC_RING)).toBe(true) // Vancouver
+    expect(pointInRing([-132, 53.3], BC_RING)).toBe(true) // Haida Gwaii
+    expect(pointInRing([-113.5, 53.5], BC_RING)).toBe(false) // Edmonton
+  })
+})
+
+describe('the fade outside BC', () => {
+  it('is a white veil at 0.6 over the whole map with BC cut out, above the territory lines', () => {
+    show({ territories: TERRITORIES, territoriesShown: true })
+    expect(OUTSIDE_BC_FADE_OPACITY).toBe(0.6)
+    const fade = mapState.mapLayers['outside-bc-fade']
+    expect(fade.type).toBe('fill')
+    expect(fade.paint['fill-color']).toBe('#ffffff')
+    expect(fade.paint['fill-opacity']).toBe(0.6)
+    expect(fade.layout.visibility).toBe('visible')
+    expect(mapState.sources['outside-bc-fade'].data).toBe(OUTSIDE_BC)
+    const ids = Object.keys(mapState.mapLayers)
+    expect(ids.indexOf('outside-bc-fade')).toBeGreaterThan(ids.indexOf('native-land-line'))
+    expect(ids.indexOf('outside-bc-fade')).toBeGreaterThan(ids.indexOf('native-land-label'))
+    expect(ids.indexOf('outside-bc-fade')).toBeLessThan(ids.indexOf('reserves-fill'))
+    // No handlers: clicks go through it.
+    expect(Object.keys(fade).filter((name) => name.startsWith('on'))).toEqual([])
+  })
+
+  it('has BC as a hole, written the opposite way round to the outer rectangle', () => {
+    const [outer, hole] = OUTSIDE_BC.geometry.coordinates
+    const signedArea = (ring) => ring.slice(0, -1)
+      .reduce((sum, [x0, y0], i) => sum + x0 * ring[i + 1][1] - ring[i + 1][0] * y0, 0)
+    expect(signedArea(outer)).toBeGreaterThan(0)
+    expect(signedArea(hole)).toBeLessThan(0)
+    expect([...hole].reverse()).toEqual(BC_RING)
+  })
+
+  it('is hidden while the layer is off, and before the territories arrive', () => {
+    show({ territories: TERRITORIES, territoriesShown: false })
+    expect(mapState.mapLayers['outside-bc-fade'].layout.visibility).toBe('none')
+    cleanup()
+    show({ territories: null, territoriesShown: true })
+    expect(mapState.mapLayers['outside-bc-fade'].layout.visibility).toBe('none')
+    cleanup()
+    show({})
+    expect(mapState.mapLayers['outside-bc-fade'].layout.visibility).toBe('none')
   })
 })

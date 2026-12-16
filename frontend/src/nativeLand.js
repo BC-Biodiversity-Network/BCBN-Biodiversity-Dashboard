@@ -22,8 +22,14 @@
 //     communities are the rightful stewards of their data.
 //   - It is in no CSV, not in the reserve reminder and not on the Datasets
 //     page.
+//   - Only the territories that touch BC are drawn, each whole, and the map
+//     outside BC is faded while the layer is on (Evan's decision, Dec 15,
+//     2026; see territoriesTouchingBc and bcOutline.js). No territory is cut
+//     or changed: Native Land's Data Sovereignty Treaty says not to "Modify
+//     or alter Indigenous land boundaries".
 
 import { fetchNativeLandTerritories } from './api'
+import { geometryTouchesBc } from './bcOutline'
 import { labelPointOfRing } from './reserves'
 import { NATIVE_LAND_DIGITAL_URL } from './sources'
 
@@ -139,6 +145,22 @@ export function territoryLabelPoints(collection) {
   return { type: 'FeatureCollection', features }
 }
 
+// The territories to draw: only those whose shape overlaps or touches BC's
+// outline (bcOutline.js), each kept exactly as Native Land sent it (the
+// same feature object: same coordinates, same properties). Evan's decision
+// (Slack, Dec 15, 2026): drop the territories that do not touch BC at all,
+// as their lines ran far into Alberta, Saskatchewan, Alaska and the US and
+// made the map busy. A territory is kept or dropped whole, never cut to
+// BC's edge: Native Land's Data Sovereignty Treaty says not to "Modify or
+// alter Indigenous land boundaries". A feature with no polygon is dropped,
+// as there is nothing of it to draw. Done here, in the browser, because
+// the outline is already in the front end (the fade needs it too), the API
+// has no geometry package, and the API then keeps passing Native Land's
+// answer on byte for byte.
+export function territoriesTouchingBc(collection) {
+  return { ...collection, features: collection.features.filter((feature) => geometryTouchesBc(feature?.geometry)) }
+}
+
 // The territories once asked for: a promise of their FeatureCollection, kept
 // in memory for the rest of the page load so turning the switch off and on
 // again, or moving between maps, asks only once. Forgotten after a failure,
@@ -146,7 +168,8 @@ export function territoryLabelPoints(collection) {
 let territoriesRequest = null
 
 // Gets the territories from our API, once per page load (see
-// territoriesRequest), and resolves to their FeatureCollection. Rejects
+// territoriesRequest), and resolves to the FeatureCollection of those that
+// touch BC (territoriesTouchingBc). Rejects
 // when the API fails or the answer is not map data. fetcher is only
 // replaced by the tests.
 export function loadTerritories(fetcher = fetchNativeLandTerritories) {
@@ -156,7 +179,7 @@ export function loadTerritories(fetcher = fetchNativeLandTerritories) {
       if (!collection) {
         throw new Error('The Native Land answer was not map data.')
       }
-      return collection
+      return territoriesTouchingBc(collection)
     })
     territoriesRequest.catch(() => {
       territoriesRequest = null

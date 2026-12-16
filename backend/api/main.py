@@ -1,5 +1,11 @@
 """
-main.py
+What it does: Starts the API and lists every web address (request) it
+  answers.
+Where you see it: Nowhere directly; every page gets its data through it,
+  from every GET /api/... request.
+Used by: uvicorn, the program that runs the API (as api.main:app; see
+  deploy/deploy.sh), and its tests.
+Details: below.
 
 The species search API: a small FastAPI app that reads the precomputed
 species tables and the datasets (Lunaris and DataONE) with DuckDB.
@@ -37,10 +43,12 @@ Endpoints so far:
                     stored (their terms; see native_land.py). No key set
                     gives 503; Native Land slow (20 s) or failing gives 502.
                     It takes no parameters.
-    GET /api/species/{key}
+    GET /api/species/{key}?year_from=&year_to=
                     one species card (see species.py), with how many
-                    BC data datasets mention the species. An old key that
-                    was merged gives the kept key's card with
+                    BC data datasets mention the species; with a year
+                    range, its record count and first and last year count
+                    only those years (a bad range gives 400). An old key
+                    that was merged gives the kept key's card with
                     merged_from set; an unknown key gives 404.
     GET /api/search?q=&limit=&rank_limit=
                     species whose names (or key) match q, best first (see
@@ -56,7 +64,8 @@ Endpoints so far:
                     the overview map: records and distinct species per H3
                     hexagon at res (4 to 7), optionally for a year range
                     (see overview.py). A bad res or year range gives 400.
-    GET /api/hexes/{cell}?year_from=&year_to=&q=&status=&sort=&species=&offset=&limit=
+    GET /api/hexes/{cell}?year_from=&year_to=&q=&status=&sort=&species=
+                  &offset=&limit=
                     the species in one H3 hexagon (resolution 4 to 7, read
                     from the id): its records and species for a year
                     range, and one page of its species, optionally
@@ -69,7 +78,8 @@ Endpoints so far:
                     for now; see sensitive.py). A bad cell, year range,
                     filter, status or sort gives 400, an unknown species
                     404.
-    GET /api/ranks/{rank}?kingdom=&phylum=&class=&order=&family=&genus=&year_from=&year_to=&q=&status=&sort=&offset=&limit=
+    GET /api/ranks/{rank}?kingdom=&phylum=&class=&order=&family=&genus=
+                  &year_from=&year_to=&q=&status=&sort=&offset=&limit=
                     one kingdom, phylum, class, order, family or genus,
                     named by its full path (one parameter per rank down to
                     it; a rank not given is missing in the path): its
@@ -83,7 +93,7 @@ Endpoints so far:
                     range, filter, status or sort, gives 400; a path no
                     species has, 404.
     GET /api/area?area=&res=&year_from=&year_to=&q=&status=&sort=&offset=&limit=
-                  &rank=&kingdom=...&genus=
+                  &rank=&kingdom=...&genus=&species=
                     the area search: every hexagon at res (4 to 7) that
                     overlaps any of the area's shapes (area=, the area
                     text: "b:west,south,east,north" boxes and
@@ -91,23 +101,26 @@ Endpoints so far:
                     request's west=&south=&east=&north= still works as one
                     box), with the hexagon panel's totals and species list
                     for them together, each species with its GBIF search
-                    inside the shapes (see area.py). Bad area text, both
-                    area= and the edges, a shape too small (under
-                    MIN_AREA_KM2, the same at every res) or an area over
-                    MAX_AREA_HEXAGONS hexagons, a bad res, filter, status,
-                    sort or year range, or species=, gives 400; a rank no
-                    species has, 404.
+                    inside the shapes (see area.py); with species=, that
+                    species alone in the area instead of the list. Bad
+                    area text, both area= and the edges, a shape too small
+                    (under MIN_AREA_KM2, the same at every res) or an area
+                    over MAX_AREA_HEXAGONS hexagons, a bad res, filter,
+                    status, sort or year range, or species= with q,
+                    status, sort or a rank, gives 400; a rank no species
+                    has, or a species key with no card, 404.
     GET /api/ranks/{rank}/hexes?kingdom=...&genus=&res=&year_from=&year_to=
                     the rank map: the overview map restricted to the rank's
                     species (records and distinct species per hexagon at
                     res 4 to 7, for a year range), in the overview's shape.
                     /api/hexes/{cell} also takes rank= and the same path, to
                     list that rank's species in one hexagon.
-    GET /api/datasets?q=&sort=&catalogue=&final_class=&frontend_group=&year_from=
-                     &year_to=&organism=&access=&mappable=&species=&page=&page_size=
-                    datasets (Lunaris and DataONE) matching the keyword q (title,
-                    abstract, subjects) and the filters, a page at a time,
-                    in the order sort asks for, with the total and the
+    GET /api/datasets?q=&sort=&catalogue=&final_class=&frontend_group=
+                     &year_from=&year_to=&organism=&access=&mappable=&species=
+                     &page=&page_size=
+                    datasets (Lunaris and DataONE) matching the keyword q
+                    (title, abstract, subjects) and the filters, a page at
+                    a time, in the order sort asks for, with the total and the
                     counts for the filter options (see datasets.py).
                     frontend_group defaults to bc_data. species keeps
                     the datasets with a name linked to that species. A
@@ -129,18 +142,23 @@ Endpoints so far:
                     still arrives as it is.
 
     GET /api/export/datasets?q=&sort=&catalogue=&final_class=&frontend_group=
-                            &year_from=&year_to=&organism=&access=&mappable=&species=
-    GET /api/export/ranks/{rank}?kingdom=...&genus=&year_from=&year_to=&q=&status=&sort=
-    GET /api/export/hexes/{cell}?year_from=&year_to=&q=&status=&sort=&rank=&kingdom=...&genus=
-    GET /api/export/area?area=&res=&year_from=&year_to=&q=&status=&sort=&rank=&kingdom=...
+                            &year_from=&year_to=&organism=&access=&mappable=
+                            &species=
+    GET /api/export/ranks/{rank}?kingdom=...&genus=&year_from=&year_to=
+                            &q=&status=&sort=
+    GET /api/export/hexes/{cell}?year_from=&year_to=&q=&status=&sort=
+                            &rank=&kingdom=...&genus=
+    GET /api/export/area?area=&res=&year_from=&year_to=&q=&status=&sort=
+                            &rank=&kingdom=...
                     CSV downloads of the Datasets list, a rank card's species
-                    list and a hexagon's species list: every row the list
-                    keeps for the same options (no paging), in the same
-                    order, with the same 400 and 404 answers (see
-                    export.py). The hexagon download refuses species= (400).
+                    list, a hexagon's species list and an area's species
+                    list: every row the list keeps for the same options (no
+                    paging), in the same order, with the same 400 and 404
+                    answers (see export.py). The hexagon and area downloads
+                    refuse species= (400).
 
 Responses larger than 1 KB are gzipped for clients that accept it (the
-species map of the robin at res 7 is about 355 KB, about 60 KB gzipped).
+species map of the robin at res 7 is about 355 KB, about 65 KB gzipped).
 """
 
 from contextlib import asynccontextmanager
@@ -355,8 +373,9 @@ def create_app(settings=None):
                 limit: int = Query(CELL_PAGE_SIZE, ge=1, le=CELL_MAX_PAGE_SIZE)):
         """Return the species in one hexagon, a page at a time, filtered by
         name (q) and BC status (status) and in the order sort asks for, for
-        the years year_from to year_to if either is given (see cells.py). species is a species key whose records in the hexagon
-        are given on their own; rank, with the rank's path (one parameter
+        the years year_from to year_to if either is given (see cells.py).
+        species is a species key whose records in the hexagon are given on
+        their own; rank, with the rank's path (one parameter
         per rank, as for /api/ranks/{rank}), keeps that rank's species
         only."""
         given = {name: request.query_params.get(name) for name in RANKS}
@@ -447,11 +466,11 @@ def create_app(settings=None):
                  species: str | None = Query(None, max_length=50),
                  page: int = Query(1, ge=1),
                  page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)):
-        """Return one page of datasets (Lunaris and DataONE) matching q and the filters, in
-        the order sort asks for (relevance by default with q, else newest;
-        see datasets.py). catalogue, final_class, frontend_group and access
-        can each be given more than once; frontend_group defaults to
-        bc_data. species is a species key."""
+        """Return one page of datasets (Lunaris and DataONE) matching q and
+        the filters, in the order sort asks for (relevance by default with
+        q, else newest; see datasets.py). catalogue, final_class,
+        frontend_group and access can each be given more than once;
+        frontend_group defaults to bc_data. species is a species key."""
         return answer_datasets(lambda: list_datasets(
             request.app.state.data, q, catalogue, final_class, frontend_group, page, page_size, sort=sort,
             year_from=year_from, year_to=year_to, organism=organism, access=access, mappable=mappable,

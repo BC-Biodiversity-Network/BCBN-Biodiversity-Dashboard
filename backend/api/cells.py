@@ -1,10 +1,16 @@
 """
-cells.py
+What it does: Lists the species in one hexagon, for the years and filters
+  asked for; the area search counts its hexagons the same way.
+Where you see it: Species map, the hexagon panel; GET /api/hexes/{cell} and
+  GET /api/export/hexes/{cell}.
+Used by: main.py, area.py, export.py and its tests.
+Details: below.
 
 The species in one hexagon, for GET /api/hexes/{cell}: the hexagon's
 records and species for a range of years, and one page of its species,
-most records first, optionally filtered by name. The map's side panel
-shows it when a hexagon is clicked.
+in the order asked for (most records first by default), optionally
+filtered by name and BC status. The map's side panel shows it when a
+hexagon is clicked.
 
 Data: species_hex.parquet, one row per species, year and hexagon, with the
 key merge already applied, so species are counted by specieskey after the
@@ -56,7 +62,7 @@ sensitive.py), so that the rule, once decided, covers
 these lists too.
 
 The same counting serves a set of hexagons: the area search (area.py)
-asks hexagons_list for every hexagon under a box, so its totals, list,
+asks hexagons_list for every hexagon under an area, so its totals, list,
 filters and hidden species work exactly as for one hexagon. A species in
 several of the hexagons is still one species, and each record is in only
 one hexagon at a resolution, so it is counted once.

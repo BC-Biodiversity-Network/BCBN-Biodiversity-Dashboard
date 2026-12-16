@@ -1,5 +1,11 @@
 """
-reserves.py
+What it does: Reads the First Nations reserve files: the map layer, and the
+  reserves that chosen hexagons touch.
+Where you see it: Species map, the reserves layer and the reminder in the
+  hexagon and area panels and their CSVs; GET /api/reserves,
+  GET /api/hexes/{cell} and GET /api/area.
+Used by: db.py, area.py, cells.py and its tests.
+Details: below.
 
 First Nations reserves, for two things only (option A of the proposal,
 November 2026):
@@ -8,13 +14,13 @@ November 2026):
      alcode and name, and where the outlines come from. It takes no
      parameters.
   2. The reserve reminder: given hexagons a visitor has already chosen (one
-     hexagon, or every hexagon under a drawn box), the sorted names of the
+     hexagon, or every hexagon under an area), the sorted names of the
      reserves they touch. The hexagon and area answers carry these names
      (reserve_names), and their CSV downloads add a note to header line 2.
 
 Privacy rules (from the proposal):
   - Nothing takes a reserve as input: no endpoint, parameter, filter or
-    download is about a reserve. The only way in is a hexagon or a box.
+    download is about a reserve. The only way in is a hexagon or an area.
   - reserve_cells is never joined to records, species or datasets. It is
     read once into a Python dict from cell id to alcodes, on a DuckDB
     connection of its own that is closed straight away, so it is never a

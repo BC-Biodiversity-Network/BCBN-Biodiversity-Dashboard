@@ -1,5 +1,10 @@
 """
-export.py
+What it does: Makes the CSV files behind every "Download CSV" button.
+Where you see it: Under the Datasets list and every species list;
+  GET /api/export/datasets, GET /api/export/ranks/{rank},
+  GET /api/export/hexes/{cell} and GET /api/export/area.
+Used by: main.py and its tests.
+Details: below.
 
 The CSV downloads, for reading search results into R (asked for by Diane
 and Evan at the November 4, 2026 meeting):
@@ -7,13 +12,14 @@ and Evan at the November 4, 2026 meeting):
     GET /api/export/datasets      the Datasets search results
     GET /api/export/ranks/{rank}  the species list of a rank card
     GET /api/export/hexes/{cell}  the species list of a hexagon's panel
-    GET /api/export/area          the species list of the hexagons under a box
-                                  (area.py)
+    GET /api/export/area          the species list of the hexagons under an
+                                  area (area.py)
 
 Each takes the same options as its list (minus paging) and gives every row
 that passes them, in the order the list shows. The rows come from the very
 code the lists use (datasets.dataset_request and ordered_datasets,
-ranks.rank_card and cells.cell_species with no page limit), so a download
+ranks.rank_card, cells.cell_species and area.area_species with no page
+limit), so a download
 always holds exactly what the list holds, the species sensitive.py hides
 left out the same way, and a bad request gets the same answer.
 
@@ -39,8 +45,9 @@ first and last records, and so on) goes in a file.
         always held, the DOI when the record's link is a DOI (never another
         kind of id), and the link the page uses: the original catalogue's
         page, or for a DataONE record with no other page its DataONE page
-        (Lucia's choice of columns, 2026-11-10). Then the licence the dataset's detail page shows, by
-        the page's own rule (dataset_licences.py): the record's own
+        (Lucia's choice of columns, 2026-11-10). Then the licence the
+        dataset's detail page shows, by the page's own rule
+        (dataset_licences.py): the record's own
         licences, or when it has none, the ones BCBN found when checking the
         original catalogue in November 2026 (also for the few datasets on
         the hand-decided list, whose own licence is set aside); access
@@ -86,12 +93,12 @@ line break is put in quotes, a quote mark inside written twice); lines
 ending in CR LF. After the BOM it starts with exactly 4 lines, each one
 CSV field in double quotes (a quote mark inside written twice) starting
 with "# ", so a spreadsheet such as Excel shows each line whole in column A
-rather than split at its commas: what the file is and the export date (Vancouver time),
-how the list was made (only the options used), the sources, and how to read
-it in R. When the hexagons of a hexagon or area download touch a First
-Nations reserve, line 2 ends with a reminder naming the reserves
-(RESERVE_NOTE, at most RESERVE_NOTE_MAX_NAMES names, then how many more;
-see reserves.py); it stays on line 2. Then the column names
+rather than split at its commas: what the file is and the export date
+(Vancouver time), how the list was made (only the options used), the
+sources, and how to read it in R. When the hexagons of a hexagon or area
+download touch a First Nations reserve, line 2 ends with a reminder
+naming the reserves (RESERVE_NOTE, at most RESERVE_NOTE_MAX_NAMES names,
+then how many more; see reserves.py); it stays on line 2. Then the column names
 and the rows. Anything a visitor typed that
 goes into those 4 lines has its line breaks turned into spaces, so it can
 never add a line. The BOM sits at the start of the first of those lines,
@@ -339,7 +346,7 @@ def years_text(word, year_from, year_to):
     return None
 
 
-# --- Datasets ------------------------------------------------------------------
+# --- Datasets -----------------------------------------------------------------
 
 
 def dataset_doi(link, link_type):
@@ -451,7 +458,7 @@ def export_datasets(data, date, query=None, catalogue=None, final_class=None, fr
     return name, csv_text(header, DATASET_COLUMNS, rows)
 
 
-# --- Species lists ---------------------------------------------------------------
+# --- Species lists ------------------------------------------------------------
 
 # The federal status columns of the species lists, right after bcsee_status
 # (Lucia, 2026-12-14). Everything about them is here.

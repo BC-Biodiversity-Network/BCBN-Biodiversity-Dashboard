@@ -1,5 +1,10 @@
 """
-settings.py
+What it does: Reads the API's settings (data folder, memory limits, keys)
+  when it starts.
+Where you see it: Nowhere directly; every request uses it.
+Used by: main.py, area.py, db.py, hexes.py, reserves.py, sensitive.py and
+  its tests.
+Details: below.
 
 The API's settings, read from environment variables when the API starts.
 

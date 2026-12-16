@@ -1,5 +1,10 @@
 """
-gbif_links.py
+What it does: Builds links to GBIF's own search, the same as the website's.
+Where you see it: The GBIF links of the area panel and the gbif_link column
+  of the hexagon and area CSV downloads; GET /api/area,
+  GET /api/export/hexes/{cell} and GET /api/export/area.
+Used by: area.py, export.py and its tests.
+Details: below.
 
 Links to GBIF's own occurrence search for some species inside one H3
 hexagon, built exactly as the front end builds them
@@ -18,10 +23,9 @@ the front end's h3-js is made from), longitude then latitude, counter-
 clockwise, the first corner repeated at the end, each number with six
 decimals rounded as JavaScript's toFixed rounds them.
 
-The area search (area.py) links to the same search with its box as the
-geometry instead of a hexagon: a 5-point polygon, west-south, east-south,
-east-north, west-north and west-south again, which runs counter-clockwise
-and is closed, as GBIF asks.
+A box as the geometry instead of a hexagon (box_wkt, gbif_box_search_url)
+is a 5-point polygon: west-south, east-south, east-north, west-north and
+west-south again, which runs counter-clockwise and is closed, as GBIF asks.
 
 An area of several shapes gets one geometry parameter per shape
 (gbif_rings_search_url): GBIF searches the union of several geometry

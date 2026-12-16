@@ -1,9 +1,14 @@
 """
-area.py
+What it does: Finds the species in the hexagons under an area on the map.
+Where you see it: Species map, the area panel; GET /api/area and
+  GET /api/export/area.
+Used by: main.py, export.py and its tests.
+Details: below.
 
-The area search, for GET /api/area and its CSV download: draw a box on the
-map and get everything in the hexagons under it, at one resolution (asked
-for by Evan; the rules decided with Lucia in November 2026).
+The area search, for GET /api/area and its CSV download: draw an area (one
+or more boxes or polygons) on the map and get everything in the hexagons
+under it, at one resolution (asked for by Evan; the rules decided with
+Lucia in November 2026).
 
 The box: west, south, east and north edges in degrees (longitude -180 to
 180, latitude -90 to 90, west less than east, south less than north; a box
@@ -12,7 +17,8 @@ longitude and latitude.
 
 The area text (read_area_shapes; the routes' area= parameter, see
 area_request, which also still takes an old request's west, south, east
-and north as one box): one or more shapes separated by ";", each "b:west,south,east,north" for a box or "p:lng,lat,lng,lat,..."
+and north as one box): one or more shapes separated by ";", each
+"b:west,south,east,north" for a box or "p:lng,lat,lng,lat,..."
 for a polygon (its first point not repeated at the end; a repeated one is
 dropped). An old link's "west,south,east,north" with no prefix is one box.
 Every shape is checked (numbers, ranges, a box's edges in order, a polygon
@@ -25,13 +31,13 @@ An area of several shapes (area_species takes a list of AreaShape): a
 hexagon counts if it overlaps
 any of the shapes, and counts once even when it is in two (area_cells).
 Each shape must cover at least MIN_AREA_KM2 (the same at every hexagon
-size), and the whole area may touch at most MAX_AREA_HEXAGONS hexagons (check_shape_sizes,
-then area_cells). A box's area uses the box formula below, unchanged; a
-polygon's uses the spherical polygon formula turf uses
+size), and the whole area may touch at most MAX_AREA_HEXAGONS hexagons
+(check_shape_sizes, then area_cells). A box's area uses the box formula
+below, unchanged; a polygon's uses the spherical polygon formula turf uses
 (polygon_area_km2).
 
 Which hexagons count: every hexagon at the resolution asked for (res, 4 to
-7) that overlaps the box, even by a corner, not only those whose centre is
+7) that overlaps a shape, even by a corner, not only those whose centre is
 in it. They are found with the h3 package's polygon to cells search in its
 "overlap" mode. The front end's h3-js has the same search
 (polygonToCellsExperimental with containmentOverlapping) from the same H3
@@ -53,13 +59,13 @@ MIN_AREA_HEXAGONS average hexagons of the size asked for, larger for
 larger hexagons.) The area is the shape's true area on the sphere H3 uses,
 so it is compared like for like with H3's average hexagon area.
 
-The largest box (MAX_AREA_HEXAGONS): a box may touch at most that many
-hexagons. Measured on a laptop in November 2026, finding the hexagons and
-counting their species took about 0.5 s for southern BC at resolution 7
-(117,442 hexagons), and 1.9 s and 220 MB more memory for all of BC at
-resolution 7 (492,555 hexagons). The map only shows resolution 7 when
-zoomed in, so a box that large at that resolution is not a normal request;
-the message suggests larger hexagons.
+The largest area (MAX_AREA_HEXAGONS): an area, all its shapes together,
+may touch at most that many hexagons. Measured on a laptop in November
+2026, finding the hexagons and counting their species took about 0.5 s
+for southern BC at resolution 7 (117,442 hexagons), and 1.9 s and 220 MB
+more memory for all of BC at resolution 7 (492,555 hexagons). The map
+only shows resolution 7 when zoomed in, so an area that large at that
+resolution is not a normal request; the message suggests larger hexagons.
 
 The answer is the hexagon panel's for these hexagons together (see
 cells.hexagons_list, the same code): totals for the years (each record and
@@ -68,7 +74,7 @@ page of species, filtered by name and BC status, in the order asked for,
 optionally only a rank's species. Species sensitive.py hides at this
 resolution are left out of all of it. Each species in the list has
 gbif_link, the GBIF search for its keys (its card key and every key merged
-into it) inside the box for the years counted.
+into it) inside the area's shapes for the years counted.
 
 One species (species=, for a single species' map, as /api/hexes/{cell}
 takes it, see cells.py): the answer keeps the area's own fields but gives
@@ -122,8 +128,8 @@ MIN_AREA_HEXAGONS = 4
 # counted is never smaller than at about 3 km, and one minimum is enough.
 MIN_AREA_KM2 = MIN_AREA_HEXAGONS * h3.average_hexagon_area(max(RESOLUTIONS), "km^2")
 
-# The most hexagons a box may touch (see the top of this file for the
-# measurements behind it).
+# The most hexagons an area may touch, all its shapes together (see the top
+# of this file for the measurements behind it).
 MAX_AREA_HEXAGONS = 200_000
 
 # The most points a whole area may have, every shape together (a box counts

@@ -1,5 +1,10 @@
 """
-species_list.py
+What it does: Filters, orders and splits into pages a list of species.
+Where you see it: The species lists of the rank card, hexagon panel and area
+  panel (name filter, status filter, order); GET /api/ranks/{rank},
+  GET /api/hexes/{cell} and GET /api/area.
+Used by: main.py, area.py, cells.py, ranks.py and its tests.
+Details: below.
 
 The species lists of the rank card (ranks.py) and of a hexagon's panel
 (cells.py), which work the same way: a filter by name, a filter by BC

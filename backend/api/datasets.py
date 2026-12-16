@@ -1,5 +1,11 @@
 """
-datasets.py
+What it does: Searches, filters and sorts the datasets, and gives one in
+  full.
+Where you see it: Datasets page, the list, its filters and a dataset's
+  details; GET /api/datasets, GET /api/datasets/{id}, GET /api/dataset?id=
+  and GET /api/export/datasets.
+Used by: main.py, export.py and its tests.
+Details: below.
 
 Datasets for GET /api/datasets (the list: keyword search, sort, filters,
 paging, and the counts the filter options need) and GET /api/datasets/{id}
@@ -44,8 +50,9 @@ Filters, each also in the counts:
             matching any of the values passes. A repository is a source id
             (datadryad.org, KNB), or the one several sources of the two
             catalogues are counted under (dataset_repositories.csv next to
-            this file: DataONE's Dryad with Lunaris's Dryad, and so on). frontend_group defaults to
-            bc_data, so pending datasets only show when asked for.
+            this file: DataONE's Dryad with Lunaris's Dryad, and so on).
+            frontend_group defaults to bc_data, so pending datasets only
+            show when asked for.
   year_from, year_to
             the year of the issued date (when the record was published,
             not when the data were collected), either end open. Datasets
@@ -71,14 +78,15 @@ Filters, each also in the counts:
             (filters.species), so the page can show which one it is.
 
 Links between datasets and species (dataset_species_links.parquet, written
-by pipeline/lunaris/export_dataset_species_links.py): one row per dataset
-and organism name, as written in the record, with the species only when
-the name links to one (matched exactly, or by a confirmed row of the
-hand-checked name list). The dataset endpoint lists the linked species,
-each with the names as written that link to it, and the other names the
-record gives (other_organisms), so no name is hidden. It also gives what
-the source check found for the dataset (source_check, written by
-pipeline/lunaris/export_dataset_source_checks.py), or null when the
+by pipeline/build_api_datasets.py from the Lunaris links of
+pipeline/lunaris/export_dataset_species_links.py and the DataONE links):
+one row per dataset and organism name, as written in the record, with the
+species only when the name links to one (matched exactly, or by a confirmed
+row of the hand-checked name list). The dataset endpoint lists the linked
+species, each with the names as written that link to it, and the other
+names the record gives (other_organisms), so no name is hidden. It also
+gives what the source check found for the dataset (source_check, written
+by pipeline/lunaris/export_dataset_source_checks.py), or null when the
 dataset was not checked; the check covered Lunaris datasets only, so a
 DataONE dataset always has null.
 
@@ -219,10 +227,11 @@ DATASET_ORGANISMS_SQL = """
 # long, and some catalogues put HTML in it, so the front end must show it as
 # plain text. catalogue says which catalogue a dataset comes from; the
 # DataONE fields (added_to_dataone, text_repaired, licence_class,
-# boxes_not_listed, boxes_not_listed_extent) are null for a Lunaris dataset. Each result also
-# has checked_licences, the licences the source check found (null when it
-# found none or did not check), so the list can name one where the record
-# has none, and record_licence_set_aside (see licence_set_aside).
+# boxes_not_listed, boxes_not_listed_extent) are null for a Lunaris
+# dataset. Each result also has checked_licences, the licences the source
+# check found (null when it found none or did not check), so the list can
+# name one where the record has none, and record_licence_set_aside (see
+# licence_set_aside).
 LIST_FIELDS = ["id", "title", "abstract", "subjects", "publisher", "issued", "catalogue", "source", "source_name",
                "link", "link_type", "licences", "final_class", "frontend_group", "location_type",
                "organism_level", "organisms", "mappable", "copy_count", "other_copies", "added_to_dataone",
@@ -242,7 +251,8 @@ FROM_DATASETS = "datasets AS d JOIN dataset_search AS s USING (id)"
 
 
 class DatasetsRequestError(ValueError):
-    """A filter value the datasets do not have, or a sort or filter that cannot be used."""
+    """A filter value the datasets do not have, or a sort or filter that
+    cannot be used."""
 
 
 def read_repositories(path=None):
@@ -303,8 +313,10 @@ def build_repositories(con, rows):
 
 
 def build_dataone_access(con, values):
-    """Make the dataone_access table DATASET_INDEX_SQL reads, from {dataset id: access} (dataone_access_values).
-    Raises DataFilesError for a value that is not one of RECORD_ACCESS_VALUES (open or restricted)."""
+    """Make the dataone_access table DATASET_INDEX_SQL reads, from
+    {dataset id: access} (dataone_access_values). Raises DataFilesError
+    for a value that is not one of RECORD_ACCESS_VALUES (open or
+    restricted)."""
     wrong = sorted(dataset_id for dataset_id, access in values.items() if access not in RECORD_ACCESS_VALUES)
     if wrong:
         raise DataFilesError(f"The API cannot start; DataONE access values must be one of {', '.join(RECORD_ACCESS_VALUES)}: "
@@ -315,7 +327,8 @@ def build_dataone_access(con, values):
 
 
 def shown_columns(con):
-    """Return the columns of datasets.parquet the detail returns: every one but HIDDEN_DATASET_COLUMNS and the *_harvested ones."""
+    """Return the columns of datasets.parquet the detail returns: every one
+    but HIDDEN_DATASET_COLUMNS and the *_harvested ones."""
     names = [row[0] for row in con.execute("DESCRIBE datasets").fetchall()]
     return [name for name in names if name not in HIDDEN_DATASET_COLUMNS and not name.endswith(HARVESTED_SUFFIX)]
 
@@ -385,9 +398,9 @@ def build_conditions(words, organism, filters):
     Return the conditions of a list request, by name, each as (SQL,
     parameters): the search words ("query"), the organism phrase
     ("organism"), and each filter in filters (a dict from name to its
-    value; empty values are left out; species is a card key). The words and the phrase only hold
-    letters, digits and single spaces once written the search way, so they
-    are safe inside LIKE patterns.
+    value; empty values are left out; species is a card key). The words
+    and the phrase only hold letters, digits and single spaces once
+    written the search way, so they are safe inside LIKE patterns.
     """
     conditions = {}
     if words:
@@ -413,7 +426,8 @@ def build_conditions(words, organism, filters):
 
 
 def where_clause(conditions, leave_out=None):
-    """Return (SQL condition, parameters) joining every condition but the one named leave_out (for that filter's own counts)."""
+    """Return (SQL condition, parameters) joining every condition but the
+    one named leave_out (for that filter's own counts)."""
     parts, params = ["TRUE"], []
     for name, (sql, values) in conditions.items():
         if name != leave_out:
@@ -423,7 +437,8 @@ def where_clause(conditions, leave_out=None):
 
 
 def preview(text):
-    """Return the start of an abstract for the list: up to PREVIEW_LENGTH characters, cut at a space, with "..." when cut."""
+    """Return the start of an abstract for the list: up to PREVIEW_LENGTH
+    characters, cut at a space, with "..." when cut."""
     if not text or len(text) <= PREVIEW_LENGTH:
         return text
     cut = text[:PREVIEW_LENGTH].rsplit(" ", 1)[0]
@@ -431,7 +446,8 @@ def preview(text):
 
 
 def grouped_counts(cursor, conditions, leave_out, column):
-    """Return {value: count} of the datasets matching every condition but leave_out, grouped by column."""
+    """Return {value: count} of the datasets matching every condition but
+    leave_out, grouped by column."""
     condition, params = where_clause(conditions, leave_out)
     return dict(cursor.execute(
         f"SELECT {column}, count(*) FROM {FROM_DATASETS} WHERE {condition} GROUP BY {column}", params).fetchall())
@@ -478,7 +494,8 @@ def published_counts(cursor, conditions):
 
 
 def normalised_words(cursor, text, what):
-    """Return text written the search way, or None when it is empty; raise QueryTooShort when it is too short."""
+    """Return text written the search way, or None when it is empty; raise
+    QueryTooShort when it is too short."""
     if text is None or not text.strip():
         return None
     normalised = normalise(cursor, text)

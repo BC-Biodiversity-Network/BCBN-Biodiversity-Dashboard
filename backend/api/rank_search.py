@@ -1,5 +1,9 @@
 """
-rank_search.py
+What it does: Finds kingdoms, families, genera and so on by name.
+Where you see it: Species map, the ranks in the search box's list;
+  GET /api/search.
+Used by: main.py, search.py and its tests.
+Details: below.
 
 The ranks in the species search (GET /api/search): kingdoms, phyla,
 classes, orders, families and genera whose name matches the query, each
@@ -89,12 +93,14 @@ MATCH_KINDS = {0: "exact", 1: "word_start", 2: "contains"}
 
 
 def ancestors(path):
-    """Return a path's ancestors from the parent upward, as [(rank, name or None)]."""
+    """Return a path's ancestors from the parent upward, as
+    [(rank, name or None)]."""
     return list(reversed(path[:-1]))
 
 
 def written(ancestor):
-    """An ancestor as a label writes it: its name, or "no <rank>" when it is missing."""
+    """An ancestor as a label writes it: its name, or "no <rank>" when it
+    is missing."""
     rank, name = ancestor
     return name if name else f"no {rank}"
 
@@ -119,7 +125,8 @@ def parent_words(path, siblings):
 
 
 def rank_label(path, siblings):
-    """Return a rank's label: "Genus Prunella (Lamiaceae)" (see the top of this file)."""
+    """Return a rank's label: "Genus Prunella (Lamiaceae)" (see the top of
+    this file)."""
     rank, name = path[-1]
     words = parent_words(path, siblings)
     return f"{RANK_WORDS[rank]} {name}" + (f" ({', '.join(words)})" if words else "")

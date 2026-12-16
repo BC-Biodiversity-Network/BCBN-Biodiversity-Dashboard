@@ -1,5 +1,10 @@
 """
-native_land.py
+What it does: Gets Native Land's territories for the map, keeping the
+  server's key secret.
+Where you see it: Species map, the "Indigenous territories" switch and
+  layer; GET /api/native-land/territories.
+Used by: main.py and its tests.
+Details: below.
 
 The map's "Indigenous territories (Native Land)" layer: GET
 /api/native-land/territories asks Native Land Digital (native-land.ca) for

@@ -1,8 +1,10 @@
 """
-image_credit.py
-
-What it does: decides if a species card image can be shown with credit.
-Used by: pipeline/gbif/build_species_image.py and api/images.py.
+What it does: Decides if a species card image can be shown with credit.
+Where you see it: Species card, the picture (through api/images.py);
+  GET /api/species/{key}.
+Used by: api/images.py, pipeline/gbif/build_species_image.py,
+  exploration/images/count_passing_images.py and its tests.
+Details: below.
 
 The rule
 --------

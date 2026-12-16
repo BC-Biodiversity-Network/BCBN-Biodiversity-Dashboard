@@ -1,8 +1,14 @@
 """
-sensitive.py
+What it does: Says which species to hide from lists; none for now, as the
+  rule for sensitive species is not decided yet.
+Where you see it: Nowhere yet; the hexagon and area panels, the rank card,
+  rank map and search will hide what it names.
+Used by: area.py, cells.py, rank_search.py, ranks.py and its tests.
+Details: below.
 
-The one place the per-hexagon species list (cells.py) and the rank card
-(ranks.py) ask which species they must not show, so that the
+The one place the species lists ask which species they must not show: the
+hexagon panel (cells.py), the area search (area.py), the rank card and
+rank map (ranks.py) and the rank search (rank_search.py), so that the
 sensitive-species rule, once it is decided, covers those lists as well as
 the maps. A list tied to a hexagon asks with the hexagon's resolution; a
 list with no location (a rank card) asks with none.

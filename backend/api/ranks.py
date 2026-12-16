@@ -1,5 +1,11 @@
 """
-ranks.py
+What it does: Builds the rank card and rank map: a kingdom, family, genus
+  and so on, with its species in BC.
+Where you see it: Species map, the rank card and its map;
+  GET /api/ranks/{rank}, GET /api/ranks/{rank}/hexes and
+  GET /api/export/ranks/{rank}.
+Used by: main.py, area.py, cells.py, export.py and its tests.
+Details: below.
 
 The rank card for GET /api/ranks/{rank} (one kingdom, phylum, class,
 order, family or genus, with its species in BC), the rank map for

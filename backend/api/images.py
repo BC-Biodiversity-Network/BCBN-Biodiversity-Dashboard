@@ -1,5 +1,9 @@
 """
-images.py
+What it does: Gives the species card's picture and its credit, or none.
+Where you see it: Species card, the picture and its credit line;
+  GET /api/species/{key}.
+Used by: species.py and its tests.
+Details: below.
 
 Turns the image columns of a species card into the image the page shows,
 or into nothing when the image cannot be credited properly.

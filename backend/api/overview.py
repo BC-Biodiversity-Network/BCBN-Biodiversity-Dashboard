@@ -1,5 +1,10 @@
 """
-overview.py
+What it does: Counts the records and species in every hexagon, for a range
+  of years.
+Where you see it: Species map with nothing picked, once years are chosen
+  (with all years the map uses its own files); GET /api/overview/hexes.
+Used by: main.py.
+Details: below.
 
 The overview map for GET /api/overview/hexes: for every H3 hexagon at one
 resolution, how many records it holds and how many distinct species,

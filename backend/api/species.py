@@ -1,5 +1,9 @@
 """
-species.py
+What it does: Builds the species card: names, BC status, records, picture.
+Where you see it: Species map, the species card; GET /api/species/{key}.
+Used by: main.py, cells.py, datasets.py, hexes.py, search.py and
+  species_list.py.
+Details: below.
 
 Builds the species card for GET /api/species/{key}.
 
@@ -19,11 +23,11 @@ checked by year_range in hexes.py, as for every other endpoint), the record
 count and the first and last year count only the records from those years,
 from species_year (each species' records per year, summed from
 species_hex.parquet when the API starts, see prepare_rank_cards in
-ranks.py; its totals are the card's own); records with no year are left out and counted
-(records_no_year_left_out). The rest has no per-year counts in the data, so
-it stays for all years, and the card lists those numbers in all_years: the
-number of GBIF datasets, the GBIF datasets with the most records, the
-records from merged keys and the extent.
+ranks.py; its totals are the card's own); records with no year are left
+out and counted (records_no_year_left_out). The rest has no per-year
+counts in the data, so it stays for all years, and the card lists those
+numbers in all_years: the number of GBIF datasets, the GBIF datasets
+with the most records, the records from merged keys and the extent.
 
 A key that was merged into another (listed in a card's merged_keys) gets
 the kept key's card, with merged_from saying which key was asked for.
@@ -43,8 +47,9 @@ The BCSEE block's state is one of:
     unknown             the species has no row in the BCSEE file, and the
                         file leaves out species without a shown status, so
                         it cannot say which of the two cases above applies.
-                        This is what the current file gives for every
-                        species without a shown status.
+                        Only an older file gives this: the current one keeps
+                        the species without a shown status, so a species
+                        with no row is not_in_bcsee.
 Every state carries the BCSEE source, its date and the date it was pulled,
 so "not in BCSEE" is always "not in BCSEE as of that export".
 """
@@ -188,10 +193,10 @@ def bcsee_block(row, includes_without_status, source):
 
 
 def mentioning_datasets(cursor, card_key):
-    """Return how many datasets (Lunaris and DataONE) of the default front end group
-    (DATASET_DEFAULT_FRONTEND_GROUPS) have a name linked to the species,
-    with that group: {"count": N, "frontend_group": [...]}. The Datasets
-    page filtered to the species shows the same datasets."""
+    """Return how many datasets (Lunaris and DataONE) of the default front
+    end group (DATASET_DEFAULT_FRONTEND_GROUPS) have a name linked to the
+    species, with that group: {"count": N, "frontend_group": [...]}. The
+    Datasets page filtered to the species shows the same datasets."""
     groups = list(DATASET_DEFAULT_FRONTEND_GROUPS)
     count = cursor.execute(
         """SELECT count(DISTINCT l.dataset_id)
@@ -246,10 +251,11 @@ ALL_YEARS_FIELDS = ["records.n_datasets", "records.merged_record_count", "top_da
 
 def records_in_years(cursor, card_key, years):
     """Return one species' records for a year range (years, (from, to)) from
-    species_year (as the rank card counts them): {record_count, first_year, last_year} for the records with
-    a year in the range (first and last year None when there are none), and
-    records_no_year_left_out and records_outside_years, the records that
-    range leaves out (with no year, or with a year outside it)."""
+    species_year (as the rank card counts them): {record_count, first_year,
+    last_year} for the records with a year in the range (first and last
+    year None when there are none), and records_no_year_left_out and
+    records_outside_years, the records that range leaves out (with no
+    year, or with a year outside it)."""
     low, high = years
     count, first, last, no_year, outside = cursor.execute(
         """SELECT coalesce(sum(records) FILTER (WHERE year BETWEEN ? AND ?), 0),
@@ -324,8 +330,8 @@ def build_species_card(data, key, years=None, year_from=None, year_to=None):
         "image": card_image(row),
         "top_datasets": row["top_datasets"] or [],
         "bcsee": bcsee_block(row, data.bcsee_includes_without_status, source),
-        # The datasets (Lunaris and DataONE) that mention the species (not the GBIF
-        # datasets of its records, which are in records.n_datasets).
+        # The datasets (Lunaris and DataONE) that mention the species (not
+        # the GBIF datasets of its records, which are in records.n_datasets).
         "mentioned_in_datasets": mentioning_datasets(cursor, card_key),
     }
     if years is None:

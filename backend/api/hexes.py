@@ -1,5 +1,10 @@
 """
-hexes.py
+What it does: Counts one species' records in each hexagon, and checks the
+  year range and hexagon size every map request asks for.
+Where you see it: Species map, after a species is picked;
+  GET /api/species/{key}/hexes.
+Used by: main.py, area.py, cells.py, overview.py and ranks.py.
+Details: below.
 
 The species map for GET /api/species/{key}/hexes: how many records one
 species has in each H3 hexagon at one resolution, optionally for a range

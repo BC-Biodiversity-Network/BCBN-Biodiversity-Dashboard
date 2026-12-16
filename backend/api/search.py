@@ -1,5 +1,11 @@
 """
-search.py
+What it does: Finds species by name or species number (key), best first.
+Where you see it: Species map, the search box, top right; GET /api/search.
+  Its way of comparing names also serves the lists' name filters and the
+  Datasets search.
+Used by: main.py, cells.py, datasets.py, ranks.py and
+  pipeline/lunaris/match_dataset_species.py.
+Details: below.
 
 Species search for GET /api/search.
 

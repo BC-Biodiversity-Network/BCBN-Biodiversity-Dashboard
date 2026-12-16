@@ -1,13 +1,19 @@
 """
-db.py
+What it does: Checks the data files when the API starts, then opens them.
+Where you see it: Nowhere directly; every request reads the data it opens,
+  and GET /api/meta gives the figures it works out.
+Used by: main.py, datasets.py, rank_search.py, ranks.py, species.py,
+  pipeline/build_api_datasets.py and its tests.
+Details: below.
 
 Opens the API's data: checks that the eight files are there and have the
-columns the API reads (datasets_info.json the harvest dates), that every species key has one answer, that
-every dataset id (Lunaris and DataONE) has one answer, that every link between a
-dataset and a species points at both and that the source check only
-holds datasets on the site, once each, with values the API knows, opens
-one DuckDB connection over them, and works out the figures /api/meta
-returns and the lookup from merged (old) keys to kept keys.
+columns the API reads (datasets_info.json the harvest dates), that every
+species key has one answer, that every dataset id (Lunaris and DataONE)
+has one answer, that every link between a dataset and a species points at
+both and that the source check only holds datasets on the site, once each,
+with values the API knows, opens one DuckDB connection over them, and works
+out the figures /api/meta returns and the lookup from merged (old) keys to
+kept keys.
 
 The five small files (the species cards, the BCSEE statuses, the
 datasets, their links to species and the source check) are
@@ -477,10 +483,11 @@ def bcsee_includes_species_without_status(con):
     """True if the BCSEE file has rows for species whose BCSEE entries have
     no shown status (none of Red, Blue, Yellow, Exotic).
 
-    build_bcsee_status_display.py currently leaves those species out, so a
-    species with no row may still be in BCSEE (as Not Reviewed, Unknown and
-    so on). Only when the file includes them does "no row" really mean
-    "not in BCSEE"."""
+    build_bcsee_status_display.py now keeps those species (the current file
+    has them), so this is True and a species with no row is really not in
+    BCSEE. An older file left them out; with such a file a species with no
+    row may still be in BCSEE (as Not Reviewed, Unknown and so on), and the
+    card says "unknown" instead of "not in BCSEE"."""
     shown = ", ".join(sql_text(status) for status in SHOWN_STATUSES)
     count = con.execute(
         f"""SELECT count(*) FROM bcsee_status

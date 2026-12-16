@@ -1,1 +1,1 @@
-"""Code shared by the API (backend/api/) and the pipeline (backend/pipeline/)."""
+"""Code used by both the API and the scripts that build its data files."""

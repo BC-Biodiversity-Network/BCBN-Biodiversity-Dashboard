@@ -1,5 +1,11 @@
 """
-dataset_licences.py
+What it does: Writes a dataset's licences as its page shows them.
+Where you see it: Datasets page, the licence column of the CSV download
+  (GET /api/export/datasets), and the note on a dataset whose own licence
+  is set aside (GET /api/datasets and GET /api/datasets/{id}).
+Used by: datasets.py, export.py,
+  exploration/dataone/compare_lunaris_copies.py and its tests.
+Details: below.
 
 A dataset's licences as the dataset's detail page shows them, for the
 licence column of the Datasets CSV (export.py). The page's own code is
@@ -15,9 +21,9 @@ The rule (the page's):
       not a licence: the page shows it under Access, so it is left out.
     - The name "None" with no URI is a catalogue's way of saying there is
       no licence (2 records in October 2026), so it is left out too.
-    - The record's own licences (harvested from Lunaris or DataONE) come first. Only
-      when the record has none does the page show the licences BCBN found
-      when checking the original catalogue in November 2026
+    - The record's own licences (harvested from Lunaris or DataONE) come
+      first. Only when the record has none does the page show the licences
+      BCBN found when checking the original catalogue in November 2026
       (dataset_source_checks.parquet), marked "checked by BCBN". That check
       covered only Lunaris datasets, so a DataONE dataset only ever shows
       its own licences.

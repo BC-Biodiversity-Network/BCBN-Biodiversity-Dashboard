@@ -1,25 +1,80 @@
 """
 image_credit.py
 
-The one definition of when an image can be shown on a species card: it
-needs an image URL, a link to the original, a creator and a licence that
-can be read and linked (a CC licence must name its version). The pipeline uses it to pick the species image
-(pipeline/gbif/build_species_image.py, as SQL) and the API uses it to decide
-whether to show the image (api/images.py, in Python), so the two can never
-disagree. Both forms are built from the same column lists below, and a test
-(tests/test_image_credit.py) checks they give the same answer.
+What it does: decides if a species card image can be shown with credit.
+Used by: pipeline/gbif/build_species_image.py and api/images.py.
 
-Column names are those of bc_media and bc_species_image: identifier (the
-image URL), references (the link to the original), creator, rightsholder
-and license_code. The species card stores the same values with an image_
-prefix; the API passes them in under these names.
+The rule
+--------
+An image is shown only when all four of these are true:
 
-Adding a fallback later: each part of the credit is the first column in
-its list that has text. A rights holder fallback is then one change here,
-adding "rightsholder" to CREATOR_COLUMNS, and every user of this module
-follows. A link fallback that is not a column, such as the GBIF record
-page, would go in link_of() and link_sql(), also only here. No fallback is
-in use now.
+- It has an image URL (a web address; URL is short for Uniform Resource
+  Locator) where the picture can be loaded. Column: identifier.
+- It has a link to the original, the page the picture came from.
+  Column: references.
+- It has a creator: the person named in the creator column. The rights
+  holder does not count as a creator, even when it is filled in.
+- Its licence code can be read. Column: license_code.
+
+"Has" means the column holds text with something other than spaces in
+it. Spaces around the text are dropped.
+
+A licence code "can be read" when it is exactly one of these Creative
+Commons (CC) codes. CC is a family of standard public licences that say
+how a picture may be reused, and each has a web page the card links to.
+
+- CC0_1_0: CC0, the creator gave up all rights.
+- PDM_1_0: the Public Domain Mark.
+- CC BY with a version, for example CC_BY_4_0, optionally with NC, SA
+  and ND after BY, for example CC_BY_NC_SA_3_0. The version is two
+  numbers, so CC_BY_2_5 passes and CC_BY_4 does not.
+
+Everything else fails: no code at all; a CC code with no version, such
+as CC_BY_SA (CC BY asks for a link to the licence, and without a version
+that link would be a guess); a code in lower case or with spaces around
+it; and any other code. pipeline/gbif/build_dwca_tables.py writes these
+codes from each record's licence text and leaves the code empty when it
+cannot read the text (for example "All rights reserved" on its own).
+
+Why it lives here
+-----------------
+The pipeline picks each species' image with SQL (Structured Query
+Language, the language for asking a database for rows). The API checks
+that image again in Python before sending it to the page. Both forms of
+the check, credit() and passes() in Python and passes_sql() in SQL, are
+built from the same column lists and licence pattern below, so the
+pipeline only picks images the API will show.
+
+tests/test_image_credit.py runs both forms over every mix of missing,
+empty, spaces-only and filled-in values and many licence codes, and
+checks they give the same answer. It also checks that api/images.py has
+a licence label for exactly the codes that pass. One gap: the test does
+not try tabs or line breaks. A value made only of those counts as empty
+in Python but as text in SQL, so the two forms would disagree on it.
+
+Column names
+------------
+The names here are those of the bc_media and bc_species_image tables:
+identifier (image URL), references (link to the original), creator,
+rightsholder and license_code. rightsholder is not part of the rule.
+The species card stores the same values with an image_ prefix
+(image_identifier, image_references, ...); api/images.py removes the
+prefix before it calls this module.
+
+Adding a fallback later (none is used now)
+------------------------------------------
+A fallback is a second place to look when the first one is empty. Each
+part of the credit comes from the first column in its list that has
+text (URL_COLUMNS, LINK_COLUMNS, CREATOR_COLUMNS); today each list has
+one column. To let the rights holder stand in for a missing creator,
+add "rightsholder" to CREATOR_COLUMNS: the Python and SQL forms both
+follow, and a test checks that. A fallback that is not a column, such
+as the record's page on GBIF, would go in link_of() and link_sql().
+
+Two places do not follow on their own. exploration/images/
+count_passing_images.py repeats the column checks itself and would need
+the same change. And a change to which licences pass also needs a label
+in describe_licence() in api/images.py; the test fails until it has one.
 """
 
 import re

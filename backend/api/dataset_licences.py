@@ -87,7 +87,7 @@ SPDX_URI = re.compile(r"^https?://spdx\.org/licenses/([^/]+?)(\.html)?$", re.IGN
 
 # Runs of white space, the way JavaScript's \s sees them (Python's \s
 # leaves out the byte order mark, which JavaScript counts).
-SPACES = re.compile(r"[\s﻿]+")
+SPACES = re.compile(r"[\s\ufeff]+")
 
 
 class _TextAndLinks(HTMLParser):
@@ -124,7 +124,7 @@ def read_html(html):
 def js_trim(text):
     """Return text with white space taken off both ends, as JavaScript's
     trim() does (it also takes off the byte order mark)."""
-    return text.strip().strip("﻿").strip()
+    return text.strip().strip("\ufeff").strip()
 
 
 def looks_like_html(text):

@@ -223,7 +223,8 @@ WEB_LINK = re.compile(r"^https?://[^\s'\"<>]+$", re.IGNORECASE)
 DOI_LINK = "https://doi.org/"
 
 # Every character Python or R could take as the end of a line.
-LINE_BREAKS = re.compile(r"[\r\n\v\f\x1c-\x1e\x85  ]+")
+# (\x85 is "next line", \u2028 "line separator", \u2029 "paragraph separator".)
+LINE_BREAKS = re.compile(r"[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]+")
 
 # How the header names each option, as the pages word them.
 DATASET_GROUP_LABELS = {"bc_data": "BC data", "pending": "May include BC"}

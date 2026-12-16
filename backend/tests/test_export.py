@@ -618,7 +618,8 @@ def test_r_reads_the_file_with_skip_4(tmp_path):
     assert [int(code) for code in codes.split(",")] == [ord(letter) for letter in TRICKY_TITLE]
 
 
-@pytest.mark.parametrize("words", ["eagle\nnests", "eagle\r\nnests", "eagle\rnests", "eagle nests"])
+# "\u2028" is the line separator.
+@pytest.mark.parametrize("words", ["eagle\nnests", "eagle\r\nnests", "eagle\rnests", "eagle\u2028nests"])
 def test_a_query_with_a_line_break_stays_on_one_header_line(client, words):
     response, header, columns, _ = download(client, "/api/export/datasets", q=words)
     assert header[1].startswith('# Search: words "eagle nests";')
@@ -629,7 +630,8 @@ def test_a_query_with_a_line_break_stays_on_one_header_line(client, words):
 
 
 def test_header_text_and_file_names_are_cleaned():
-    assert one_line("a\n\nb\r\nc d  e ") == "a b c d e"
+    # "\u2029" is the paragraph separator.
+    assert one_line("a\n\nb\r\nc\u2029d  e ") == "a b c d e"
     assert file_name("datasets", ["Truite/saumon: été 2020!", None], "2026-11-09") == \
         "bcbn_datasets_Truite-saumon-ete-2020_2026-11-09.csv"
     assert file_name("datasets", ["海"], "2026-11-09") == "bcbn_datasets_2026-11-09.csv"

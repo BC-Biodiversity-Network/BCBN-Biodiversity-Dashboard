@@ -28,7 +28,7 @@ def cgn_row(name, code, latitude, longitude, scale, term="Lake", category="Water
 def cgn_lakes(tmp_path, rows):
     """Write a small Canadian names file (with the real file's byte order mark) and read it."""
     path = tmp_path / "cgn.csv"
-    path.write_text("﻿" + "\n".join([CGN_HEADER] + rows) + "\n", encoding="utf-8")
+    path.write_text("\ufeff" + "\n".join([CGN_HEADER] + rows) + "\n", encoding="utf-8")
     return rules.read_cgn(str(path))
 
 

@@ -197,7 +197,8 @@ def tidy_text(frame):
                 or pdt.is_bool_dtype(frame[col])):
             frame[col] = (frame[col]
                           .astype("string")
-                          .str.replace(" ", " ", regex=False)
+                          # "\xa0" is a no-break space; it becomes a plain space.
+                          .str.replace("\xa0", " ", regex=False)
                           .str.replace(r"\s+", " ", regex=True)
                           .str.strip()
                           .replace({"": None}))

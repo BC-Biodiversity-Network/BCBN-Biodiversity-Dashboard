@@ -147,7 +147,8 @@ def tidy_value(value):
     """
     if pd.isna(value):
         return None
-    text = str(value).replace(" ", " ")
+    # "\xa0" is a no-break space; it becomes a plain space.
+    text = str(value).replace("\xa0", " ")
     text = re.sub(r"\s+", " ", text).strip()
     text = re.sub(r"^(\d{4}-\d{2}-\d{2}) 00:00:00$", r"\1", text)
     return text or None

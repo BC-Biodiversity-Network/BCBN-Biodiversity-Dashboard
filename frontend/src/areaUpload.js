@@ -84,7 +84,8 @@ export function hasUploadEnding(name) {
 export function readFileText(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result ?? '').replace(/^﻿/, ''))
+    // \ufeff is the byte order mark some programs put at the start of a file.
+    reader.onload = () => resolve(String(reader.result ?? '').replace(/^\ufeff/, ''))
     reader.onerror = () => reject(reader.error ?? new Error('The file could not be read.'))
     reader.readAsText(file, 'utf-8')
   })

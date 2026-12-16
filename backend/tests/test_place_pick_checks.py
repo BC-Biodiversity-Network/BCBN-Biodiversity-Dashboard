@@ -67,7 +67,8 @@ def answer(order, geonameid, quote="Susan Lake at Recreation Site", none_because
 def cgn(tmp_path, rows):
     """Write and read a small Canadian names file."""
     path = tmp_path / "cgn.csv"
-    path.write_text("﻿" + "\n".join([CGN_HEADER] + rows) + "\n", encoding="utf-8")
+    # "\ufeff" is the byte order mark the real file starts with.
+    path.write_text("\ufeff" + "\n".join([CGN_HEADER] + rows) + "\n", encoding="utf-8")
     return checks.drawing.read_cgn(str(path))
 
 
@@ -166,7 +167,7 @@ def test_the_whole_script_on_a_made_up_run(tmp_path, monkeypatch):
     geonames = tmp_path / "geonames.parquet"
     pd.DataFrame({"geonameid": [2, 2], "feature_class": ["H", "H"]}).to_parquet(geonames)
     table = tmp_path / "cgn.csv"
-    table.write_text("﻿" + "\n".join([CGN_HEADER, SUSAN_CGN]) + "\n", encoding="utf-8")
+    table.write_text("\ufeff" + "\n".join([CGN_HEADER, SUSAN_CGN]) + "\n", encoding="utf-8")
     drafts = tmp_path / "drafts.csv"
     drafts.write_text("dataset_id,name,draft_reading,draft_quote,draft_note\n"
                       f"{ITEM['dataset_id']},Susan Lake,right,Susan Lake at Recreation Site,\n", encoding="utf-8")
@@ -225,7 +226,7 @@ def test_a_failed_prompt_leaves_its_names_undrawn_and_is_listed(tmp_path, monkey
     geonames = tmp_path / "geonames.parquet"
     pd.DataFrame({"geonameid": [2], "feature_class": ["H"]}).to_parquet(geonames)
     table = tmp_path / "cgn.csv"
-    table.write_text("﻿" + "\n".join([CGN_HEADER, SUSAN_CGN]) + "\n", encoding="utf-8")
+    table.write_text("\ufeff" + "\n".join([CGN_HEADER, SUSAN_CGN]) + "\n", encoding="utf-8")
     out = tmp_path / "out"
     monkeypatch.setattr(sys, "argv", ["place_pick_checks.py", "--input", str(folder), "--run", str(run), "--out",
                                       str(out), "--geonames", str(geonames), "--cgn", str(table)])

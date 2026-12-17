@@ -365,7 +365,7 @@ to `data/api/`, where the API reads them.
 runs L11a, L11c, DataONE D10 and `build_api_datasets.py` with the new
 month's species card and BCSEE files (the scripts' defaults are last
 month's, in `data/api/`), and L11b only with `--with-name-check NAME`
-([docs/monthly-update.md](../../../docs/monthly-update.md), Part 2).
+([monthly-update/2-laptop-dataset-links.md](../../../monthly-update/2-laptop-dataset-links.md), Part 2).
 
 **L11b asks GBIF.** It is the only step here, besides L1, L2 `--live` and
 the Fir runs, that uses the network: it asks GBIF's species API for names
@@ -636,7 +636,7 @@ Not done for now.
 ---
 
 The monthly routine, in order with the exact commands, will be in
-`docs/monthly-update.md` (coming), and the step-by-step guide for a new
+`monthly-update/README.md` (coming), and the step-by-step guide for a new
 harvest in `docs/datasets-refresh.md` (coming). This guide does not repeat
 them. The Fir details are in [llm/fir/README.md](llm/fir/README.md): a
 dated working log of the runs so far, tied to one person's account on

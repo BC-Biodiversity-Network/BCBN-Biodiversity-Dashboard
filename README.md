@@ -297,5 +297,5 @@ decided yet. When to run each step: the opening lines of the
 guides, section 0 of the [lunaris](backend/pipeline/lunaris/README.md#0-two-kinds-of-update)
 and [dataone](backend/pipeline/dataone/README.md#0-two-kinds-of-update) guides,
 and each script's "When to run" line. The step-by-step guide to the monthly
-update is [docs/monthly-update.md](docs/monthly-update.md) (Part 1, the server
+update is [monthly-update/README.md](monthly-update/README.md) (Part 1, the server
 steps; Part 2, the dataset links on the laptop; Part 3, the deploy).

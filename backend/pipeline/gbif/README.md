@@ -512,7 +512,7 @@ keeps them, so a rebuilt clean product would hold somewhat more records.
 another, checks their results, and writes a report to read the next
 morning. The step-by-step instructions for the person who runs it, from
 logging in to copying the results, are in
-[docs/monthly-update.md](../../../docs/monthly-update.md). It only calls the
+[monthly-update/1-lab-server-gbif-bcsee.md](../../../monthly-update/1-lab-server-gbif-bcsee.md). It only calls the
 step scripts in this guide, with the same
 Python, so each step does exactly what is written above. Run it from
 `backend/` in the conda env `bcbn`. Step 1 can wait hours for GBIF, so

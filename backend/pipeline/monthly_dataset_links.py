@@ -7,7 +7,7 @@ What it does: Part 2 of the monthly update, on the laptop. Takes the site
   API would start on it, compares it with the current one, and writes a
   report. With --install, and only then, it puts the new files in place.
 When to run: Every month, after Part 1 has ended well and its site files
-  are on the laptop (docs/monthly-update.md, 3.8). It replaces running
+  are on the laptop (monthly-update/1-lab-server-gbif-bcsee.md, 3.8). It replaces running
   Lunaris L11a and L11c, the DataONE link step D10 and
   build_api_datasets.py by hand, and copying the files into data/api.
 Where it runs: the Mac (the laptop), with the repository's .venv.
@@ -64,7 +64,7 @@ Rules:
   7. L11b (check_dataset_species_names.py) asks GBIF's API and writes a
      person's name into the list, so it runs only with --with-name-check
      NAME, inside step 2, on the run's copy of the list.
-Details: "Part 2. Dataset links on your laptop" in docs/monthly-update.md.
+Details: "Part 2. Dataset links on your laptop" in monthly-update/2-laptop-dataset-links.md.
 
 The steps (the numbers used by --from-step and in steps/ and logs/):
    1 site_files     this script: the site files against MANIFEST.txt
@@ -501,7 +501,7 @@ def check_site_files(run, log):
     check = {"folder": str(folder), "problems": [], "notes": [], "files": []}
     if not (folder / "MANIFEST.txt").exists():
         raise StepFailed(f"{folder / 'MANIFEST.txt'} is missing. Copy the whole site_files folder of "
-                         f"the Part 1 run (docs/monthly-update.md, 3.8).")
+                         f"the Part 1 run (monthly-update/1-lab-server-gbif-bcsee.md, 3.8).")
     manifest = read_manifest(folder)
     listed = {name for name, _, _ in manifest}
     for name, size, digest in manifest:
@@ -556,7 +556,7 @@ def check_site_files(run, log):
     run.save()
     if check["problems"]:
         raise StepFailed("The site files are not complete: " + "; ".join(check["problems"])
-                         + ". Copy the folder again (docs/monthly-update.md, 3.8).")
+                         + ". Copy the folder again (monthly-update/1-lab-server-gbif-bcsee.md, 3.8).")
     return {"key_numbers": [f"{len(manifest)} files match MANIFEST.txt",
                             f"release {check['col_release']}"]}
 

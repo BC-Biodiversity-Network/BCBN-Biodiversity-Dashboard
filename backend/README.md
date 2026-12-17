@@ -83,7 +83,7 @@ is never written to disk or kept between requests.
 
 Each line says what the folder builds and roughly how often it is run.
 **The step-by-step guide to the monthly update is
-[docs/monthly-update.md](../docs/monthly-update.md)** (Part 1, the server
+[monthly-update/README.md](../monthly-update/README.md)** (Part 1, the server
 steps, is written; Part 2, the dataset links, is coming).
 [pipeline/gbif/README.md](pipeline/gbif/README.md)
 and [pipeline/bcsee/README.md](pipeline/bcsee/README.md) describe each of

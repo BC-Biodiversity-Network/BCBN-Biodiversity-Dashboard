@@ -286,7 +286,7 @@ python pipeline/bcsee/build_bcsee_status_display.py --data-dir ~/bcbn/data \
 `pipeline/monthly_gbif_bcsee.py` runs the GBIF steps 1 to 7 and these three
 steps on mank03, one after another, and writes a report. The step-by-step
 instructions for the person who runs it are in
-[docs/monthly-update.md](../../../docs/monthly-update.md). Its full guide is
+[monthly-update/1-lab-server-gbif-bcsee.md](../../../monthly-update/1-lab-server-gbif-bcsee.md). Its full guide is
 section 7 of [../gbif/README.md](../gbif/README.md); in short:
 
 - **Three ways to start**, from `backend/`: a new GBIF download (no option;

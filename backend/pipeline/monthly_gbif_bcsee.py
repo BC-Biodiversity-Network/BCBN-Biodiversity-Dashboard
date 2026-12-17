@@ -2064,7 +2064,7 @@ def section_site_files(run, lines):
     lines.append("")
     lines.append("Then, on the Mac, do not copy them into backend/data/api by hand: run "
                  "pipeline/monthly_dataset_links.py --site-files <the copied folder> (Part 2 of "
-                 "docs/monthly-update.md). It rebuilds the dataset links against these species "
+                 "monthly-update/2-laptop-dataset-links.md). It rebuilds the dataset links against these species "
                  "cards, checks the API would start, compares with the current files, and installs "
                  "them (with a backup) only when given --install.")
     lines.append("")

@@ -1,4 +1,14 @@
-"""Tests for GET /api/ranks/{rank} (api/ranks.py) and the sensitive-species
+"""What it checks: The rank card gets the right ranks above, species, records
+  and years, and the rank map its hexagons.
+Tests: backend/api/ranks.py and sensitive.py via GET /api/ranks/{rank} and GET
+  /api/ranks/{rank}/hexes
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder), with five more species made here.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_ranks.py
+
+Tests for GET /api/ranks/{rank} (api/ranks.py) and the sensitive-species
 hook it goes through (api/sensitive.py). The test data is conftest.py's,
 with five more species, so the cards can show homonyms and missing ranks:
 

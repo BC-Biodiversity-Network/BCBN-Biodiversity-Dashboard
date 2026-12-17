@@ -1,3 +1,14 @@
+// What it checks: The Native Land layer: its switch and note, how the
+//   territories that touch BC are drawn and named, its credits, and that it
+//   cannot be clicked.
+// Tests: frontend/src/HexMap.jsx, frontend/src/nativeLand.js,
+//   frontend/src/bcOutline.js, frontend/src/route.js, SiteFooter.jsx,
+//   DatasetsFooter.jsx
+// Test data: made-up territories in this file; the map (MapLibre, deck.gl) is
+//   a stand-in.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/NativeLandMap.test.jsx
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

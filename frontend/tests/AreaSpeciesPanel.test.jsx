@@ -1,3 +1,13 @@
+// What it checks: On one species' map, the area panel shows that species'
+//   records in the area, counts only the chosen years and links to the same
+//   records on GBIF.
+// Tests: frontend/src/AreaPanel.jsx (AreaSpeciesPanel),
+//   frontend/src/gbifLinks.js
+// Test data: a box over southern BC and answers to /api/area?species=, made in
+//   this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/AreaSpeciesPanel.test.jsx
+
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -6,7 +16,8 @@ import { boxShapeOf } from '../src/areaShapes'
 import { AREA_BC_ONLY_NOTE, GBIF_COUNT_NOTE, areaGbifNote } from '../src/gbifLinks'
 
 // The area panel on a single species' map: one species in an area, from
-// /api/area with species= (not yet shown on the page).
+// /api/area with species= (App.jsx shows it when an area is open on a
+// species' map).
 
 // The box over southern BC from step 1 (49 to 51 N, 125 to 116 W), at
 // hexagons of about 7 km (resolution 7), and how many hexagons it touches.

@@ -1,4 +1,13 @@
-"""Tests for pipeline/lunaris/check_dataset_species_names.py, with made-up
+"""What it checks: Species names found in datasets are sorted and checked
+  against GBIF by the agreed rules, and hand decisions are never changed.
+Tests: backend/pipeline/lunaris/check_dataset_species_names.py
+Test data: made-up species facts and GBIF answers in this file (no GBIF
+  requests).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_check_dataset_species_names.py
+
+Tests for pipeline/lunaris/check_dataset_species_names.py, with made-up
 species facts and GBIF answers (no calls to GBIF): which kind each row is,
 the plural and common-name rules, the GBIF rules for scientific spellings
 (confirmed, rejected, deferred), the review list, the answer cache, hand

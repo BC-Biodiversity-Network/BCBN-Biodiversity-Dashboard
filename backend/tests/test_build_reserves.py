@@ -1,4 +1,12 @@
-"""Tests for pipeline/reserves/build_reserves.py: the map outlines, the
+"""What it checks: The reserve outlines, the hexagons each reserve touches and
+  the metadata file are built correctly.
+Tests: backend/pipeline/reserves/build_reserves.py
+Test data: made-up reserve shapes near Vancouver, in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_build_reserves.py
+
+Tests for pipeline/reserves/build_reserves.py: the map outlines, the
 cells that touch each reserve, and the metadata file. Every reserve here is
 a made-up shape near Vancouver; no real reserve data is used, and nothing
 is written outside the test's own folder."""

@@ -1,4 +1,12 @@
-"""Tests that geo_filter_run.py judges what is left in the run's own
+"""What it checks: A finished BC filter run (DataONE or Lunaris) is seen as
+  finished, and a rerun asks only what is missing.
+Tests: backend/pipeline/lunaris/llm/geo_filter_run.py
+Test data: small runs in a temporary folder with a made-up model and lookup.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_filter_variant_todo.py
+
+Tests that geo_filter_run.py judges what is left in the run's own
 geography prompt variant (pipeline/lunaris/llm/geo_filter_run.py).
 
 The bug these guard against: Run.todo() rebuilt each pass 2 prompt in the

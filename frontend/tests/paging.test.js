@@ -1,3 +1,9 @@
+// What it checks: Page buttons always show the first, last and current page.
+// Tests: frontend/src/paging.js
+// Test data: none.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/paging.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import { pageItems } from '../src/paging'

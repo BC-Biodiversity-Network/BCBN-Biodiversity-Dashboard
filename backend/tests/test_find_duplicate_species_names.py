@@ -1,4 +1,12 @@
-"""Tests for find_duplicate_species_names.py (step 4a of the monthly update):
+"""What it checks: Step 4a lists the species names that have more than one key,
+  and replaces the real file only when every check passes.
+Tests: backend/pipeline/gbif/find_duplicate_species_names.py
+Test data: a tiny bc_occurrence.parquet made in the test's own folder.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_find_duplicate_species_names.py
+
+Tests for find_duplicate_species_names.py (step 4a of the monthly update):
 which names are listed, one classification per key when its records
 disagree, records with no specieskey, the row order, and that the real file
 is only replaced when every check passes. Everything runs on a tiny
@@ -158,7 +166,7 @@ def test_row_order(output):
 
 
 def test_step_4_can_read_the_output(tmp_path, monkeypatch):
-    """lookup_duplicate_species_keys.read_input (step 4) reads the file
+    """lookup_duplicate_species_keys.read_input (step 4b) reads the file
     without stopping, with record_count as a number."""
     occurrence = tmp_path / "bc_occurrence.parquet"
     make_parquet(occurrence, records())

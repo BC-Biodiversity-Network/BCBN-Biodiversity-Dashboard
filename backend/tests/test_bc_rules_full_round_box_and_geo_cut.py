@@ -1,4 +1,14 @@
-"""Tests for two fixes made before the DataONE filter 3 work (2026-11-23).
+"""What it checks: Two fixes stay fixed: a box all the way round the world no
+  longer crashes, and a prompt Ollama cut counts as an error.
+Tests: backend/pipeline/lunaris/bc_filter_rules.py,
+  backend/pipeline/lunaris/llm/geo_filter_run.py
+Test data: made in this file, with fake Ollama replies; the real BC outline and
+  saved rule results when they are on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_bc_rules_full_round*
+
+Tests for two fixes made before the DataONE filter 3 work (2026-11-23).
 
 1. pipeline/lunaris/bc_filter_rules.py: a box with west 180 and east -180
    used to crash measure_box (division by zero), because read as crossing

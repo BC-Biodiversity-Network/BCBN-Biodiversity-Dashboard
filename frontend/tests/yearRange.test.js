@@ -1,3 +1,10 @@
+// What it checks: Year ranges are written, read from the boxes and checked as
+//   people expect.
+// Tests: frontend/src/yearRange.js
+// Test data: none.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/yearRange.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import { incompleteYearsNote, readYearBoxes, sameYears, yearsKey, yearsLabel } from '../src/yearRange'

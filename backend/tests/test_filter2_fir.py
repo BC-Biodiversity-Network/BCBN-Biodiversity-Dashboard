@@ -1,4 +1,13 @@
-"""Tests for running filter 2 (prompt v6) on Fir with qwen3.6:35b-a3b: the v6
+"""What it checks: Filter 2 on Fir is sent with the right GPU slice, memory and
+  flash attention, and new runs are set up and scored correctly.
+Tests: backend/pipeline/lunaris/llm/fir/submit.sh, run_batch.py,
+  new_model_run.py; backend/exploration/llm/score_table.py
+Test data: made in a temporary folder; Slurm's sbatch is a stand-in.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_filter2_fir.py
+
+Tests for running filter 2 (prompt v6) on Fir with qwen3.6:35b-a3b: the v6
 submit script (pipeline/lunaris/llm/fir/submit.sh) with a stand-in for
 sbatch, run_batch.py's flash attention check, new_model_run.py (a new run
 folder with the same input batches), and exploration/llm/score_table.py

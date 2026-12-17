@@ -1,4 +1,13 @@
-"""Tests for GET /api/hexes/{cell} (api/cells.py) and the sensitive-species
+"""What it checks: A hexagon's panel gets the right totals, species and years,
+  through the hook that would hide sensitive species.
+Tests: backend/api/cells.py and sensitive.py via GET /api/hexes/{cell}
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_cells.py
+
+Tests for GET /api/hexes/{cell} (api/cells.py) and the sensitive-species
 hook it goes through (api/sensitive.py). The client and the test species
 are in conftest.py. Hexagon A (872800b30ffffff at resolution 7) holds AAAA
 (the robin: 3 records from 2020 and 2 with no year) and CCCC (1 record from

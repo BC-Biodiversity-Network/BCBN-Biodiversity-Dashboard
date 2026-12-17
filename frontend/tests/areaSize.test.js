@@ -1,3 +1,10 @@
+// What it checks: The "Auto" hexagon size picks a size that fits the area, and
+//   refuses with the right message when none does.
+// Tests: frontend/src/areaSize.js
+// Test data: boxes and pastes made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/areaSize.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import { boxCells } from '../src/area'

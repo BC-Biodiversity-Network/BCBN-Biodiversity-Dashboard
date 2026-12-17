@@ -1,3 +1,10 @@
+// What it checks: The rank card names the rank and the ranks above it, lists
+//   its species, follows the year range, and links and downloads correctly.
+// Tests: frontend/src/RankCard.jsx
+// Test data: answers for the family Turdidae made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/RankCard.test.jsx
+
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

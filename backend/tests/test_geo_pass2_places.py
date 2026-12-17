@@ -1,4 +1,12 @@
-"""Tests for the part of the pass 2 prompt after the record
+"""What it checks: The places part of the pass 2 prompt lists pass 1's places
+  and the GeoNames candidates faithfully, without our own reading.
+Tests: backend/pipeline/lunaris/llm/geo_pass2_places.py
+Test data: a made-up BC, record and lookup results in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_pass2_places.py
+
+Tests for the part of the pass 2 prompt after the record
 (pipeline/lunaris/llm/geo_pass2_places.py), used by version C4: the Place
 list from pass 1 with the note that another language model made it, the
 GeoNames candidates

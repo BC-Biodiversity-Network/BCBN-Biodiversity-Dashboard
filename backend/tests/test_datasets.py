@@ -1,4 +1,14 @@
-"""Tests for the dataset endpoints (api/datasets.py), Lunaris and DataONE
+"""What it checks: The Datasets list and detail search, sort, filter, page and
+  find datasets correctly, and a bad dataset file stops the API.
+Tests: backend/api/datasets.py via GET /api/datasets, GET /api/datasets/{id}
+  and GET /api/dataset?id=
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_datasets.py
+
+Tests for the dataset endpoints (api/datasets.py), Lunaris and DataONE
 datasets together: the list's keyword search, sort, filters, paging and
 option counts, the detail by id (including another copy's id, an id with a
 slash, and ids given as ?id= with "//" or braces), the fields left out, the

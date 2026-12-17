@@ -1,4 +1,14 @@
-"""
+"""What it checks: The Lunaris settings file works, the checks pass on a new
+  harvest but stop a broken one, and no personal paths are left in the code.
+Tests: backend/pipeline/lunaris/lunaris_settings.py and the scripts that use it
+  (build_bc_filter_rules.py, build_filter3_union.py, build_label_sample.py,
+  export_dataset_source_checks.py)
+Test data: small fake harvests in a temporary folder; the pipeline's code, read
+  as text.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_lunaris_settings.py
+
 Tests for lunaris_settings.py and for the Lunaris checks that used to stop
 on a value written into the code (2026-12-16): the settings and --set, the
 files outside the repository, the failed filter 2 records read from the

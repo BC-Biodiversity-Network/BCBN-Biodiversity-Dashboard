@@ -1,9 +1,21 @@
-"""Tests for pipeline/lunaris/compare_filter2_35b.py, on made-up records: the
+"""What it checks: Filter 2's model answers and hand decisions combine into the
+  right kept datasets, and the hand decision file holds what was agreed.
+Tests: backend/pipeline/lunaris/compare_filter2_35b.py
+Test data: made-up records in this file; the real
+  backend/pipeline/lunaris/filter2_hand_decisions.csv; rules_2026_10_v2.csv
+  when it is on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_compare_filter2_35b.py
+
+Tests for pipeline/lunaris/compare_filter2_35b.py, on made-up records: the
 answers go through decide(), hand decisions win over the model both ways, a
 failed record with no hand decision stops, the groups and catalogue counts
 add up, the sample is the same every run, the rules check finds a changed
 row, copy groups and new copies are found, the reviewed records are lined
-up, and the hand decision file holds the 4 decisions as agreed."""
+up, and the hand decision file holds the decisions as agreed (the 3
+failed records kept, the Manitoba record and the 43 CanWIN copies of
+2026-11-02 left out)."""
 
 import sys
 from pathlib import Path

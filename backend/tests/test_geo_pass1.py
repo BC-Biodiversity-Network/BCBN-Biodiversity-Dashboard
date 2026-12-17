@@ -1,4 +1,13 @@
-"""Tests for pass 1 of the geography step: the record text the model is
+"""What it checks: Pass 1 shows the model each record's own text faithfully,
+  and its answers are cleaned up by the agreed checks.
+Tests: backend/pipeline/lunaris/llm/geo_record_text.py, geo_prompt_v3.py,
+  geo_answer_checks.py
+Test data: a made-up BC (a triangle) and records in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_pass1.py
+
+Tests for pass 1 of the geography step: the record text the model is
 shown (pipeline/lunaris/llm/geo_record_text.py, used by geo_prompt_v3.py),
 the answer check and clean-up in geo_prompt_v3.py, and the code checks in
 geo_answer_checks.py.

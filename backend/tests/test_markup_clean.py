@@ -1,4 +1,12 @@
-"""Tests for pipeline/dataone/markup_clean.py, the clean-up of markup in the
+"""What it checks: HTML, Markdown and other markup is cleaned out of DataONE
+  text by the agreed rules, in the right order.
+Tests: backend/pipeline/dataone/markup_clean.py
+Test data: made-up text in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_markup_clean.py
+
+Tests for pipeline/dataone/markup_clean.py, the clean-up of markup in the
 DataONE display text.
 
 What they check, on made-up text: each rule (entities, tags, language tags,

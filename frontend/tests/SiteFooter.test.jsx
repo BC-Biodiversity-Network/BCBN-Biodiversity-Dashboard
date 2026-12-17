@@ -1,3 +1,10 @@
+// What it checks: The species map footer keeps its exact wording, sources,
+//   licence statements and links, folded under "About this data".
+// Tests: frontend/src/SiteFooter.jsx
+// Test data: the expected footer text, kept in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/SiteFooter.test.jsx
+
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 

@@ -1,4 +1,14 @@
-"""Tests for the DataONE datasets export (pipeline/dataone/export_dataone_datasets.py)
+"""What it checks: DataONE datasets are exported with accents repaired, copies
+  grouped, the right copy shown, and correct dates, links and licences.
+Tests: backend/pipeline/dataone/export_dataone_datasets.py, text_repair.py,
+  copy_groups.py, dataone_licences.py
+Test data: made-up records in this file; the real export when it is on this
+  machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_export_dataone_datasets.py
+
+Tests for the DataONE datasets export (pipeline/dataone/export_dataone_datasets.py)
 and the modules it uses: text_repair.py, copy_groups.py and dataone_licences.py.
 
 What they check, on made-up records:

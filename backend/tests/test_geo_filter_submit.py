@@ -1,4 +1,13 @@
-"""Tests for submitting the BC filter's run on Fir (pipeline/lunaris/llm/fir/
+"""What it checks: Sending the BC filter run to Fir sets flash attention and
+  memory as agreed, and refuses a run folder set up differently.
+Tests: backend/pipeline/lunaris/llm/fir/geo_filter_submit.sh,
+  fir/flash_attention.sh
+Test data: a temporary folder; Slurm's sbatch is a stand-in.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_filter_submit.py
+
+Tests for submitting the BC filter's run on Fir (pipeline/lunaris/llm/fir/
 geo_filter_submit.sh and fir/flash_attention.sh), with a stand-in for
 Slurm's sbatch that only records what it was given: flash attention is off
 by default for qwen3.6 models and left alone for the others; a setting made

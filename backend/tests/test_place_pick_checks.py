@@ -1,4 +1,12 @@
-"""Tests for the place lookup's stage 3 checks (pipeline/lunaris/place_pick_checks.py):
+"""What it checks: The place lookup's stage 3 checks (quotes, the two orders,
+  drawing, distances) give the right results.
+Tests: backend/pipeline/lunaris/place_pick_checks.py
+Test data: a made-up input and run folder in a temporary folder.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_place_pick_checks.py
+
+Tests for the place lookup's stage 3 checks (pipeline/lunaris/place_pick_checks.py):
 the quote check (exact text, pieces joined with "..." only in order), the
 outcome of the two orders, which agreed places are drawn, the Water Hub
 distances, the list of lakes at 1:1,000,000, and a whole run of the script

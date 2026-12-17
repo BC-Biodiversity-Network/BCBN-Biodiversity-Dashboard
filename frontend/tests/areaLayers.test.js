@@ -1,3 +1,10 @@
+// What it checks: An area on the map is named and framed by its shapes, and
+//   the hexagon size locks to it, with a legend that says why.
+// Tests: frontend/src/areaLayers.js
+// Test data: a box around Kamloops, made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/areaLayers.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import { boxCells } from '../src/area'

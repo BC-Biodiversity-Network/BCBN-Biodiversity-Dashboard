@@ -1,4 +1,13 @@
-"""
+"""What it checks: The DataONE settings file works, and the checks pass on a
+  new harvest but still stop a broken one.
+Tests: backend/pipeline/dataone/dataone_settings.py and the scripts that use it
+  (prepare_filter2_input.py, prepare_cut_rerun.py, build_filter2_union.py,
+  prepare_filter3_input.py, build_filter3_final.py)
+Test data: small fake harvests in a temporary folder.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_dataone_settings.py
+
 Tests for dataone_settings.py and for the DataONE checks that used to stop
 on a count written into the code (2026-12-16). Each check is run on a small
 fake harvest whose counts differ from the 2026-11-18 ones, which must pass,

@@ -1,4 +1,13 @@
-"""Tests for the checks db.py runs when the API starts: a missing or wrong
+"""What it checks: The API refuses to start with a missing or wrong data file,
+  and names every problem.
+Tests: backend/api/db.py (open_data), run when the API starts
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder), some broken on purpose.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_startup_checks.py
+
+Tests for the checks db.py runs when the API starts: a missing or wrong
 data file must stop the start-up with a message naming every problem."""
 
 import logging

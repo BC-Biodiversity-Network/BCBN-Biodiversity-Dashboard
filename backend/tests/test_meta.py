@@ -1,4 +1,13 @@
-"""Tests for GET /api/meta. The client fixture is in conftest.py."""
+"""What it checks: The API reports where the data comes from, its totals,
+  harvest dates and the sensitive-species setting.
+Tests: backend/api/main.py via GET /api/meta
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_meta.py
+
+Tests for GET /api/meta. The client fixture is in conftest.py."""
 
 from fastapi.testclient import TestClient
 

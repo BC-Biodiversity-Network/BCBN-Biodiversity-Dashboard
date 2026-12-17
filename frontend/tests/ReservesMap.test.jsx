@@ -1,3 +1,11 @@
+// What it checks: The First Nations reserves layer: its switch, its outlines
+//   and names on the map, and that clicks pass through it.
+// Tests: frontend/src/HexMap.jsx, frontend/src/reserves.js
+// Test data: made-up reserve outlines in this file; the map (MapLibre,
+//   deck.gl) is a stand-in.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/ReservesMap.test.jsx
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

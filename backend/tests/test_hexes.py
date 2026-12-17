@@ -1,4 +1,13 @@
-"""Tests for GET /api/species/{key}/hexes (api/hexes.py). The client and the
+"""What it checks: A species map gets the right hexagons and counts for each
+  hexagon size and year range, old species keys included.
+Tests: backend/api/hexes.py via GET /api/species/{key}/hexes
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_hexes.py
+
+Tests for GET /api/species/{key}/hexes (api/hexes.py). The client and the
 test species are in conftest.py: AAAA (the robin) has 3 records from 2020
 and 2 with no year; BBBB has 3 records from 2019 and old key OLD1 merged
 into it; ZZZZ is in BCSEE but has no card. The test data's years run from

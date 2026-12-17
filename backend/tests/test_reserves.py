@@ -1,4 +1,14 @@
-"""Tests for the reserve layer and the reserve reminder (api/reserves.py):
+"""What it checks: The reserve layer and reminder work as agreed, and nothing
+  can ask the API about a reserve or reach the reserve data through it.
+Tests: backend/api/reserves.py via GET /api/reserves, GET /api/hexes/{cell},
+  GET /api/area and their CSV downloads
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder), plus made-up reserves.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_reserves.py
+
+Tests for the reserve layer and the reserve reminder (api/reserves.py):
 GET /api/reserves, reserve_names in /api/hexes/{cell} and /api/area, the
 note in their CSV downloads, rule A and rule B, the API without the
 reserve files, and the privacy rules (nothing takes a reserve as input;

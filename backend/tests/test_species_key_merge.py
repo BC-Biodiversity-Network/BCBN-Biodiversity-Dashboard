@@ -1,4 +1,15 @@
-"""Tests for the hand-checked species key merge: the rules a manual row of
+"""What it checks: Hand-checked species key merges follow the rules, and the
+  merged card and BC status come out right.
+Tests: backend/pipeline/gbif/make_species_key_merge.py,
+  backend/pipeline/gbif/build_species_tables.py,
+  backend/pipeline/bcsee/build_bcsee_status_display.py
+Test data: tiny files in the test's own folder; the real merge list, Catalogue
+  of Life file and species cards when they are on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_species_key_merge.py
+
+Tests for the hand-checked species key merge: the rules a manual row of
 species_key_merge_manual.csv must pass (make_species_key_merge.py), the same
 synonym rule in build_species_tables.py, the merged card, and the BCSEE
 status that follows the merge. Cooper's Hawk (VP2T6 Accipiter cooperii

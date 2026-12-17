@@ -1,3 +1,10 @@
+// What it checks: The BCSEE definitions, the OGL-BC statement and the
+//   citations keep the agreed wording.
+// Tests: frontend/src/bcseeDefinitions.js, frontend/src/sources.js
+// Test data: none.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/sources.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import { BCSEE_LIST_DEFINITIONS, bcseeDefinition } from '../src/bcseeDefinitions'

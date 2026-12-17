@@ -1,3 +1,11 @@
+// What it checks: The Download CSV buttons point to the right download
+//   addresses and go nowhere when turned off.
+// Tests: frontend/src/CsvDownload.jsx, frontend/src/api.js (the download
+//   addresses)
+// Test data: made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/CsvDownload.test.jsx
+
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

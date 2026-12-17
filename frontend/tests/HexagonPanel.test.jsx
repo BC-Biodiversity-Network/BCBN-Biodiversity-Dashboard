@@ -1,3 +1,12 @@
+// What it checks: The hexagon panel shows a hexagon's size, records and
+//   species (filtered, paged, with a chart by year) and its GBIF and CSV
+//   links.
+// Tests: frontend/src/HexagonPanel.jsx, frontend/src/YearBars.jsx,
+//   frontend/src/gbifLinks.js
+// Test data: answers to /api/hexes/{cell} made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/HexagonPanel.test.jsx
+
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

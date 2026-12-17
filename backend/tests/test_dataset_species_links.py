@@ -1,4 +1,14 @@
-"""Tests for the links between Lunaris datasets and species in the API: the
+"""What it checks: Datasets and species are linked both ways: the species
+  filter, the dataset's page and the count on the species card agree.
+Tests: backend/api/datasets.py, species.py and db.py via GET /api/datasets, GET
+  /api/datasets/{id} and GET /api/species/{key}
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_dataset_species_links.py
+
+Tests for the links between Lunaris datasets and species in the API: the
 species filter of GET /api/datasets, the linked species and other
 organisms of GET /api/datasets/{id}, the count on the species card (the
 same datasets as the filtered list), and the start-up checks on

@@ -1,4 +1,11 @@
-"""Tests for images.py: licence labels and the iNaturalist image size."""
+"""What it checks: Photo licence labels and iNaturalist photo sizes are right.
+Tests: backend/api/images.py
+Test data: made in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_images.py
+
+Tests for images.py: licence labels and the iNaturalist image size."""
 
 import pytest
 

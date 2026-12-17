@@ -1,3 +1,10 @@
+// What it checks: The area text in the web address is read and written
+//   exactly, with the same sizes, point limits and number format as the API.
+// Tests: frontend/src/areaShapes.js
+// Test data: made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/areaShapes.test.js
+
 import { getHexagonAreaAvg } from 'h3-js'
 import { describe, expect, it } from 'vitest'
 

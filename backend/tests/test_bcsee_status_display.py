@@ -1,4 +1,12 @@
-"""Tests for pipeline/bcsee/build_bcsee_status_display.py: which BCSEE
+"""What it checks: Which BC status (BCSEE) entries are kept, how they are
+  ordered and grouped, and the Catalogue of Life release check.
+Tests: backend/pipeline/bcsee/build_bcsee_status_display.py
+Test data: made-up tables written in the test's own folder (no GBIF requests).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_bcsee_status_display.py
+
+Tests for pipeline/bcsee/build_bcsee_status_display.py: which BCSEE
 entries are kept, how they are ordered and grouped, and the Catalogue of
 Life release check before any GBIF name is looked up. Nothing here talks
 to GBIF or writes outside the test's own folder."""

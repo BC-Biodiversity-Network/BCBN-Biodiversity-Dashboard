@@ -1,4 +1,12 @@
-"""Tests for pipeline/lunaris/filter2_35b_followups.py, on made-up records:
+"""What it checks: Filter 2's follow-up scores and samples are right and never
+  write over an earlier file.
+Tests: backend/pipeline/lunaris/filter2_35b_followups.py
+Test data: made-up records (helpers from test_compare_filter2_35b.py).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_filter2_35b_followups.py
+
+Tests for pipeline/lunaris/filter2_35b_followups.py, on made-up records:
 the reviewed records outside the harvest are left out, a test run missing a
 record stops, a full run is scored by its keep set, the scores match
 score_trial.score, disagreements are listed heaviest first, the sample of 40

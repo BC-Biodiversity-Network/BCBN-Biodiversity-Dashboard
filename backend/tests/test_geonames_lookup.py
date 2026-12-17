@@ -1,4 +1,14 @@
-"""Tests for the GeoNames lookup (pipeline/lunaris/geonames_lookup.py): the
+"""What it checks: Place names are matched to GeoNames by the agreed steps,
+  then ordered and summarised correctly.
+Tests: backend/pipeline/lunaris/geonames_lookup.py
+Test data: a tiny made-up table in a temporary folder;
+  backend/pipeline/lunaris/geonames_hand_entries.csv; the real table when it is
+  built.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geonames_lookup.py
+
+Tests for the GeoNames lookup (pipeline/lunaris/geonames_lookup.py): the
 normalising rules (and that original names are never changed), the order of
 the matching steps (exact, as_written, plural removed, approximate, direction
 word removed), how places are ordered (hints, feature words, population),

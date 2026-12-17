@@ -1,4 +1,13 @@
-"""Tests for pipeline/build_api_datasets.py, the merge of the Lunaris and
+"""What it checks: Lunaris and DataONE datasets merge correctly into the API's
+  dataset files, and the merge's checks catch each problem.
+Tests: backend/pipeline/build_api_datasets.py
+Test data: made-up rows and small files in a temporary folder; the real output
+  when it is on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_build_api_datasets.py
+
+Tests for pipeline/build_api_datasets.py, the merge of the Lunaris and
 DataONE datasets into the files the API will read.
 
 What they check, on made-up rows: the merged schema (Lunaris columns

@@ -1,4 +1,13 @@
-"""
+"""What it does: Writes a tiny made-up copy of the API's eight data files to a
+  temporary folder and gives tests an API client on it (fixtures data_dir,
+  settings, client); points every test at an empty licence hand-decided list.
+Used by: test_area.py, test_area_multi.py, test_area_species.py, test_cells.py,
+  test_dataset_licences.py, test_dataset_species_links.py, test_datasets.py,
+  test_export.py, test_hexes.py, test_meta.py, test_native_land.py,
+  test_overview.py, test_rank_search.py, test_ranks.py, test_reserves.py,
+  test_search.py, test_species.py, test_species_list.py, test_startup_checks.py
+  (and pytest itself, for the empty licence list in every test)
+
 conftest.py
 
 Shared test set-up: writes a tiny copy of the API's eight data files into a

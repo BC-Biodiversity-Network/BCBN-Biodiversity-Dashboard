@@ -1,4 +1,15 @@
-"""Tests for an area made of several shapes (api/area.py): the hexagons of
+"""What it checks: An area made of several shapes joins their hexagons and
+  applies the size rules, and a single box still gives the answers it gave
+  before.
+Tests: backend/api/area.py, export.py and gbif_links.py via GET /api/area and
+  GET /api/export/area; frontend/src/gbifLinks.js, run with node
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_area_multi.py
+
+Tests for an area made of several shapes (api/area.py): the hexagons of
 each shape joined into one set, the size rules for each shape and for the
 whole area, the polygon area formula, and that the routes' single box
 still gives exactly the answers it gave before shapes came in. The client

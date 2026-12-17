@@ -1,3 +1,12 @@
+// What it checks: A dataset's details (abstract, licences as plain text,
+//   location, copies, source checks and links) show correctly, for Lunaris and
+//   DataONE datasets.
+// Tests: frontend/src/DatasetDetail.jsx, frontend/src/datasetText.js
+// Test data: made in this file: the CanWIN Bald Eagles record with made-up
+//   licences and copies, and made-up DataONE records.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/DatasetDetail.test.jsx
+
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

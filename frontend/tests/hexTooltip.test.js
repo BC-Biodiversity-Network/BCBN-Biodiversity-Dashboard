@@ -1,3 +1,10 @@
+// What it checks: The overview hover box shows a hexagon's records and
+//   species, never its H3 cell id.
+// Tests: frontend/src/hexTooltip.js
+// Test data: one hexagon made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/hexTooltip.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import { getTooltip } from '../src/hexTooltip'

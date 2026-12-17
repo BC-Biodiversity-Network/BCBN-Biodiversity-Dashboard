@@ -1,3 +1,10 @@
+// What it checks: The hexagon size changes with the zoom at the right points,
+//   without flickering back and forth.
+// Tests: frontend/src/zoomTiers.js
+// Test data: none.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/zoomTiers.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import {

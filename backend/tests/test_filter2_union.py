@@ -1,4 +1,13 @@
-"""Tests for the DataONE filter 2 union (pipeline/dataone/build_filter2_union.py)
+"""What it checks: DataONE filter 2 joins the two models' answers correctly,
+  including the reruns of prompts that were cut.
+Tests: backend/pipeline/dataone/build_filter2_union.py,
+  backend/pipeline/dataone/filter2_common.py
+Test data: made-up records and run folders in a temporary folder.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_filter2_union.py
+
+Tests for the DataONE filter 2 union (pipeline/dataone/build_filter2_union.py)
 and its shared helpers (pipeline/dataone/filter2_common.py), on made-up
 records and made-up run folders in a temporary folder.
 

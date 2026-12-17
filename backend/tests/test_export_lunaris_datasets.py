@@ -1,4 +1,12 @@
-"""Tests for pipeline/lunaris/export_lunaris_datasets.py, on made-up
+"""What it checks: Lunaris datasets are exported with the right copy shown and
+  correct links, licences, boxes, places and organisms.
+Tests: backend/pipeline/lunaris/export_lunaris_datasets.py
+Test data: made-up records in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_export_lunaris_datasets.py
+
+Tests for pipeline/lunaris/export_lunaris_datasets.py, on made-up
 records: which copy is shown (best front end group, then the latest Issued
 date, then the datestamp, then the lowest id; a CanWIN copy gives way to its
 open.canada.ca twin in the same group), which groups are exported,

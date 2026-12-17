@@ -1,3 +1,11 @@
+// What it checks: The page's requests to the API are built correctly, agree
+//   with the API on which searches are too short, and report failures plainly.
+// Tests: frontend/src/api.js
+// Test data: made in this file; the letter counts were taken from the API
+//   (backend/api/search.py).
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/api.test.js
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {

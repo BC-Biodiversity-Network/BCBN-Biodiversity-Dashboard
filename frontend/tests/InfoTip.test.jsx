@@ -1,3 +1,10 @@
+// What it checks: The small "?" tips open with a tap and close with a tap
+//   elsewhere.
+// Tests: frontend/src/InfoTip.jsx
+// Test data: none.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/InfoTip.test.jsx
+
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 

@@ -1,4 +1,13 @@
-"""Tests for the ranks in GET /api/search (api/rank_search.py) and the
+"""What it checks: The search finds ranks (a genus, a family...) correctly,
+  including a genus GBIF files in two places.
+Tests: backend/api/rank_search.py and sensitive.py via GET /api/search
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder), with test_ranks.py's species and two more made here.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_rank_search.py
+
+Tests for the ranks in GET /api/search (api/rank_search.py) and the
 sensitive-species hook they go through (api/sensitive.py). The test data is
 test_ranks.py's (conftest.py's species, two Prunellas, a second Turdus, a
 bee with no order, a thrush with no genus), with two more species of one

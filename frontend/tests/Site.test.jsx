@@ -1,3 +1,10 @@
+// What it checks: Each web address opens the right page (home, map, Datasets),
+//   and the top bar and its links switch between pages correctly.
+// Tests: frontend/src/Site.jsx, frontend/src/route.js
+// Test data: none; the map page and the Datasets page are stand-ins.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/Site.test.jsx
+
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

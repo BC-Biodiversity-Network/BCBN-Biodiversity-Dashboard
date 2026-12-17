@@ -1,3 +1,10 @@
+// What it checks: The search box waits for typing to pause, shows species and
+//   ranks clearly, works from the keyboard and says when nothing matches.
+// Tests: frontend/src/SearchBox.jsx (and the search request in api.js)
+// Test data: made-up search results in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/SearchBox.test.jsx
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

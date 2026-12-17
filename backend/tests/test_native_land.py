@@ -1,4 +1,11 @@
-"""
+"""What it checks: Native Land's territories pass through the API unchanged,
+  with the key kept secret and nothing stored.
+Tests: backend/api/native_land.py via GET /api/native-land/territories
+Test data: a fake Native Land made in this file (no network requests).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_native_land.py
+
 test_native_land.py
 
 Tests for GET /api/native-land/territories (native_land.py), with a fake

@@ -1,3 +1,10 @@
+// What it checks: Every page state is written into the web address and read
+//   back the same, so shared links and the back button work.
+// Tests: frontend/src/route.js
+// Test data: made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/route.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import {

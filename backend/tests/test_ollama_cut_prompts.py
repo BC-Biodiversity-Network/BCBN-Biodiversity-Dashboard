@@ -1,4 +1,13 @@
-"""Tests for run_batch.py catching prompts Ollama cut silently.
+"""What it checks: Prompts Ollama cut without saying so are caught as errors,
+  so they are asked again with more room.
+Tests: backend/pipeline/lunaris/llm/run_batch.py,
+  backend/pipeline/lunaris/llm/ollama_client.py
+Test data: fake replies made in this file (no server).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_ollama_cut_prompts.py
+
+Tests for run_batch.py catching prompts Ollama cut silently.
 
 Ollama 0.40 cuts a prompt longer than the context to num_ctx // 2 + 2
 tokens (8,194 at 16,384) instead of refusing it. run_batch.py now turns such

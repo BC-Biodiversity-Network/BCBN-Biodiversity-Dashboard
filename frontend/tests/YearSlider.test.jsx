@@ -1,3 +1,10 @@
+// What it checks: The year slider shows the right years and applies a range
+//   only once a handle is let go.
+// Tests: frontend/src/YearFilter.jsx, frontend/src/yearRange.js
+// Test data: made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/YearSlider.test.jsx
+
 import { useState } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

@@ -1,3 +1,10 @@
+// What it checks: Drawing a polygon point by point refuses crossing edges,
+//   closes correctly and draws its lines.
+// Tests: frontend/src/areaPolygon.js
+// Test data: made in this file (a pretend map of 100 pixels to a degree).
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/areaPolygon.test.js
+
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

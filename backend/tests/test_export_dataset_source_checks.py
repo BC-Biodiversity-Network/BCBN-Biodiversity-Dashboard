@@ -1,4 +1,12 @@
-"""Tests for pipeline/lunaris/export_dataset_source_checks.py, on made-up
+"""What it checks: The source check's access, dates and licences become the
+  plain values the site shows, with the hand checks added.
+Tests: backend/pipeline/lunaris/export_dataset_source_checks.py
+Test data: made-up rows in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_export_dataset_source_checks.py
+
+Tests for pipeline/lunaris/export_dataset_source_checks.py, on made-up
 rows: the check's access words become the plain values (the BC Data
 Catalogue's download_audience among them), dates go with the dated values
 only, licences are read from the check's text (Zenodo's id replaced by the

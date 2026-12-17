@@ -1,4 +1,12 @@
-"""Tests for pipeline/lunaris/filter2_35b_check_new.py, on made-up answers:
+"""What it checks: The extra check of filter 2's answers uses decide()'s rules
+  and never changes a value of the earlier file.
+Tests: backend/pipeline/lunaris/filter2_35b_check_new.py
+Test data: made-up answers (helpers from test_compare_filter2_35b.py).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_filter2_35b_check_new.py
+
+Tests for pipeline/lunaris/filter2_35b_check_new.py, on made-up answers:
 the rule found for an answer follows decide()'s order and always agrees with
 decide(), the pools give the asked numbers in a fixed shuffled order, the
 answer rows hold the pool and the facts, and the fuller copy keeps every

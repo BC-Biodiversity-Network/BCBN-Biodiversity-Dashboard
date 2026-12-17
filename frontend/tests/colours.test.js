@@ -1,3 +1,10 @@
+// What it checks: The map's colour bins, colours and see-through levels stay
+//   as decided.
+// Tests: frontend/src/colours.js
+// Test data: none.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/colours.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import {

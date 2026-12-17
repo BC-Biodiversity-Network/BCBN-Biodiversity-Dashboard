@@ -1,4 +1,13 @@
-"""Tests for the last step of the Lunaris BC filter (pipeline/lunaris/
+"""What it checks: The last step of the Lunaris BC filter gives every record
+  one class and display group, by the agreed rules and hand checks.
+Tests: backend/pipeline/lunaris/build_filter3_final.py,
+  backend/pipeline/lunaris/filter3_checks.py
+Test data: made-up records in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_filter3_final.py
+
+Tests for the last step of the Lunaris BC filter (pipeline/lunaris/
 build_filter3_final.py and filter3_checks.py), on made-up records: step 1's
 bc and not_bc become bc_only and elsewhere, needs_llm records take the class
 from the model's facts, the BC-only catalogue rule turns elsewhere, unknown,

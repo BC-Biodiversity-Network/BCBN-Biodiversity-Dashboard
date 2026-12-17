@@ -1,4 +1,14 @@
-"""Tests for parts of one BC filter run starting at the same moment
+"""What it checks: Many parts of one BC filter run can start at once without
+  breaking each other's files, and a failed part shows as failed.
+Tests: backend/pipeline/lunaris/llm/geo_filter_run.py, geo_filter_status.py,
+  fir/flash_attention.sh
+Test data: a made-up model, lookup and records (from test_geo_filter_run.py and
+  test_geo_pass2_places.py), in a temporary folder.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_filter_parts.py
+
+Tests for parts of one BC filter run starting at the same moment
 (pipeline/lunaris/llm/geo_filter_run.py and fir/flash_attention.sh), and for
 the status tool on a part whose job failed (geo_filter_status.py).
 

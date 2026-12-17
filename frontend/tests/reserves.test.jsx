@@ -1,3 +1,12 @@
+// What it checks: The reserve reminder in the panels, the reserve setting in
+//   the web address, the Indigenous data page and the footer's reserve credit.
+// Tests: frontend/src/reserves.js, HexagonPanel.jsx, AreaPanel.jsx,
+//   IndigenousDataPage.jsx, SiteFooter.jsx, route.js
+// Test data: made-up reserves and answers to /api/hexes/{cell} and /api/area,
+//   in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/reserves.test.jsx
+
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

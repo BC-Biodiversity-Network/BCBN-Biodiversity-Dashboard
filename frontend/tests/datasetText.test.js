@@ -1,3 +1,11 @@
+// What it checks: Dataset labels, licences, boxes, locations, source checks
+//   and DataONE wording are written correctly.
+// Tests: frontend/src/datasetText.js
+// Test data: made in this file, with real rights entries from the 2026-10-20
+//   harvest.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/datasetText.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import {

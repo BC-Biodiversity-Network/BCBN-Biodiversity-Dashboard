@@ -1,4 +1,13 @@
-"""Tests for the place lookup's model run (pipeline/lunaris/llm/place_pick_run.py)
+"""What it checks: The place lookup's model run checks, asks, retries, resumes
+  and merges correctly.
+Tests: backend/pipeline/lunaris/llm/place_pick_run.py,
+  backend/pipeline/lunaris/llm/place_pick_prepare.py
+Test data: a fake model and made-up records, in a temporary folder.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_place_pick_run.py
+
+Tests for the place lookup's model run (pipeline/lunaris/llm/place_pick_run.py)
 and its input (place_pick_prepare.py), with a fake model: every prompt is
 checked against the Mac's fingerprint before anything is asked, each record
 is asked in both orders, an answer that does not fit is asked once more, a

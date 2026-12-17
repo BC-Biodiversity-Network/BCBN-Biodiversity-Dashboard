@@ -1,4 +1,13 @@
-"""Tests for GET /api/overview/hexes (api/overview.py) on the small test data
+"""What it checks: The overview map's hexagon counts are right, with or without
+  a year range.
+Tests: backend/api/overview.py via GET /api/overview/hexes
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder), plus one record with no species key.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_overview.py
+
+Tests for GET /api/overview/hexes (api/overview.py) on the small test data
 in conftest.py, plus one record with no specieskey, which the real data
 also has.
 

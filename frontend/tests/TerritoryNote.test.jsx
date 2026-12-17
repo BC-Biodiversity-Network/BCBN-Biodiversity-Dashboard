@@ -1,3 +1,13 @@
+// What it checks: The note naming the Indigenous territories a hexagon or area
+//   overlaps is right, and territory names never go into CSVs or web
+//   addresses.
+// Tests: frontend/src/TerritoryNote.jsx, frontend/src/territoryNoteText.js,
+//   AreaPanel.jsx, HexagonPanel.jsx, nativeLand.js
+// Test data: made-up territories in this file; it also reads the code of
+//   backend/api/export.py, CsvDownload.jsx, route.js and api.js as text.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/TerritoryNote.test.jsx
+
 import { readFileSync } from 'node:fs'
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'

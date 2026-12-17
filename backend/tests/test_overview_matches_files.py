@@ -1,4 +1,13 @@
-"""Checks that GET /api/overview/hexes with no year filter gives exactly the
+"""What it checks: The API's overview numbers match exactly the overview files
+  the website ships.
+Tests: backend/api/overview.py via GET /api/overview/hexes, against
+  frontend/public/data/bc_hex_r4..r7.csv.gz
+Test data: the real data in backend/data/api (skipped without it).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_overview_matches_files.py
+
+Checks that GET /api/overview/hexes with no year filter gives exactly the
 numbers in the overview files the front end ships
 (frontend/public/data/bc_hex_r4..r7.csv.gz), for every hexagon at every
 resolution: the same hexagons, the same records and the same distinct

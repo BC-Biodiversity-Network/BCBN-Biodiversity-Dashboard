@@ -1,4 +1,12 @@
-"""Tests for the classes the BC filter works out by code from pass 2's facts
+"""What it checks: The BC filter's classes are worked out from pass 2's facts
+  exactly as its table says.
+Tests: backend/pipeline/lunaris/llm/geo_pass2_classes.py
+Test data: made in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_pass2_classes.py
+
+Tests for the classes the BC filter works out by code from pass 2's facts
 (pipeline/lunaris/llm/geo_pass2_classes.py): every row of its table, and the
 box rule that may read an "unclear" in_bc as "yes". They do not depend on any
 prompt version.

@@ -1,4 +1,12 @@
-"""Tests for pipeline/lunaris/export_dataset_species_links.py, on a made-up
+"""What it checks: Only exact or confirmed hand-checked matches link a dataset
+  to a species, and an out-of-date match table is refused.
+Tests: backend/pipeline/lunaris/export_dataset_species_links.py
+Test data: a made-up match table in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_export_dataset_species_links.py
+
+Tests for pipeline/lunaris/export_dataset_species_links.py, on a made-up
 match table: only exact matches and confirmed hand-checked rows carry a
 species, every name keeps its place in the record, and a match table
 that is older than the hand-checked list or the datasets is refused."""

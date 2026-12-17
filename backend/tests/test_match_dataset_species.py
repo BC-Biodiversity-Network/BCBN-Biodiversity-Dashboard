@@ -1,4 +1,12 @@
-"""Tests for pipeline/lunaris/match_dataset_species.py, on made-up names and
+"""What it checks: Organism names in datasets are matched to species by the
+  agreed rules.
+Tests: backend/pipeline/lunaris/match_dataset_species.py
+Test data: made-up names and a tiny species table in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_match_dataset_species.py
+
+Tests for pipeline/lunaris/match_dataset_species.py, on made-up names and
 a tiny species table: splitting mixed entries, writing out an abbreviated
 genus only when the dataset names the genus, exact matches by scientific
 and common name through the site's own name index and search_norm macro,

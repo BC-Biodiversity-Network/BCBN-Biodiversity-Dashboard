@@ -1,4 +1,12 @@
-"""Tests for the statistics on groups of drawn names (pipeline/lunaris/place_pick_groups.py):
+"""What it checks: The statistics on groups of drawn place names are counted
+  correctly.
+Tests: backend/pipeline/lunaris/place_pick_groups.py
+Test data: made in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_place_pick_groups.py
+
+Tests for the statistics on groups of drawn names (pipeline/lunaris/place_pick_groups.py):
 when a quote names the province right after the place, and the right,
 wrong and unsure counts of a group."""
 

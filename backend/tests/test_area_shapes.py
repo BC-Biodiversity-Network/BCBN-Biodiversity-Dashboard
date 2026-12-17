@@ -1,9 +1,17 @@
-"""Tests for reading the area text (read_area_shapes in api/area.py): one or
+"""What it checks: The area text from a web address is read into the right
+  shapes, and every bad area is refused with its own message.
+Tests: backend/api/area.py (read_area_shapes)
+Test data: made in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_area_shapes.py
+
+Tests for reading the area text (read_area_shapes in api/area.py): one or
 more shapes separated by ";", "b:west,south,east,north" for a box and
 "p:lng,lat,..." for a polygon, an old link's "west,south,east,north" as one
 box, and every rule that refuses an area, each with its message. The
-routes do not use this yet, so the single-box area search is unchanged
-(tests/test_area.py)."""
+routes read their area= parameter with it (tests/test_area_multi.py); an
+old link's single box still gives the answers of tests/test_area.py."""
 
 import math
 

@@ -1,4 +1,13 @@
-"""Tests for the Fir jobs' copy to the node's disk (stage_copy in
+"""What it checks: Fir jobs copy their files to the node's own disk reliably,
+  trying again and checking the copy.
+Tests: backend/pipeline/lunaris/llm/fir/job_setup.sh (stage_copy), run with
+  bash
+Test data: small folders in a temporary folder; cp and timeout are stand-ins.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_fir_job_setup_copy.py
+
+Tests for the Fir jobs' copy to the node's disk (stage_copy in
 pipeline/lunaris/llm/fir/job_setup.sh), run on the Mac with bash.
 
 What happened (DataONE filter 3 dry run, jobs 5552195 and 5553367, and twice

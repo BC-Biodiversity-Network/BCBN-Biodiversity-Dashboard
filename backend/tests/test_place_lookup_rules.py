@@ -1,4 +1,12 @@
-"""Tests for pipeline/lunaris/place_lookup_rules.py, on made-up records and
+"""What it checks: The place lookup's rules decide exactly the place names they
+  should.
+Tests: backend/pipeline/lunaris/place_lookup_rules.py
+Test data: made-up records and lookups in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_place_lookup_rules.py
+
+Tests for pipeline/lunaris/place_lookup_rules.py, on made-up records and
 lookups: each rule decides the names it should and no others, a pick needs
 the record itself to name the province, state or country, quotes are copied
 unchanged from the record, long candidate lists are shortened without losing

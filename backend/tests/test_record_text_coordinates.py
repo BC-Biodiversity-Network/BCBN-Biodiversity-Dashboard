@@ -1,4 +1,12 @@
-"""Tests for the report on coordinates written in a record's own text
+"""What it checks: Coordinates written in a record's text are read correctly,
+  and things that only look like coordinates are not.
+Tests: backend/pipeline/lunaris/record_text_coordinates.py
+Test data: made-up text in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_record_text_coordinates.py
+
+Tests for the report on coordinates written in a record's own text
 (pipeline/lunaris/record_text_coordinates.py): each form is read to the
 right point, ranges and boxes are not points, measurements and
 temperatures are not coordinates, a list of many values is not paired up,

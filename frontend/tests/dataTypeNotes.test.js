@@ -1,3 +1,10 @@
+// What it checks: The two notes saying the maps show records and the Datasets
+//   page lists datasets stay word for word.
+// Tests: frontend/src/dataTypeNotes.js
+// Test data: none.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/dataTypeNotes.test.js
+
 import { describe, expect, it } from 'vitest'
 
 import { DATASETS_NOTE, LEGEND_NOTE } from '../src/dataTypeNotes'

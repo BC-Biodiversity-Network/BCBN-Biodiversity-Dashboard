@@ -1,3 +1,12 @@
+// What it checks: The Upload tab reads a GeoJSON file into the area exactly as
+//   a paste would, and refuses a wrong, too big or broken file with a clear
+//   message.
+// Tests: frontend/src/AreaOfInterest.jsx, frontend/src/areaUpload.js,
+//   frontend/src/areaPaste.js
+// Test data: small GeoJSON files made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/AreaUpload.test.jsx
+
 import { useState } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

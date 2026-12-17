@@ -1,4 +1,12 @@
-"""Tests for settings.py: where the data folder is, the sensitive-species
+"""What it checks: The API's settings (data folder, sensitive-species switch,
+  DuckDB limits) are read and checked correctly.
+Tests: backend/api/settings.py
+Test data: values set in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_settings.py
+
+Tests for settings.py: where the data folder is, the sensitive-species
 switch and DuckDB's memory and thread limits."""
 
 from pathlib import Path

@@ -1,3 +1,10 @@
+// What it checks: The two year boxes apply a typed range only when it is
+//   finished, and explain what is wrong with a bad year.
+// Tests: frontend/src/YearFilter.jsx
+// Test data: made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/YearFilter.test.jsx
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

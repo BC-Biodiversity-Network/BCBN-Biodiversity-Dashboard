@@ -1,4 +1,14 @@
-"""Tests for the area search (api/area.py): GET /api/area and
+"""What it checks: Searching an area (one box) gives the right hexagons,
+  species, counts and CSV, and the same GBIF link and hexagons as the page.
+Tests: backend/api/area.py via GET /api/area and GET /api/export/area;
+  frontend/src/area.js and gbifLinks.js, run with node
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_area.py
+
+Tests for the area search (api/area.py): GET /api/area and
 GET /api/export/area. The client and the test data are in conftest.py.
 Hexagon A (872800b30ffffff, near 39.81 N, 125.20 W) holds AAAA (the robin:
 3 records from 2020 and 2 with no year) and CCCC (1 record from 2021);

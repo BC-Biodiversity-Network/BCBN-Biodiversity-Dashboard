@@ -1,3 +1,11 @@
+// What it checks: The Datasets page footer credits Lunaris and DataONE with
+//   their harvest dates, gives the licence attributions and folds under "About
+//   this data".
+// Tests: frontend/src/DatasetsFooter.jsx
+// Test data: answers to /api/meta made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/DatasetsFooter.test.jsx
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

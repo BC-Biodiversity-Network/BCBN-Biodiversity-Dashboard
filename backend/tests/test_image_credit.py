@@ -1,4 +1,12 @@
-"""Tests for shared/image_credit.py: the Python form (used by the API) and
+"""What it checks: The API's and the pipeline's photo credit checks always
+  agree, and every accepted licence has a label.
+Tests: backend/shared/image_credit.py, backend/api/images.py
+Test data: made in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_image_credit.py
+
+Tests for shared/image_credit.py: the Python form (used by the API) and
 the SQL form (used by the pipeline) of the credit check always agree, and
 the API's licence labels cover exactly the licences the check accepts."""
 

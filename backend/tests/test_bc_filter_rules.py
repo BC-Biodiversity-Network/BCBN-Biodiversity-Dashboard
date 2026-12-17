@@ -1,4 +1,14 @@
-"""Tests for the Lunaris BC filter's rules (pipeline/lunaris/bc_filter_rules.py)
+"""What it checks: The Lunaris BC filter's rules put each dataset's location
+  into the right class.
+Tests: backend/pipeline/lunaris/bc_filter_rules.py,
+  backend/pipeline/lunaris/build_bc_filter_rules.py
+Test data: a made-up BC (a triangle) and records in this file; one test uses
+  the real BC outline when it is on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_bc_filter_rules.py
+
+Tests for the Lunaris BC filter's rules (pipeline/lunaris/bc_filter_rules.py)
 and how build_bc_filter_rules.py picks the records: repairing boxes (swapped
 edges, the 180 degree line, polar and zero-size boxes), the box classes and
 the "huge" cut-off, the BC text matching (including years, BCE and the

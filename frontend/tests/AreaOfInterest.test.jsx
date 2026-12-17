@@ -1,3 +1,11 @@
+// What it checks: The area of interest panel names and lists the shapes,
+//   offers the Draw, Paste and Upload tabs, and greys out buttons that cannot
+//   be used yet.
+// Tests: frontend/src/AreaOfInterest.jsx (with areaPaste.js, areaShapes.js)
+// Test data: shapes made in this file; every button's action is a stand-in.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/AreaOfInterest.test.jsx
+
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

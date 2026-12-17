@@ -1,4 +1,13 @@
-"""Tests for the BC filter's LLM run (pipeline/lunaris/llm/geo_filter_run.py)
+"""What it checks: The BC filter's language-model run asks, retries, resumes
+  and merges its answers correctly.
+Tests: backend/pipeline/lunaris/llm/geo_filter_run.py,
+  backend/pipeline/lunaris/llm/geo_filter_prepare.py
+Test data: a made-up model, lookup and records, in a temporary folder.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_filter_run.py
+
+Tests for the BC filter's LLM run (pipeline/lunaris/llm/geo_filter_run.py)
 and its input folder (geo_filter_prepare.py), with a made-up model and a
 made-up lookup, so neither Ollama nor the GeoNames table is needed: a full
 run writes the merged files in the Mac trial layout; a rerun asks nothing

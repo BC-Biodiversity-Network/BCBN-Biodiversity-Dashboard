@@ -1,4 +1,14 @@
-"""Tests for the species lists of the rank card and a hexagon's panel: the
+"""What it checks: The species lists on the rank card and the hexagon panel
+  filter, sort, count and page correctly.
+Tests: backend/api/species_list.py via GET /api/ranks/{rank} and GET
+  /api/hexes/{cell}
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder), with test_ranks.py's species and BC statuses added here.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_species_list.py
+
+Tests for the species lists of the rank card and a hexagon's panel: the
 name filter, the BC status filter, the order, the counts and paging
 (api/species_list.py, through GET /api/ranks/{rank} and GET
 /api/hexes/{cell}), and that the sensitive-species hook still applies.

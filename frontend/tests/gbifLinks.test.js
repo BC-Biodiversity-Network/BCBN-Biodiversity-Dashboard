@@ -1,3 +1,11 @@
+// What it checks: GBIF links for a hexagon, an area and BC carry the right
+//   outline, keys and years.
+// Tests: frontend/src/gbifLinks.js
+// Test data: made in this file, and the real BC polygon file
+//   frontend/src/geo/bc_boundary_gbif.wkt.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/gbifLinks.test.js
+
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 

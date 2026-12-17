@@ -1,3 +1,11 @@
+// What it checks: The home page shows its texts word for word and in order,
+//   with working links to the map, the Datasets page and the Indigenous data
+//   sovereignty page.
+// Tests: frontend/src/HomePage.jsx, frontend/src/homeText.js
+// Test data: none; the page switch (navigate) is a stand-in.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/HomePage.test.jsx
+
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

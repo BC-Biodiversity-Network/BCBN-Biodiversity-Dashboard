@@ -1,3 +1,11 @@
+// What it checks: The area panel gives the area's size and hexagons, lists its
+//   species, links to GBIF and downloads the whole list as a CSV.
+// Tests: frontend/src/AreaPanel.jsx, frontend/src/gbifLinks.js
+// Test data: boxes around Kamloops and Prince George and answers to /api/area,
+//   made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/AreaPanel.test.jsx
+
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

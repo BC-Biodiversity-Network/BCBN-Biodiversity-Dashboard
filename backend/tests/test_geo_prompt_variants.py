@@ -1,4 +1,14 @@
-"""Tests for the geography prompt variants (pipeline/lunaris/llm/geo_prompt_variants.py),
+"""What it checks: The Lunaris geography prompts stay exactly the same, and the
+  DataONE variant differs only as decided.
+Tests: backend/pipeline/lunaris/llm/geo_prompt_variants.py, geo_record_text.py,
+  geo_filter_run.py, geo_pass2_trial.py
+Test data: made-up records; the BC outline (skipped without it); saved Fir run
+  folders when they are on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_prompt_variants.py
+
+Tests for the geography prompt variants (pipeline/lunaris/llm/geo_prompt_variants.py),
 the DataONE record text (geo_record_text.dataone_record_text and
 dataone_box_shares) and how geo_filter_run.py and geo_pass2_trial.py use
 them.

@@ -1,3 +1,11 @@
+// What it checks: A box drawn on the map gives the same box, size limits,
+//   hexagons, web address and GBIF link as the API would.
+// Tests: frontend/src/area.js, frontend/src/areaShapes.js,
+//   frontend/src/gbifLinks.js, frontend/src/route.js, frontend/src/api.js
+// Test data: made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/area.test.js
+
 import { cellToChildren, cellToParent, getHexagonAreaAvg } from 'h3-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

@@ -1,3 +1,12 @@
+// What it checks: Country, province and state borders are drawn on every map,
+//   above the hexagons and below the reserves and the area outline, and never
+//   catch a click.
+// Tests: frontend/src/HexMap.jsx, frontend/src/borders.js
+// Test data: made in this file; the map (MapLibre, deck.gl) is a stand-in that
+//   records what it is given.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/BordersMap.test.jsx
+
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

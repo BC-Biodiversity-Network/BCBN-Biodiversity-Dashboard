@@ -1,3 +1,11 @@
+// What it checks: The Datasets page lists, searches, filters and opens
+//   datasets, keeps those choices in the web address and downloads the CSV.
+// Tests: frontend/src/DatasetsPage.jsx (with api.js, route.js)
+// Test data: answers to /api/datasets, /api/dataset and /api/meta made in this
+//   file; the map is a stand-in.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/DatasetsPage.test.jsx
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

@@ -1,4 +1,13 @@
-"""Tests for pipeline/lunaris/build_filter3_union.py, on made-up records: the
+"""What it checks: The Lunaris filter 3 union checks the Fir run and combines
+  old and new records with their copy groups and hand decisions.
+Tests: backend/pipeline/lunaris/build_filter3_union.py
+Test data: made-up records (helpers from test_compare_filter2_35b.py and
+  test_filter3_final.py).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_filter3_union.py
+
+Tests for pipeline/lunaris/build_filter3_union.py, on made-up records: the
 Fir run check stops with a clear message for each way a run can be missing
 or wrong, the keep sources are named and the hand no is left out, reused rows
 are checked against final_of, the self-check gives the old table back, and

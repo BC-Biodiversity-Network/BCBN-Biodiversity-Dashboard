@@ -1,4 +1,13 @@
-"""Tests for DataONE filter 3's rules step (pipeline/dataone/build_filter3_rules.py).
+"""What it checks: DataONE filter 3's rules step sends each record to its
+  Lunaris class, to the rules or to the language model, as agreed.
+Tests: backend/pipeline/dataone/build_filter3_rules.py
+Test data: made-up records in this file; the BC outline (skipped without it);
+  the real output when it is on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_filter3_rules.py
+
+Tests for DataONE filter 3's rules step (pipeline/dataone/build_filter3_rules.py).
 
 The routing: a record reusing Lunaris takes its Lunaris class unless its
 Lunaris copies disagree; the west_gt_east, sign_check and send_to_llm

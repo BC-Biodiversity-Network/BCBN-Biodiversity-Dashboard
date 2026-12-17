@@ -1,4 +1,12 @@
-"""Tests for pipeline/lunaris/filter3_union_sample.py, on made-up rows: only
+"""What it checks: The filter 3 union's review sample takes only the right
+  records and carries the right facts.
+Tests: backend/pipeline/lunaris/filter3_union_sample.py
+Test data: made-up rows (helpers from test_compare_filter2_35b.py).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_filter3_union_sample.py
+
+Tests for pipeline/lunaris/filter3_union_sample.py, on made-up rows: only
 bc_data records kept only by 35b and shown for their copy group are in the
 pool, and the answers hold the 35b facts and the filter 3 evidence by
 number."""

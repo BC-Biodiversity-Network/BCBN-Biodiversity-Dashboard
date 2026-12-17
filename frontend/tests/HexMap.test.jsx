@@ -1,3 +1,13 @@
+// What it checks: The species map shows the right hexagons, colours, legends,
+//   outlines and areas for each zoom, species, rank and year range, and moves
+//   the view sensibly.
+// Tests: frontend/src/HexMap.jsx (with colours.js, zoomTiers.js,
+//   areaLayers.js, areaPolygon.js)
+// Test data: made in this file; the map (MapLibre, deck.gl) is a stand-in that
+//   records what it is given.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/HexMap.test.jsx
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

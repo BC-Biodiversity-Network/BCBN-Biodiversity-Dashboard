@@ -1,3 +1,10 @@
+// What it checks: The Datasets page map draws only the dataset's own boxes and
+//   points, with a matching key and its own credit in full.
+// Tests: frontend/src/DatasetMap.jsx
+// Test data: made in this file; the map (MapLibre) is a stand-in.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/DatasetMap.test.jsx
+
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

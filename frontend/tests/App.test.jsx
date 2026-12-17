@@ -1,3 +1,13 @@
+// What it checks: The species map page keeps the year range, the open species
+//   card and the reserve layer's switch in the web address, so a shared link
+//   opens the same view and the back button works.
+// Tests: frontend/src/App.jsx, frontend/src/route.js
+// Test data: made in this file: answers to /api/meta and /api/reserves; the
+//   map, the search box, the species card and the overview files are
+//   stand-ins.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/App.test.jsx
+
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

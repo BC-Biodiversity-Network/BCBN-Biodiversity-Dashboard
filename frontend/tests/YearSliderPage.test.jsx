@@ -1,3 +1,11 @@
+// What it checks: Dragging the year slider on the page changes the web address
+//   only once, when the handle is let go.
+// Tests: frontend/src/App.jsx, frontend/src/route.js
+// Test data: an answer to /api/meta made in this file; the map is a stand-in
+//   showing only the year control, and the overview files load as empty.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/YearSliderPage.test.jsx
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

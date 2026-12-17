@@ -1,3 +1,12 @@
+// What it checks: The page asks for the Indigenous territories only once the
+//   switch is on, once per visit, and turns the switch off with a message if
+//   that fails.
+// Tests: frontend/src/App.jsx, frontend/src/nativeLand.js
+// Test data: answers made in this file; the map, the search box and the
+//   overview files are stand-ins.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/NativeLandApp.test.jsx
+
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

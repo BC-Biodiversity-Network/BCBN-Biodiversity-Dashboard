@@ -1,4 +1,14 @@
-"""Tests for the DataONE filter 2 hand decisions
+"""What it checks: DataONE filter 2's hand decisions override the models as
+  agreed, and each names a record in the union.
+Tests: backend/pipeline/dataone/build_filter2_union.py and
+  backend/pipeline/dataone/filter2_hand_decisions.csv
+Test data: a made-up table in this file; the real hand decision files in git;
+  the real union when it is on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_filter2_hand_decisions.py
+
+Tests for the DataONE filter 2 hand decisions
 (pipeline/dataone/filter2_hand_decisions.csv) and how build_filter2_union.py
 applies them.
 

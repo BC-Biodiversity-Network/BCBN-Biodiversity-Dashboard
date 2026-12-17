@@ -1,4 +1,12 @@
-"""Tests for the place lookup's prompt P1 (pipeline/lunaris/llm/place_pick_prompt.py):
+"""What it checks: The place lookup's prompt is built with fixed instructions,
+  the record unchanged and a shuffle that is the same every time.
+Tests: backend/pipeline/lunaris/llm/place_pick_prompt.py
+Test data: made in this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_place_pick_prompt.py
+
+Tests for the place lookup's prompt P1 (pipeline/lunaris/llm/place_pick_prompt.py):
 its instructions (pinned by a checksum), the prompt's parts in order and the
 record copied unchanged, the candidate lines and our notes, the shuffled
 order (the same every time, and a real reordering), the split of a record

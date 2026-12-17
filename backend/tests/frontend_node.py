@@ -1,4 +1,9 @@
-"""
+"""What it does: Runs a piece of the front end's own JavaScript (frontend/src/)
+  with node, so a test can check that the API and the page give the same
+  answer.
+Used by: test_area.py, test_area_multi.py, test_area_shapes_js.py,
+  test_dataset_licences.py, test_export.py
+
 frontend_node.py
 
 Runs a small piece of the front end's own JavaScript with node, so a test

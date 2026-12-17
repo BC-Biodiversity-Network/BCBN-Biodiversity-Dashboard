@@ -1,4 +1,13 @@
-"""Tests for one species in an area: GET /api/area?species= (area.py,
+"""What it checks: One species in an area gives the right records, years and
+  GBIF link.
+Tests: backend/api/area.py via GET /api/area?species=
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_area_species.py
+
+Tests for one species in an area: GET /api/area?species= (area.py,
 area_asked_species). The client and the test data are in conftest.py:
 hexagon A (872800b30ffffff) holds AAAA (the robin: 3 records from 2020 and
 2 with no year) and CCCC (1 record from 2021); hexagon B (8728c9b40ffffff)

@@ -1,3 +1,13 @@
+// What it checks: On the species map page, clicking hexagons, ranks, species
+//   lists, year ranges and areas of interest puts the right things in the web
+//   address, and the back button undoes them in the right order.
+// Tests: frontend/src/App.jsx, frontend/src/route.js (with area.js,
+//   areaPaste.js, areaShapes.js)
+// Test data: made in this file; the map, the panels, the cards and the search
+//   box are stand-ins that record what the page gives them.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/AppHexagon.test.jsx
+
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

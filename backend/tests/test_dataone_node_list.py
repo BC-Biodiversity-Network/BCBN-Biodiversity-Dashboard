@@ -1,4 +1,13 @@
-"""Tests for pipeline/dataone/dataone_node_list.py, DataONE's member node list
+"""What it checks: DataONE's list of member repositories is read and compared
+  with our repository names correctly.
+Tests: backend/pipeline/dataone/dataone_node_list.py
+Test data: a made-up node list in this file; the real names list in git; the
+  saved node list when it is on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_dataone_node_list.py
+
+Tests for pipeline/dataone/dataone_node_list.py, DataONE's member node list
 and our repository names.
 
 What they check, on a made-up node list (no request is ever made here):

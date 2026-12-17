@@ -1,4 +1,12 @@
-"""Tests for pipeline/gbif/build_species_image.py: only images that pass the
+"""What it checks: Each species' photo is picked only from fully credited
+  images, and the table is replaced only when every check passes.
+Tests: backend/pipeline/gbif/build_species_image.py
+Test data: made-up species and images in the test's own folder.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_species_image.py
+
+Tests for pipeline/gbif/build_species_image.py: only images that pass the
 credit check are picked, the ranking among them is unchanged, the checks
 and the comparison with the current table count correctly, and the table is
 only replaced when every check passes.

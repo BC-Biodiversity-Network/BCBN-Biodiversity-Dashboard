@@ -1,4 +1,13 @@
-"""Tests for GET /api/search (api/search.py).
+"""What it checks: The species search finds the right species by scientific or
+  common name, in the right order.
+Tests: backend/api/search.py via GET /api/search
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder), with four more species made here.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_search.py
+
+Tests for GET /api/search (api/search.py).
 
 Besides the shared test species in conftest.py (AAAA American Robin,
 BBBB Salix scouleriana with old key OLD1, CCCC Bombus (Pyrobombus)

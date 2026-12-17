@@ -1,4 +1,15 @@
-"""Tests for api/dataset_licences.py: the licence column of the Datasets CSV
+"""What it checks: The licence column of the Datasets CSV says exactly what the
+  dataset's page shows, and the hand-decided licence list fits the data.
+Tests: backend/api/dataset_licences.py via GET /api/export/datasets;
+  frontend/src/datasetText.js, run with node
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder) and entries made in this file; the real data in backend/data/api when
+  it is on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_dataset_licences.py
+
+Tests for api/dataset_licences.py: the licence column of the Datasets CSV
 must say what the dataset's detail page says. The rule is checked on its
 own, then the same entries are run through the page's own code
 (shownLicences in frontend/src/datasetText.js, with node and jsdom for the

@@ -1,3 +1,10 @@
+// What it checks: Pasted WKT or GeoJSON polygons are read correctly and
+//   refused at the same limits as the API.
+// Tests: frontend/src/areaPaste.js, frontend/src/areaShapes.js
+// Test data: made in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/areaPaste.test.js
+
 import { getHexagonAreaAvg } from 'h3-js'
 import { describe, expect, it } from 'vitest'
 

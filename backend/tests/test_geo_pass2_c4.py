@@ -1,4 +1,14 @@
-"""Tests for pass 2 version C4 (pipeline/lunaris/llm/geo_pass2_prompt_c4.py):
+"""What it checks: Pass 2 (version C4) builds its prompt in the right order
+  with fixed instructions, and checks answers and their evidence.
+Tests: backend/pipeline/lunaris/llm/geo_pass2_prompt_c4.py, geo_record_text.py,
+  geo_pass2_places.py
+Test data: a made-up BC, record and lookup results (from
+  test_geo_pass2_places.py).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_pass2_c4.py
+
+Tests for pass 2 version C4 (pipeline/lunaris/llm/geo_pass2_prompt_c4.py):
 its instructions (pinned by a checksum), the role names they list, the
 prompt's parts in order, the answer schema and its check, the consistency
 flags, the box note that also gives the share outside BC

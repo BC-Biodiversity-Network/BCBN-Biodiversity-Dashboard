@@ -1,3 +1,11 @@
+// What it checks: The species card shows the name, classification, photo, BC
+//   and federal statuses, records and datasets correctly, with working links.
+// Tests: frontend/src/SpeciesCard.jsx, frontend/src/gbifLinks.js
+// Test data: made-up answers to /api/species/{key} and /api/meta in this file,
+//   and the real BC polygon file frontend/src/geo/bc_boundary_gbif.wkt.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/SpeciesCard.test.jsx
+
 import { readFileSync } from 'node:fs'
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'

@@ -1,3 +1,11 @@
+// What it checks: The map asks for a species' or the overview's hexagons only
+//   when needed, keeps the answers, and never shows an out-of-date answer.
+// Tests: frontend/src/speciesHexes.js
+// Test data: made-up answers to /api/species/{key}/hexes and
+//   /api/overview/hexes in this file.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/speciesHexes.test.jsx
+
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

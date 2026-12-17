@@ -1,4 +1,12 @@
-"""Tests for the place lookup's drawing rules (pipeline/lunaris/place_drawing_rules.py),
+"""What it checks: The place lookup's rules for which places may be drawn on a
+  map follow the decisions of 2026-11-03.
+Tests: backend/pipeline/lunaris/place_drawing_rules.py
+Test data: a small Canadian names file written for each test.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_place_drawing_rules.py
+
+Tests for the place lookup's drawing rules (pipeline/lunaris/place_drawing_rules.py),
 decided by Lucia on 2026-11-03: large areas and streams are never drawn; a
 lake, pond or reservoir is drawn only in BC and only when the Canadian names
 file shows it at 1:1,000,000 or less, and is not on the hand list of lakes

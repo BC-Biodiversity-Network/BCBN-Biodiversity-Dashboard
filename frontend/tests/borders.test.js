@@ -1,3 +1,11 @@
+// What it checks: The border lines are valid map layers that keep country and
+//   province or state borders on land and leave out sea borders.
+// Tests: frontend/src/borders.js
+// Test data: made-up boundary features in this file, checked with MapLibre's
+//   own style tools.
+// Run with: npm test (from frontend/); only this file:
+//   npm test -- tests/borders.test.js
+
 import { describe, expect, it } from 'vitest'
 // MapLibre's own style rules and expression evaluator (installed with
 // maplibre-gl), so the tests check the layers the way the map reads them.

@@ -1,4 +1,13 @@
-"""Tests for GET /api/species/{key}. The client fixture and the test species
+"""What it checks: The species card gets the right names, statuses, photo,
+  records and datasets, old species keys included.
+Tests: backend/api/species.py via GET /api/species/{key}
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_species.py
+
+Tests for GET /api/species/{key}. The client fixture and the test species
 are in conftest.py."""
 
 import pytest

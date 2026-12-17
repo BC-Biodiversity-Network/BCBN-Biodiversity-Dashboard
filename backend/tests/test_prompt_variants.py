@@ -1,4 +1,14 @@
-"""Tests for the prompt v6 variants (pipeline/lunaris/llm/prompt_variants.py)
+"""What it checks: Filter 2's prompt v6 stays exactly the same, and the DataONE
+  variant changes only its first sentence.
+Tests: backend/pipeline/lunaris/llm/prompt_variants.py, prompt_v6.py,
+  run_batch.py
+Test data: made in this file; the real run folders under backend/data/ when
+  they are on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_prompt_variants.py
+
+Tests for the prompt v6 variants (pipeline/lunaris/llm/prompt_variants.py)
 and for run_batch.py choosing a run's variant.
 
 prompt v6 itself must not change: its instructions keep the fingerprint the

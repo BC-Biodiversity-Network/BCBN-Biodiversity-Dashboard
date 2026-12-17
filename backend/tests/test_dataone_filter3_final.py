@@ -1,4 +1,13 @@
-"""Tests for DataONE filter 3's final table (pipeline/dataone/build_filter3_final.py).
+"""What it checks: DataONE filter 3's final table gives each record one class,
+  in the agreed order, with hand decisions last.
+Tests: backend/pipeline/dataone/build_filter3_final.py
+Test data: made-up records in this file; the hand decisions file in git; the
+  real output when it is on this machine.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_dataone_filter3_final.py
+
+Tests for DataONE filter 3's final table (pipeline/dataone/build_filter3_final.py).
 
 What they check, on made-up records:
   - the route order: a lunaris record takes its Lunaris class, a rule

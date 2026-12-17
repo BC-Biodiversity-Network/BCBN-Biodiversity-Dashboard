@@ -1,9 +1,18 @@
-"""The front end's area shapes (frontend/src/areaShapes.js) must agree with
+"""What it checks: The page and the API read an area the same way: the same
+  shapes, sizes, messages, hexagons and area text.
+Tests: frontend/src/areaShapes.js (run with node) against backend/api/area.py
+Test data: hand-picked cases and a few thousand made up from a fixed seed, in
+  this file.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_area_shapes_js.py
+
+The front end's area shapes (frontend/src/areaShapes.js) must agree with
 the API's (api/area.py): this runs areaShapes.js itself with node and
 compares, for the same input, the shapes read (or the message of the
 refusal, word for word), the areas, the size messages, the hexagons and the
-area text written. It also checks pointWouldCross, the check the page will
-make while a polygon is drawn, against shapely. The inputs are hand-picked
+area text written. It also checks pointWouldCross, the check the page makes
+(areaPolygon.js) while a polygon is drawn, against shapely. The inputs are hand-picked
 cases (one box, several shapes, a concave polygon, a 250-point polygon and
 every kind of bad input) and a few thousand made-up ones from a fixed seed.
 Skipped where node or the front end's packages are missing."""

@@ -1,4 +1,15 @@
-"""Tests for the CSV downloads (api/export.py and api/gbif_links.py):
+"""What it checks: Every CSV download has the right columns, rows, GBIF links
+  and notes, and reads correctly in other tools such as R.
+Tests: backend/api/export.py and gbif_links.py via GET /api/export/datasets,
+  /api/export/ranks/{rank} and /api/export/hexes/{cell};
+  frontend/src/gbifLinks.js, run with node
+Test data: conftest.py (a tiny copy of the API's data files in a temporary
+  folder).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_export.py
+
+Tests for the CSV downloads (api/export.py and api/gbif_links.py):
 GET /api/export/datasets, /api/export/ranks/{rank} and
 /api/export/hexes/{cell}. The client and the test data are in conftest.py:
 the Datasets list shows salmon (2022), eagle-nests (2020) and forest-plots

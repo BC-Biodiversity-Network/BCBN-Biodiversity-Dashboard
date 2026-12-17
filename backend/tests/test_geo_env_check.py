@@ -1,4 +1,12 @@
-"""Tests for the BC filter job's first check (pipeline/lunaris/llm/geo_env_check.py):
+"""What it checks: The BC filter job's first check finds the PROJ library and
+  its data, and the filter's code runs without pyarrow.
+Tests: backend/pipeline/lunaris/llm/geo_env_check.py
+Test data: made in this file, and this machine's own PROJ.
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_geo_env_check.py
+
+Tests for the BC filter job's first check (pipeline/lunaris/llm/geo_env_check.py):
 finding the PROJ library in a process's map of loaded files, finding the
 PROJ data installed next to it, the full check on this machine, and that the
 BC filter's code imports without pyarrow (which the Fir job does not have)."""

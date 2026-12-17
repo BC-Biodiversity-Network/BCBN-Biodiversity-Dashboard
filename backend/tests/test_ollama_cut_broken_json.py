@@ -1,4 +1,13 @@
-"""Tests that a prompt Ollama cut is recorded as context_full even when the
+"""What it checks: A prompt Ollama cut is recorded as too long even when the
+  reply is broken, and is not asked again at once.
+Tests: backend/pipeline/lunaris/llm/ollama_client.py, run_batch.py,
+  geo_filter_run.py
+Test data: fake replies made in this file (no server).
+Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
+  only this file:
+  .venv/bin/python -m pytest backend/tests/test_ollama_cut_broken_json.py
+
+Tests that a prompt Ollama cut is recorded as context_full even when the
 model's reply is broken JSON, and is not asked again at once.
 
 What happened (DataONE filter 3 label test, record [127], 2026-11-23): a

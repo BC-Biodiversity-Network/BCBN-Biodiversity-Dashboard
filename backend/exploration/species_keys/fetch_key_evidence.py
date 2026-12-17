@@ -247,6 +247,10 @@ def gbif_facts(fetch, key, wkt):
     verbatim names, datasets and bases of record."""
     predicate = {"type": "and", "predicates": [
         {"type": "equals", "key": "TAXON_KEY", "value": key, "checklistKey": CHECKLIST_KEY},
+        # GBIF renamed PRESENT to DETECTED in November 2026; PRESENT still
+        # worked in the site's links and the download on 2026-12-17. If
+        # this one-off check is run again and finds no records, use
+        # DETECTED (no test checks this value).
         {"type": "equals", "key": "OCCURRENCE_STATUS", "value": "PRESENT"},
         {"type": "within", "geometry": wkt},
     ]}

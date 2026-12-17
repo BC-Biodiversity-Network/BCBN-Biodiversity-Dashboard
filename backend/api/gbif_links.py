@@ -159,7 +159,11 @@ def gbif_area_link_maker(rings, years=None):
     outline written and encoded once, so the CSV of an area does not write a
     detailed outline again for each of its thousands of rows. The function
     takes the keys (a card's key and every key merged into it)."""
-    params = [("geometry", one) for one in rings_wkt(rings)] + [("occurrenceStatus", "PRESENT")]
+    # occurrenceStatus PRESENT: GBIF renamed it DETECTED in November 2026;
+    # PRESENT still works (checked 2026-12-17). If the links start showing
+    # zero records, change it here together with gbif_search_url below,
+    # which has the full list of places and tests to change.
+    params =[("geometry", one) for one in rings_wkt(rings)] + [("occurrenceStatus", "PRESENT")]
     if years:
         params.append(("year", f"{years[0]},{years[1]}"))
     tail = "&".join(f"{form_encode(name)}={form_encode(str(value))}" for name, value in params)
@@ -182,6 +186,16 @@ def gbif_search_url(keys, geometry, years=None):
     params = [("checklistKey", GBIF_CHECKLIST_KEY)]
     params += [("taxonKey", key) for key in keys]
     params += [("geometry", one) for one in geometries]
+    # GBIF renamed this value to DETECTED in November 2026 (and ABSENT to
+    # NOT_DETECTED). PRESENT was checked on 2026-12-17 and still works:
+    # gbif.org reads it as "Occurrence status: Detected" and finds the
+    # records. If the links start showing zero records, change PRESENT to
+    # DETECTED here, in gbif_area_link_maker above and in
+    # frontend/src/gbifLinks.js (gbifSearchUrl; both must write the same
+    # text), update the tests that expect PRESENT
+    # (backend/tests/test_export.py, test_area.py, test_area_species.py;
+    # frontend/tests/gbifLinks.test.js, SpeciesCard.test.jsx, area.test.js,
+    # AreaSpeciesPanel.test.jsx) and frontend/NOTES.md, then deploy.
     params += [("occurrenceStatus", "PRESENT")]
     if years:
         params.append(("year", f"{years[0]},{years[1]}"))

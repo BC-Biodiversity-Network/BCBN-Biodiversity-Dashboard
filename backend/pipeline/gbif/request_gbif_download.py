@@ -180,6 +180,16 @@ def build_request(wkt, user, email):
         "predicate": {
             "type": "and",
             "predicates": [
+                # GBIF renamed PRESENT to DETECTED in November 2026. GBIF
+                # still accepts PRESENT here: the December 2026 download,
+                # asked for with PRESENT, came back with DETECTED records.
+                # If GBIF refuses the request or the download comes back
+                # with no records (step 2 then stops: it kept 0), change
+                # PRESENT to DETECTED here; step 2's filter
+                # (build_bc_clean.PRESENT_STATUSES) already takes both and
+                # no test checks this value. The site's GBIF links
+                # (frontend/src/gbifLinks.js, backend/api/gbif_links.py)
+                # say PRESENT too and are changed separately.
                 {"type": "equals", "key": "OCCURRENCE_STATUS", "value": "PRESENT"},
                 {"type": "within", "geometry": wkt},
             ],

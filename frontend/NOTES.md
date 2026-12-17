@@ -103,7 +103,14 @@ counter-clockwise), `occurrenceStatus=PRESENT` (as in our download) and
 `year=from,to` when a range is chosen. These parameters were checked
 against GBIF's occurrence API on 2026-11-03 (the robin in one resolution 7
 hexagon in Victoria: GBIF 1,492 records, ours 1,455; 2000 to 2020: GBIF
-372, ours 383; without the checklist, 0). The gbif.org search page reads
+372, ours 383; without the checklist, 0). GBIF renamed PRESENT to
+DETECTED (and ABSENT to NOT_DETECTED) in November 2026; on 2026-12-17 a
+link from the site (American robin) still worked, and gbif.org showed the
+filter as "Occurrence status: Detected" and found the records. If the
+links start showing zero records, change PRESENT to DETECTED in
+`gbifSearchUrl` (`frontend/src/gbifLinks.js`) and in
+`backend/api/gbif_links.py`, update the tests that expect PRESENT (the
+comment next to it in `gbifLinks.js` names them) and deploy. The gbif.org search page reads
 the same parameters: Lucia opened that hexagon's link for 2000 to 2020 by
 hand on 2026-11-03, and it showed Turdus migratorius, the years 2000 to
 2020, one location filter around 48.43N 123.35W and 372 results, the same

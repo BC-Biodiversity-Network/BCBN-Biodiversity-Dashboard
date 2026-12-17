@@ -191,6 +191,16 @@ function gbifSearchUrl({ keys, geometry, years = null }) {
   for (const one of Array.isArray(geometry) ? geometry : [geometry]) {
     params.append('geometry', one)
   }
+  // GBIF renamed this value to DETECTED in November 2026 (and ABSENT to
+  // NOT_DETECTED). PRESENT was checked on 2026-12-17 and still works:
+  // gbif.org reads it as "Occurrence status: Detected" and finds the
+  // records. If the links start showing zero records, change PRESENT to
+  // DETECTED here and in backend/api/gbif_links.py (gbif_search_url and
+  // gbif_area_link_maker, which must write the same text), update the tests
+  // that expect PRESENT (frontend/tests/gbifLinks.test.js,
+  // SpeciesCard.test.jsx, area.test.js, AreaSpeciesPanel.test.jsx;
+  // backend/tests/test_export.py, test_area.py, test_area_species.py) and
+  // frontend/NOTES.md, then deploy.
   params.set('occurrenceStatus', 'PRESENT')
   if (years) {
     params.set('year', `${years[0]},${years[1]}`)

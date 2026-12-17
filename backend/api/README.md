@@ -770,7 +770,14 @@ work out goes in.
   56,541 hexagons: every hexagon at resolutions 4 to 6 in the data and
   30,000 at resolution 7. `backend/tests/test_export.py` checks the
   front end's robin example and, when node and the front end's packages
-  are installed, runs `gbifLinks.js` itself.
+  are installed, runs `gbifLinks.js` itself. The link (and so the CSV's
+  `gbif_link` column) asks for `occurrenceStatus=PRESENT`, which GBIF
+  renamed DETECTED in November 2026; on 2026-12-17 PRESENT still worked
+  (gbif.org reads it as "Detected" and finds the records). If the links
+  start showing zero records, change PRESENT to DETECTED in both
+  `gbif_links.py` and `gbifLinks.js` at once (they must write the same
+  text), update the tests that expect PRESENT (the comment in
+  `gbif_search_url` names them) and deploy.
 
 ### The area search
 

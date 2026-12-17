@@ -658,6 +658,24 @@ def test_the_dataset_paths_are_the_step_scripts_defaults():
     assert Path(dataone_settings.VERSIONS) == ml.DATAONE_VERSIONS
 
 
+def test_the_versions_file_follows_the_dataone_harvest_name():
+    # The harvest folder is named only in dataone_settings.py: the script
+    # writes no harvest_YYYY_MM_DD of its own, and another HARVEST_NAME
+    # moves the versions file with it.
+    import re
+    text = (BACKEND / "pipeline" / "monthly_dataset_links.py").read_text(encoding="utf-8")
+    assert re.findall(r"harvest_\d{4}_\d{2}_\d{2}", text) == []
+    code = ("import importlib.util, sys\n"
+            "sys.argv = ['monthly_dataset_links.py', '--set', 'HARVEST_NAME=harvest_2099_01_02']\n"
+            f"spec = importlib.util.spec_from_file_location('m', {str(BACKEND / 'pipeline' / 'monthly_dataset_links.py')!r})\n"
+            "m = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(m)\n"
+            "print(m.DATAONE_VERSIONS)\n")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip()
+    assert Path(out) == (BACKEND / "data" / "dataone" / "harvest_2099_01_02"
+                         / "dataone_full_harvest_versions.parquet")
+
+
 def test_the_site_files_are_part_1s():
     assert len(ml.SITE_FILE_NAMES) == 8
     assert sorted(ml.SITE_API_FILES) == ["bcsee_status_by_gbif_species.parquet", "download_info.json",

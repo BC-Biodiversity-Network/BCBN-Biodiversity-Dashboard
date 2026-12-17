@@ -179,10 +179,10 @@ also be given for one run with `--set NAME=VALUE` (every laptop script
 accepts the names of both files). The scripts that run on Fir do not read
 the settings; their folders are given on the command line.
 
-The site's code also names the DataONE harvest once more:
-`DATAONE_VERSIONS` in `backend/pipeline/monthly_dataset_links.py`. It must
-change with `HARVEST_NAME`; `backend/tests/test_monthly_dataset_links.py`
-fails until both agree ([Part 1, 3.1](1-harvest.md#31-name-the-new-dataone-harvest)).
+The site's monthly script, `backend/pipeline/monthly_dataset_links.py`,
+reads the DataONE versions file from `HARVEST_NAME` in
+`dataone_settings.py`, so it follows the settings with no change of its own
+([Part 1, 3.1](1-harvest.md#31-name-the-new-dataone-harvest)).
 
 ## Hand-kept files
 

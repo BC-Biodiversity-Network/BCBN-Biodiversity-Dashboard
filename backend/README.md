@@ -99,7 +99,7 @@ A new harvest of the datasets (not monthly) has its own step-by-step guide,
 | `reserves/` | The First Nations reserve outlines and which hexagons touch them, from a Natural Resources Canada file downloaded by hand. | Rarely: when that file is updated. |
 | `lunaris/` | The Lunaris datasets: the harvest, the filters that keep BC biodiversity datasets, their links to species, and the November 2026 check of the original catalogues. Its own guide: [pipeline/lunaris/README.md](pipeline/lunaris/README.md). The harvest and run folders are set in `lunaris/lunaris_settings.py` (or with `--set NAME=VALUE` for one run). | The species links (L11): every month, after each GBIF update. The full harvest: by hand, how often not decided yet (ask Evan). Current harvest: 2026-10-20. |
 | `dataone/` | The same for DataONE's datasets. It has its own guide, [pipeline/dataone/README.md](pipeline/dataone/README.md). The harvest and run folders are set in `dataone/dataone_settings.py` (or with `--set NAME=VALUE` for one run). | The species links (D10): every month, after each GBIF update. The full harvest: by hand, how often not decided yet (ask Evan). Current harvest: 2026-11-18. |
-| `build_api_datasets.py` | Joins the Lunaris and DataONE results into the three dataset files the API reads. It writes them to `data/api_build/`; after a new harvest they are copied by hand to `data/api/`. Every month, `pipeline/monthly_dataset_links.py` runs it into its own run folder and puts the result in `data/api/` with `--install`. | Every month, as the last step, after the two link steps (and after a new harvest). |
+| `build_api_datasets.py` | Joins the Lunaris and DataONE results into the three dataset files the API reads. It writes them to `data/api_build/`. Every month, and after a new harvest, `pipeline/monthly_dataset_links.py` runs it into its own run folder, runs the API's start-up checks on the result and puts it in `data/api/` with `--install` ([datasets-refresh/5-export-and-links.md](../datasets-refresh/5-export-and-links.md#5-links-install-and-deploy-monthly-part-2-and-part-3)). | Every month, as the last step, after the two link steps (and after a new harvest). |
 
 The exploration folder (`exploration/`) is not run as part of any update,
 and no update step reads from it. The files the steps used from it (filter
@@ -213,8 +213,9 @@ named values, and **GeoJSON** a text file of map shapes.
 - The eight required files come to about 52 MB.
 - The three optional reserve files go together: if any is missing or wrong,
   the reserve layer and reminders are off.
-- `build_api_datasets.py` writes its three files to `backend/data/api_build/`;
-  they are then copied into `backend/data/api/` by hand.
+- `build_api_datasets.py` writes its three files to `backend/data/api_build/`.
+  They reach `backend/data/api/` through `pipeline/monthly_dataset_links.py
+  --install` (monthly Part 2), also after a new harvest, never by hand.
 
 ### The two hand-kept lists in `api/`
 

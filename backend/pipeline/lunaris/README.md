@@ -204,7 +204,7 @@ runs" means a laptop with the repository (section 5).
 | L11a | `match_dataset_species.py` | Mac | **Monthly.** Matches the organism names of the shown datasets to the species on the site. | `lunaris_datasets.parquet`; `species_card_gbif.parquet` (GBIF step 6); `bcsee_status_by_gbif_species.parquet` (BCSEE step 10); `dataset_species_names_manual.csv` | `data/lunaris_species_match/dataset_species_matches.parquet`; `sample30.csv` in `--report-dir` | L11b, L11c |
 | L11b | `check_dataset_species_names.py` | Mac (asks GBIF's species API unless `--offline`) | Checks the rows of the hand-checked name list by fixed rules and writes each row's status back; rows decided by hand (`decided_by` `hand`) are left as they are. Needs `--checked-by "<your name>"`. Only when rows were added; then L11a again. | The hand list; the match table; the species card and BCSEE files; its cache of GBIF answers | `dataset_species_names_manual.csv` (written over); the cache | L11a, L11c |
 | L11c | `export_dataset_species_links.py` | Mac | **Monthly.** Writes the links between datasets and species, after checking the match table is up to date. | The match table; the hand list; `lunaris_datasets.parquet`; `species_card_gbif.parquet` | `data/lunaris_export/dataset_species_links.parquet` | `build_api_datasets.py` |
-| Last | `../build_api_datasets.py` | Mac | **Monthly, the last step before deploying.** Merges the Lunaris and DataONE tables and links into the files the API reads, after checking them. | L9 and L11c's files; DataONE D9 and D10's files | `datasets.parquet`, `dataset_species_links.parquet`, `datasets_info.json` in `data/api_build/` | Copied by hand to `data/api/`, where the API reads them |
+| Last | `../build_api_datasets.py` | Mac | **Monthly, the last step before deploying.** Merges the Lunaris and DataONE tables and links into the files the API reads, after checking them. | L9 and L11c's files; DataONE D9 and D10's files | `datasets.parquet`, `dataset_species_links.parquet`, `datasets_info.json` in `data/api_build/` | Put in `data/api/`, where the API reads them, by `monthly_dataset_links.py --install` (monthly Part 2), every month and after a new harvest |
 
 ### The scripts that are not update steps
 
@@ -371,8 +371,11 @@ with a larger `NUM_CTX`.
 **The last step writes to `data/api_build/`.** `build_api_datasets.py`
 writes its three files there, not to `data/api/`, where the API reads
 them. Every month, `pipeline/monthly_dataset_links.py` runs it into its
-own run folder and puts the files in `data/api/` with `--install`; after a
-new harvest they are copied there by hand.
+own run folder and puts the files in `data/api/` with `--install`. After a
+new harvest they are installed the same way, with monthly Part 2
+(`monthly_dataset_links.py --install`), which runs the API's start-up
+checks on the new files first; they are not copied by hand
+([datasets-refresh/5-export-and-links.md](../../../datasets-refresh/5-export-and-links.md#5-links-install-and-deploy-monthly-part-2-and-part-3)).
 
 **The monthly steps run in one command.** `pipeline/monthly_dataset_links.py`
 runs L11a, L11c, DataONE D10 and `build_api_datasets.py` with the new

@@ -268,22 +268,9 @@ nano pipeline/dataone/dataone_settings.py
 **Good result:** the file saved.
 **If not:** as in 2.3.
 
-The site's monthly script names the DataONE versions file once more, and a
-test checks the two agree. Change it to the new harvest too.
-
-**What it does:** opens the monthly links script at the line that names
-the DataONE harvest (`DATAONE_VERSIONS`, about line 125). Change
-`harvest_2026_11_18` there to the new `HARVEST_NAME`, save, leave.
-**Where:** laptop, in `backend`.
-
-```
-nano +125 pipeline/monthly_dataset_links.py
-```
-
-**Good result:** the line reads
-`DATAONE_VERSIONS = (BACKEND_DIR / "data" / "dataone" / "harvest_<YYYY_MM_DD>"`.
-**If not:** if the line moved, search for `DATAONE_VERSIONS` (Ctrl+W in
-nano).
+The site's monthly script (`pipeline/monthly_dataset_links.py`) reads the
+DataONE versions file too. It takes the path from `HARVEST_NAME` in this
+settings file, so there is nothing to change in it.
 
 **Important:** until the new DataONE export is installed (Part 5), monthly
 Part 2 would now look for the new harvest's versions file. Do not run a
@@ -293,7 +280,8 @@ committed; or keep these changes on a separate branch until then.
 TO CONFIRM: whether to do the refresh on a branch, so a monthly update can
 still run from `main` in the meantime.
 
-**What it does:** checks that the test agrees with the settings.
+**What it does:** checks that the monthly links script still agrees with
+the settings files.
 **Where:** laptop, in `backend`.
 
 ```
@@ -301,8 +289,9 @@ still run from `main` in the meantime.
 ```
 
 **Good result:** `passed`, no failures.
-**If not:** a failure naming `DATAONE_VERSIONS` means the two names still
-differ.
+**If not:** read the failure. A typing mistake in the settings file (a
+missing quote, for example) makes every test fail at the start; open the
+file again and fix it.
 
 Next: [3.2](#32-harvest-dataone-d1).
 
@@ -477,11 +466,11 @@ check; they stop nothing.
 **Where:** laptop, in the repository's top folder (`cd ..` from `backend`).
 
 ```
-git add backend/pipeline/lunaris/lunaris_settings.py backend/pipeline/dataone/dataone_settings.py backend/pipeline/monthly_dataset_links.py
+git add backend/pipeline/lunaris/lunaris_settings.py backend/pipeline/dataone/dataone_settings.py
 git commit -m "Settings for the <YYYY_MM_DD> harvests"
 ```
 
-**Good result:** one commit with the three files.
+**Good result:** one commit with the two files.
 **If not:** see the branch question in 3.1.
 
 DataONE now waits for the Lunaris filters: D6 reads the Lunaris filter 3

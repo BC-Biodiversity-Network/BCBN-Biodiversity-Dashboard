@@ -198,7 +198,7 @@ laptop with the repository (section 5).
 | D8d | `build_filter3_final.py` | Mac | One row per kept record with its final class and front end group, and the scores on the three label sets. | `filter3_rules.parquet`; the D8c run; its input folder; `filter2_union.parquet`; `dataone_lunaris_match.parquet`; **Lunaris** union table and harvest; `filter3_hand_decisions.csv`; the label sets | `data/dataone/filter3/filter3_final.parquet`; three CSVs in Results | D9 |
 | D9 | `export_dataone_datasets.py` | Mac | Writes the table of DataONE datasets the site shows, in the form of the Lunaris table, with copy groups, and the table of copies of Lunaris datasets. | `filter3_final.parquet`; `filter2_union.parquet` and the filter 2 runs; the harvest files; the D8c run's pass 1; **Lunaris** `lunaris_datasets.parquet` (L9); `dataone_repository_names.csv`, `filter2_hand_decisions.csv` | `data/dataone/export/dataone_datasets.parquet`, `dataone_lunaris_copies.parquet` | D10, `build_api_datasets.py`, `dataone_node_list.py` |
 | D10 | **The Lunaris L11a and L11c scripts**, on the DataONE files (commands below) | Mac | **Monthly.** Matches the DataONE datasets' organism names to the species on the site, and writes the links. | `dataone_datasets.parquet`; `species_card_gbif.parquet` (GBIF step 6); `bcsee_status_by_gbif_species.parquet` (BCSEE step 10); the Lunaris hand-checked name list | `data/dataone/export/dataone_dataset_species_matches.parquet`, `dataone_dataset_species_links.parquet` | `build_api_datasets.py` |
-| Last | `../build_api_datasets.py` | Mac | **Monthly, the last step before deploying**, after both link steps (L11c and D10). Merges the Lunaris and DataONE tables and links, after checking them. | Both exports and both link files; the DataONE versions file | `datasets.parquet`, `dataset_species_links.parquet`, `datasets_info.json` in `data/api_build/` | Put in `data/api/`, where the API reads them: every month by `monthly_dataset_links.py --install`, after a new harvest by hand |
+| Last | `../build_api_datasets.py` | Mac | **Monthly, the last step before deploying**, after both link steps (L11c and D10). Merges the Lunaris and DataONE tables and links, after checking them. | Both exports and both link files; the DataONE versions file | `datasets.parquet`, `dataset_species_links.parquet`, `datasets_info.json` in `data/api_build/` | Put in `data/api/`, where the API reads them: by `monthly_dataset_links.py --install` (monthly Part 2), every month and after a new harvest |
 
 **The DataONE link step, D10.** DataONE has no link script of its own;
 it runs the Lunaris L11a and L11c scripts with the DataONE files (from
@@ -411,8 +411,11 @@ the code now work the count out from the data and print it.
 - **The last step writes to `data/api_build/`.** `build_api_datasets.py`
   writes its three files there, not to `data/api/`, where the API reads
   them. Every month, `pipeline/monthly_dataset_links.py` runs it into its
-  own run folder and puts the files in `data/api/` with `--install`; after
-  a new harvest they are copied there by hand.
+  own run folder and puts the files in `data/api/` with `--install`. After
+  a new harvest they are installed the same way, with monthly Part 2
+  (`monthly_dataset_links.py --install`), which runs the API's start-up
+  checks on the new files first; they are not copied by hand
+  ([datasets-refresh/5-export-and-links.md](../../../datasets-refresh/5-export-and-links.md#5-links-install-and-deploy-monthly-part-2-and-part-3)).
 
 ---
 

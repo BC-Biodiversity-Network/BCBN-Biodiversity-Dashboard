@@ -18,7 +18,9 @@ Input:
     data/lunaris_export/lunaris_datasets.parquet (L9),
     data/dataone/export/dataone_datasets.parquet and
     dataone_lunaris_copies.parquet (D9), and the DataONE versions file
-    (D2), read by build_api_datasets.py.
+    (D2), read by build_api_datasets.py. The versions file is in the
+    harvest folder, so its path comes from dataone/dataone_settings.py
+    (VERSIONS, built from HARVEST_NAME), as in the DataONE scripts.
   - pipeline/lunaris/dataset_species_names_manual.csv: the hand-checked
     name list (in git). The run uses a copy of it, in RUN/inputs/.
   - The current backend/data/api: the files the API needs that do not
@@ -102,6 +104,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import monthly_gbif_bcsee as part1  # noqa: E402
 
+# The DataONE settings: where the harvest folder is (HARVEST_NAME).
+sys.path.append(str(HERE / "dataone"))
+import dataone_settings  # noqa: E402
+
 BACKEND_DIR = HERE.parent
 REPO_DIR = BACKEND_DIR.parent
 SCRIPT_PATH = Path(__file__).resolve()
@@ -116,14 +122,14 @@ RUNS_ROOT = BACKEND_DIR / "data" / "monthly_links"
 MANUAL_LIST = HERE / "lunaris" / "dataset_species_names_manual.csv"
 NAME_CHECK_CACHE = BACKEND_DIR / "data" / "lunaris_species_match" / "gbif_name_checks.json"
 # The dataset tables, as the step scripts' defaults give them
-# (lunaris_settings.EXPORT_DATASETS, dataone_settings.EXPORT and
-# dataone_settings.VERSIONS); test_monthly_dataset_links.py checks they
-# still agree.
+# (lunaris_settings.EXPORT_DATASETS and dataone_settings.EXPORT);
+# test_monthly_dataset_links.py checks they still agree. The DataONE
+# versions file is taken from dataone_settings.VERSIONS itself, so a new
+# harvest only needs HARVEST_NAME changed there.
 LUNARIS_DATASETS = BACKEND_DIR / "data" / "lunaris_export" / "lunaris_datasets.parquet"
 DATAONE_DATASETS = BACKEND_DIR / "data" / "dataone" / "export" / "dataone_datasets.parquet"
 DATAONE_COPIES = BACKEND_DIR / "data" / "dataone" / "export" / "dataone_lunaris_copies.parquet"
-DATAONE_VERSIONS = (BACKEND_DIR / "data" / "dataone" / "harvest_2026_11_18"
-                    / "dataone_full_harvest_versions.parquet")
+DATAONE_VERSIONS = Path(dataone_settings.VERSIONS)
 
 EXIT_ENDED_WELL = 0
 EXIT_FAILED = 1

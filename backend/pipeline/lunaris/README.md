@@ -669,7 +669,8 @@ Not done for now.
 
 The monthly routine, in order with the exact commands, is in
 [monthly-update/README.md](../../../monthly-update/README.md), and the
-step-by-step guide for a new harvest will be in `datasets-refresh/`, at the
-repository's top folder (coming). This guide does not repeat them. The Fir details are in [llm/fir/README.md](llm/fir/README.md): a
+step-by-step guide for a new harvest is
+[datasets-refresh/README.md](../../../datasets-refresh/README.md), at the
+repository's top folder. This guide does not repeat them. The Fir details are in [llm/fir/README.md](llm/fir/README.md): a
 dated working log of the runs so far, tied to one person's account on
 Fir, not a general guide.

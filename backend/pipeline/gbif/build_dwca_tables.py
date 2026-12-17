@@ -36,12 +36,19 @@ Rules:
      leaving it blank.
   3. Keeps a record only if all of these hold (the filter in
      build_bc_clean.py): it is inside BC's exact boundary;
-     occurrenceStatus is PRESENT; basisOfRecord is filled in and is not
+     occurrenceStatus is DETECTED or PRESENT (GBIF's new and old name for
+     the same value); basisOfRecord is filled in and is not
      FOSSIL_SPECIMEN or LIVING_SPECIMEN; it has a species name; it has
      a latitude and a longitude; and GBIF gave it none of the 12
      coordinate-quality flags in build_bc_clean.GEO_ISSUES.
   4. Counts the records each filter removed, and stops if that count's
      "kept" differs from what the filter kept.
+  4a. Prints how many records carry each occurrenceStatus value, and
+      stops if a value is not DETECTED, NOT_DETECTED, PRESENT, ABSENT or
+      empty.
+  4b. Stops, before writing bc_occurrence.parquet, if no record is kept
+      or fewer than --min-kept-share (default 0.80) of the download's
+      records; October 2026 kept about 95%.
   5. Puts each record in its H3 hexagon at resolutions 4, 5, 6 and 7,
      each worked out straight from its coordinates, never from a
      smaller hexagon.
@@ -160,6 +167,9 @@ from build_species_image import (
 )
 from build_bc_clean import (
     GEO_ISSUES,
+    NOT_PRESENT_STATUSES,
+    PRESENT_STATUSES,
+    PRESENT_STATUSES_SQL,
     build_clean,
     get_bc_geometry,
     write_boundary_parquet,
@@ -413,8 +423,9 @@ def removal_breakdown(con, staged_path, boundary_path):
                     THEN 'no coordinates'
                 WHEN NOT ST_Contains(bc.geom, ST_Point(occ.decimallongitude, occ.decimallatitude))
                     THEN 'outside the exact BC boundary'
-                WHEN occ.occurrencestatus IS DISTINCT FROM 'PRESENT'
-                    THEN 'occurrencestatus not PRESENT'
+                WHEN occ.occurrencestatus IS NULL
+                     OR occ.occurrencestatus NOT IN {PRESENT_STATUSES_SQL}
+                    THEN 'occurrencestatus not DETECTED or PRESENT'
                 WHEN occ.basisofrecord IS NULL
                     THEN 'basisofrecord missing'
                 WHEN occ.basisofrecord IN ('FOSSIL_SPECIMEN', 'LIVING_SPECIMEN')
@@ -435,6 +446,38 @@ def removal_breakdown(con, staged_path, boundary_path):
         ORDER BY n DESC
         """
     ).fetchall()
+
+
+def status_counts(con, staged_path):
+    """Return [(occurrencestatus value, records)] for every value in the
+    staged records, most records first; an empty status is None."""
+    return con.execute(
+        f"""SELECT occurrencestatus, count(*) FROM read_parquet('{staged_path}')
+            GROUP BY occurrencestatus ORDER BY 2 DESC, 1"""
+    ).fetchall()
+
+
+def unknown_statuses(counts):
+    """Return the (value, records) of counts whose value is not one this
+    script knows: DETECTED, NOT_DETECTED, PRESENT, ABSENT or empty. A new
+    value could mean present or not, so the run must not guess."""
+    known = set(PRESENT_STATUSES) | set(NOT_PRESENT_STATUSES)
+    return [(value, n) for value, n in counts if value is not None and value not in known]
+
+
+def kept_problem(n_download, n_kept, breakdown, min_share):
+    """Return why too few records were kept, or None. Too few is none at
+    all, or fewer than min_share of the download's records. breakdown is
+    removal_breakdown()'s list of (reason, records)."""
+    if n_kept > 0 and n_kept >= min_share * n_download:
+        return None
+    share = n_kept / n_download if n_download else 0.0
+    removed = [(reason, n) for reason, n in breakdown if reason != "kept"][:3]
+    reasons = "; ".join(f"{reason}: {n:,}" for reason, n in removed) or "none"
+    return (f"Only {n_kept:,} of the {n_download:,} records in the download were kept "
+            f"({share:.1%}), fewer than {min_share:.0%}. bc_occurrence.parquet was not written. "
+            f"The biggest removal reasons: {reasons}. Check the filter against the download "
+            f"before going on; --min-kept-share changes the limit.")
 
 
 def h3_cells(latitudes, longitudes, resolution):
@@ -932,7 +975,16 @@ def main():
         "(default 10GB). Keep it below the memory your job is given.",
     )
     parser.add_argument("--threads", type=int, default=8)
+    parser.add_argument(
+        "--min-kept-share",
+        type=float,
+        default=0.80,
+        help="Stop if fewer than this share of the download's records are kept "
+        "(default 0.80; October 2026 kept about 0.95).",
+    )
     args = parser.parse_args()
+    if not 0 <= args.min_kept_share <= 1:
+        parser.error("--min-kept-share must be between 0 and 1")
 
     key = download_key_from_zip(args.zip)
     os.makedirs(args.outdir, exist_ok=True)
@@ -977,6 +1029,18 @@ def main():
         peak_tmp = max(peak_tmp, dir_size(tmpdir))
         os.remove(occ_txt)
         print(f"Records in the download: {n_staged:,}")
+        counts = status_counts(con, staged_path)
+        print("Records by occurrenceStatus:")
+        for value, n in counts:
+            print(f"  {value if value is not None else '(empty)':<42} {n:>10,}")
+        unknown = unknown_statuses(counts)
+        if unknown:
+            raise SystemExit(
+                "occurrence.txt has occurrenceStatus values this script does not know: "
+                + "; ".join(f"{value} ({n:,} records)" for value, n in unknown)
+                + ". Known: " + ", ".join(PRESENT_STATUSES + NOT_PRESENT_STATUSES)
+                + " and empty. Find out what the new value means before going on "
+                "(build_bc_clean.PRESENT_STATUSES).")
 
         # The real filter: build_bc_clean's own function.
         log(t_all, "Filtering with build_bc_clean.build_clean()...")
@@ -990,6 +1054,12 @@ def main():
                 f"build_clean kept {n_kept:,}; the breakdown no longer matches "
                 f"build_bc_clean.py's filter"
             )
+        problem = kept_problem(n_staged, n_kept, breakdown, args.min_kept_share)
+        if problem:
+            print("\nRecords by the first filter that removes them:")
+            for reason, n in breakdown:
+                print(f"  {reason:<42} {n:>10,}")
+            raise SystemExit(problem)
         log(t_all, "Writing bc_occurrence with the H3 cells...")
         write_occurrence(kept_path, occurrence_path)
         peak_tmp = max(peak_tmp, dir_size(tmpdir))

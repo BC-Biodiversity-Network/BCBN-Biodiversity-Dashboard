@@ -167,9 +167,14 @@ def test_merge_list_holds_the_manual_row(tmp_path, col_names, monkeypatch):
                                                   ("A2", 2, "provisionally accepted"))])
     manual = tmp_path / "manual.csv"
     write_csv(manual, [manual_row()])
+    occurrence = tmp_path / "bc_occurrence.parquet"
+    write_occurrence(occurrence, COOPERS_RECORDS)
     monkeypatch.setattr(sys, "argv", ["make_species_key_merge.py", "--lookup", str(lookup),
-                                      "--manual", str(manual), "--col-names", str(col_names)])
+                                      "--manual", str(manual), "--col-names", str(col_names),
+                                      "--occurrence", str(occurrence)])
     assert merge.main() == 0
+    with open(tmp_path / merge.MANUAL_SKIPPED_NAME, newline="", encoding="utf-8") as handle:
+        assert list(csv.DictReader(handle)) == []
     with open(tmp_path / merge.MERGE_NAME, newline="", encoding="utf-8") as handle:
         rows = {r["old_key"]: r for r in csv.DictReader(handle)}
     assert rows["A2"]["kept_key"] == "A1"
@@ -325,3 +330,68 @@ def test_real_data_has_one_coopers_hawk_with_yellow_once():
         f"SELECT statuses, [e.status FOR e IN entries] FROM {status} "
         f"WHERE gbif_species_key = 'CVW5J'").fetchone()
     assert statuses == ["Yellow"] and entries == ["Yellow"]
+
+
+# ---------------------------------------------------------------------------
+# A manual row whose old key is gone (Catalogue of Life release 316691: VP2T6
+# is no longer a key, Accipiter cooperii is only the synonym 64FV9)
+
+
+def col_without_vp2t6(tmp_path):
+    """The tiny Catalogue of Life file without VP2T6, named like release
+    316691's file."""
+    frame = pd.DataFrame([row for row in COL_ROWS if row[0] != "VP2T6"],
+                         columns=["id", "parent_id", "status", "scientific_name", "authorship"])
+    frame["rank"] = "species"
+    path = tmp_path / "col_names_316691.parquet"
+    write_parquet(frame, path)
+    return path
+
+
+def run_merge(tmp_path, monkeypatch, col_names, records, with_occurrence=True):
+    """Run step 5 on a one-pair lookup and the Cooper's Hawk manual row."""
+    lookup = tmp_path / "duplicate_species_lookup.csv"
+    levels = {"kingdom": "Animalia", "phylum": "Arthropoda", "class": "Insecta",
+              "order": "Hymenoptera", "family": "Apidae", "genus": "Bombus",
+              "species": "Bombus same"}
+    write_csv(lookup, [{**levels, "specieskey": key, "record_count": 5, "status": "accepted",
+                        "authorship": "Smith, 1900", "error": ""} for key in ("A1", "A2")])
+    manual = tmp_path / "manual.csv"
+    write_csv(manual, [manual_row()])
+    occurrence = tmp_path / "bc_occurrence.parquet"
+    write_occurrence(occurrence, records)
+    argv = ["make_species_key_merge.py", "--lookup", str(lookup), "--manual", str(manual),
+            "--col-names", str(col_names)]
+    if with_occurrence:
+        argv += ["--occurrence", str(occurrence)]
+    monkeypatch.setattr(sys, "argv", argv)
+    return merge.main()
+
+
+def test_manual_row_skipped_when_old_key_is_gone_from_col_and_records(tmp_path, monkeypatch,
+                                                                       capsys):
+    col = col_without_vp2t6(tmp_path)
+    records = [r for r in COOPERS_RECORDS if r[0] != "VP2T6"]
+    assert run_merge(tmp_path, monkeypatch, col, records) == 0
+    out = capsys.readouterr().out
+    assert "NOTE: manual row VP2T6 -> CVW5J (Accipiter cooperii) skipped" in out
+    with open(tmp_path / merge.MANUAL_SKIPPED_NAME, newline="", encoding="utf-8") as handle:
+        skipped = list(csv.DictReader(handle))
+    assert skipped == [{"old_key": "VP2T6", "kept_key": "CVW5J",
+                        "old_name": "Accipiter cooperii", "kept_name": "Astur cooperii",
+                        "reason": "old key gone from Catalogue of Life release 316691 and "
+                                  "from the records"}]
+    with open(tmp_path / merge.MERGE_NAME, newline="", encoding="utf-8") as handle:
+        assert "VP2T6" not in {r["old_key"] for r in csv.DictReader(handle)}
+
+
+def test_manual_row_still_refused_when_old_key_has_records(tmp_path, monkeypatch):
+    col = col_without_vp2t6(tmp_path)
+    with pytest.raises(SystemExit, match=r"manual rows refused:[\s\S]*VP2T6 -> CVW5J"):
+        run_merge(tmp_path, monkeypatch, col, COOPERS_RECORDS)
+    assert not (tmp_path / merge.MERGE_NAME).exists()
+
+
+def test_manual_rows_need_the_records(tmp_path, monkeypatch, col_names):
+    with pytest.raises(SystemExit, match="--occurrence"):
+        run_merge(tmp_path, monkeypatch, col_names, COOPERS_RECORDS, with_occurrence=False)

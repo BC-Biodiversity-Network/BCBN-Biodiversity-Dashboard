@@ -14,7 +14,8 @@ Output:
   - bc_clean.parquet (--out). Read by no script any more.
 Rules:
   1. Keeps only records inside BC's exact boundary, sea included.
-  2. Keeps only records whose occurrencestatus is PRESENT.
+  2. Keeps only records whose occurrencestatus is DETECTED or PRESENT
+     (the same value under its new and its old name).
   3. Keeps only records whose basisofrecord is filled in and is not
      FOSSIL_SPECIMEN or LIVING_SPECIMEN.
   4. Keeps only records with a species name.
@@ -38,9 +39,10 @@ What it does:
      way gbif_bc_filtered.py does.
   2. Clips the raw data from the bounding box down to the EXACT polygon
      using ST_Contains (the bbox was just a coarse pre-filter in Layer 1).
-  3. Applies Evan's quality filters: keep PRESENT only, drop fossils and
-     living specimens, require a species-level id and coordinates, and
-     drop records flagged with any coordinate-quality issue.
+  3. Applies Evan's quality filters: keep present records only (DETECTED
+     or PRESENT), drop fossils and living specimens, require a
+     species-level id and coordinates, and drop records flagged with any
+     coordinate-quality issue.
   4. Writes the surviving records (all columns) to bc_clean.parquet.
 
 This reads the LOCAL raw file, not S3, so it's fast and can be re-run
@@ -78,6 +80,17 @@ GEO_ISSUES = [
     "CONTINENT_COUNTRY_MISMATCH",
     "CONTINENT_COORDINATE_MISMATCH",
 ]
+
+
+# A record counts as present when its occurrencestatus is DETECTED or
+# PRESENT. GBIF renamed the values in November 2026: PRESENT and ABSENT are
+# now deprecated aliases of DETECTED and NOT_DETECTED, and new downloads
+# carry DETECTED (the December 2026 download had no PRESENT at all). Older
+# downloads still carry PRESENT, so both names are kept.
+# https://gbif.github.io/gbif-api/apidocs/org/gbif/api/vocabulary/OccurrenceStatus.html
+PRESENT_STATUSES = ("DETECTED", "PRESENT")
+NOT_PRESENT_STATUSES = ("NOT_DETECTED", "ABSENT")
+PRESENT_STATUSES_SQL = "(" + ", ".join(f"'{s}'" for s in PRESENT_STATUSES) + ")"
 
 
 # BC's official legal boundary (ABMS), served from the BC Geographic
@@ -156,7 +169,8 @@ def build_clean(raw_path, boundary_parquet_path, out_path):
     #     Same rows either way (checked on 300,000 bc_raw points), but
     #     hundreds of times faster: on DuckDB 0.10.3, 626 s against 0.6 s
     #     for those points.
-    #   - occurrencestatus = PRESENT: drop ABSENT non-detections.
+    #   - occurrencestatus DETECTED or PRESENT (see PRESENT_STATUSES):
+    #     drop NOT_DETECTED and ABSENT non-detections, and an empty status.
     #   - basisofrecord not fossil/living: drop fossils and captive.
     #   - species not null: require a species-level id.
     #   - coordinates not null.
@@ -175,7 +189,7 @@ def build_clean(raw_path, boundary_parquet_path, out_path):
             ) AS bc
             WHERE (CASE WHEN ST_Contains(bc.geom, ST_Point(occ.decimallongitude, occ.decimallatitude))
                         THEN true ELSE false END)
-              AND occ.occurrencestatus = 'PRESENT'
+              AND occ.occurrencestatus IN {PRESENT_STATUSES_SQL}
               AND occ.basisofrecord NOT IN ('FOSSIL_SPECIMEN', 'LIVING_SPECIMEN')
               AND occ.species IS NOT NULL
               AND occ.decimallatitude IS NOT NULL

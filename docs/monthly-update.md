@@ -429,6 +429,15 @@ species merge no longer fits it, and step 12 stops if a hand-checked BCSEE
 key is no longer a species of this run. Read the "To review" section of the
 report carefully after such a run.
 
+**Fewer records kept (the run stops before step 5).** After step 4 the
+script compares the records it kept with last month's. If they fell by
+more than 10%, it stops, and the report has a section "The records kept
+fell" with both counts. Such a fall is rarely real. Read step 4's log
+(`RUN/logs/04_gbif_tables.log`): the records by occurrenceStatus and
+"Records by the first filter that removes them" show where they went. Only
+when you are sure the fall is real, go on with the line at the top of the
+report; it ends with `--from-step 5 --accept-record-drop`.
+
 **A failed step.** The report's Result line says `failed at step N`, and a
 section "What failed" gives the reason, the last 30 lines of that step's
 log, and, if the step uses an outside service, its name. Find the cause in
@@ -616,6 +625,20 @@ address was used as the username. Put your gbif.org username on the
 **"GBIF says you have too many downloads running (HTTP 429)".** GBIF lets
 one person run only a few downloads at once. Wait for one to finish, then
 go on from step 1.
+
+**"occurrence.txt has occurrenceStatus values this script does not
+know".** GBIF has started using a new value. Step 4 stops rather than
+guess whether those records are present or not. Do not go on: someone who
+knows the code must add the value to `PRESENT_STATUSES` or
+`NOT_PRESENT_STATUSES` in `backend/pipeline/gbif/build_bc_clean.py` after
+checking what GBIF means by it.
+
+**"Only N of the M records in the download were kept".** Step 4 kept no
+record, or fewer than 80% of them, and did not write `bc_occurrence.parquet`.
+The message names the biggest removal reasons. In December 2026 this was
+"occurrencestatus not DETECTED or PRESENT", because GBIF renamed PRESENT to
+DETECTED. Do not lower the limit (`--min-kept-share`) to get past it; find
+the cause first.
 
 **"Not enough free disk space".** Step 4 needs about 60 GB of temporary
 space, and the script checks for 80 GB before it starts that step. First

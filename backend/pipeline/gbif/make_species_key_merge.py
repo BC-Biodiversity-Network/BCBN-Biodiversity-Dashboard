@@ -10,6 +10,9 @@ Input:
   - col_names_<release>.parquet (--col-names): the Catalogue of Life
     release. Written by fetch_col_names.py (step 3). Needed only when
     the manual file has rows.
+  - bc_occurrence.parquet (--occurrence): this run's records. Written by
+    build_dwca_tables.py (step 2). Needed only when the manual file has
+    rows, to see whether a manual row's old key still has records.
   - species_key_merge.csv next to the lookup, if there: the last run's
     list, read only to print what changed.
 Output: next to the lookup file.
@@ -19,6 +22,10 @@ Output: next to the lookup file.
     --key-merge only counts from it.
   - species_key_not_merged.csv: one row per name kept apart, with the
     rule that stopped it. Read by no script; it is for checking by hand.
+  - species_key_merge_manual_skipped.csv: the manual rows skipped this
+    run (rule 9a), with the reason; only its header when none. Read by
+    monthly_gbif_bcsee.py for its "hand-kept rows that no longer match"
+    list.
 Rules:
   1. A name is merged automatically only if rules 2 to 5 all hold; a
      name kept apart is reported under the first one it fails.
@@ -41,7 +48,14 @@ Rules:
      accepted there, and the row's names and authorships are exactly
      the ones it gives.
   9. If any manual row fails rule 8, or the manual file has rows but no
-     --col-names file is found, the run stops and writes nothing.
+     --col-names or --occurrence file is found, the run stops and writes
+     nothing.
+  9a. Except: a manual row whose old_key is not in this Catalogue of Life
+     release and has no records in bc_occurrence is no longer needed
+     (GBIF now files those records under another key). It is skipped
+     with a NOTE and listed in species_key_merge_manual_skipped.csv; the
+     row stays in species_key_merge_manual.csv until a person removes
+     it. If the old key still has records, rule 9 applies.
   10. An accepted manual row replaces any automatic decision on either
       of its keys, and its kept_key is used as given.
   11. Stops and writes nothing if a key would be merged twice, or into
@@ -176,6 +190,8 @@ DEFAULT_MANUAL = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "species_key_merge_manual.csv")
 MERGE_NAME = "species_key_merge.csv"
 NOT_MERGED_NAME = "species_key_not_merged.csv"
+MANUAL_SKIPPED_NAME = "species_key_merge_manual_skipped.csv"
+MANUAL_SKIPPED_COLUMNS = ["old_key", "kept_key", "old_name", "kept_name", "reason"]
 
 # The seven levels the iron rule compares, from the top down.
 LEVELS = ["kingdom", "phylum", "class", "order", "family", "genus", "species"]
@@ -612,11 +628,38 @@ def rule_matches_col(row, by_id, synonyms_under):
 MANUAL_ROW_RULES = [rule_col_synonym, rule_documented, rule_matches_col]
 
 
-def check_manual(manual, col_names_path, path):
+def col_release_name(col_names_path):
+    """Return the release number in a col_names_<release>.parquet name, or
+    "in use" if the name has none."""
+    match = re.search(r"col_names_(\d+)", os.path.basename(str(col_names_path)))
+    return match.group(1) if match else "in use"
+
+
+def record_counts(occurrence_path, keys):
+    """Return {specieskey: records in bc_occurrence} for the given keys (a
+    key with no records is left out). Plain SQL, for DuckDB 0.10.3."""
+    import duckdb  # only needed when there are rows to check
+
+    con = duckdb.connect()
+    con.execute("CREATE TEMP TABLE wanted (id VARCHAR)")
+    con.executemany("INSERT INTO wanted VALUES (?)", [(k,) for k in sorted(set(keys))])
+    counts = dict(con.execute(
+        f"SELECT o.specieskey, count(*) FROM read_parquet('{occurrence_path}') AS o "
+        f"JOIN wanted AS w ON w.id = o.specieskey GROUP BY o.specieskey").fetchall())
+    con.close()
+    return counts
+
+
+def check_manual(manual, col_names_path, path, occurrence_path=None, skipped=None):
     """Check every manual row against MANUAL_ROW_RULES and return what the
     Catalogue of Life file says about their keys (by_id). Stops with every
     problem listed if any row fails, or if there are rows and no
-    --col-names to check them with."""
+    --col-names to check them with.
+
+    With occurrence_path, a row whose old_key is not in the Catalogue of
+    Life file and has no records in bc_occurrence is not checked: it is
+    added to `skipped` (a list), with the reason, and the caller leaves it
+    out (rule 9a)."""
     if not manual:
         return {}
     if not col_names_path or not os.path.exists(col_names_path):
@@ -624,8 +667,21 @@ def check_manual(manual, col_names_path, path):
                          f"with --col-names to check them (not found: {col_names_path})")
     keys = [row[k] for row in manual for k in ("old_key", "kept_key")]
     by_id, synonyms_under = read_col_entries(col_names_path, keys)
+    gone = [row["old_key"] for row in manual if row["old_key"] not in by_id]
+    counts = record_counts(occurrence_path, gone) if gone and occurrence_path else {}
+    release = col_release_name(col_names_path)
     problems = []
     for row in manual:
+        if occurrence_path and row["old_key"] in gone and not counts.get(row["old_key"]):
+            reason = (f"old key gone from Catalogue of Life release {release} and from the "
+                      f"records")
+            print(f"NOTE: manual row {row['old_key']} -> {row['kept_key']} "
+                  f"({row['old_name']}) skipped: {reason}. GBIF now files those records under "
+                  f"another key, so the row is no longer needed. It stays in {os.path.basename(path)} "
+                  f"until a person removes it.")
+            if skipped is not None:
+                skipped.append(dict(row, reason=reason))
+            continue
         found = [p for rule in MANUAL_ROW_RULES for p in rule(row, by_id, synonyms_under)]
         problems += [f"{row['old_key']} -> {row['kept_key']}: {p}" for p in found]
     if problems:
@@ -681,6 +737,9 @@ def main():
     parser.add_argument("--col-names", default=None,
                         help="col_names_<release>.parquet from fetch_col_names.py, the release "
                              "the download used. Needed only when the manual file has rows.")
+    parser.add_argument("--occurrence", default=None,
+                        help="bc_occurrence.parquet from build_dwca_tables.py, this run's "
+                             "records. Needed only when the manual file has rows.")
     args = parser.parse_args()
 
     lookup_path = os.path.expanduser(args.lookup)
@@ -688,7 +747,14 @@ def main():
     names, by_key = read_lookup(lookup_path)
     manual = read_manual(args.manual)
     col_names_path = os.path.expanduser(args.col_names) if args.col_names else None
-    col_by_id = check_manual(manual, col_names_path, args.manual)
+    occurrence_path = os.path.expanduser(args.occurrence) if args.occurrence else None
+    if manual and (not occurrence_path or not os.path.exists(occurrence_path)):
+        raise SystemExit(f"{args.manual} has {len(manual)} row(s); give this run's records "
+                         f"with --occurrence (not found: {occurrence_path})")
+    skipped = []
+    col_by_id = check_manual(manual, col_names_path, args.manual, occurrence_path, skipped)
+    manual = [row for row in manual
+              if row["old_key"] not in {s["old_key"] for s in skipped}]
 
     merge, separate = [], []
     for species in sorted(names):
@@ -723,13 +789,15 @@ def main():
     merge.sort(key=lambda m: (m["species"], m["old_key"]))
     write_csv(merge_path, MERGE_COLUMNS, merge)
     write_csv(separate_path, NOT_MERGED_COLUMNS, separate)
+    write_csv(os.path.join(folder, MANUAL_SKIPPED_NAME), MANUAL_SKIPPED_COLUMNS,
+              [{c: s[c] for c in MANUAL_SKIPPED_COLUMNS} for s in skipped])
 
     # Summary.
     auto = [m for m in merge if m["merge_reason"].startswith("automatic")]
     # Manual rows have no record count here (see the top of this file).
     moved = sum(m["old_record_count"] or 0 for m in merge)
     print(f"Lookup:  {lookup_path} ({len(names):,} names, {len(by_key):,} keys)")
-    print(f"Manual:  {args.manual} ({len(manual)} rows)")
+    print(f"Manual:  {args.manual} ({len(manual)} rows used, {len(skipped)} skipped)")
     print(f"Written: {merge_path}")
     print(f"         {separate_path}\n")
     print(f"Merged: {len(merge):,} pairs ({len(auto):,} automatic, {len(manual)} manual), "

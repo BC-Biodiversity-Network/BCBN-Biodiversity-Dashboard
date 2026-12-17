@@ -177,10 +177,16 @@ DOI, the media items and every dataset's details.
 - `bc_occurrence.parquet`: one row per kept record. The records go through
   `build_bc_clean.py`'s own filter, so the filters and the exact boundary
   clip are the same code. A record is kept only if it is inside BC's exact
-  boundary (sea included); it is PRESENT; its basis of record is filled in
-  and is not a fossil or living specimen; it has a species name; it has a
-  latitude and longitude; and GBIF gave it none of 12 coordinate-quality
-  flags. The table has the 48 columns of the old `bc_clean` that a download
+  boundary (sea included); its occurrence status is DETECTED or PRESENT
+  (GBIF renamed PRESENT to DETECTED in November 2026; the December 2026
+  download carried DETECTED only, older ones PRESENT); its basis of record
+  is filled in and is not a fossil or living specimen; it has a species
+  name; it has a latitude and longitude; and GBIF gave it none of 12
+  coordinate-quality flags. The step prints how many records carry each
+  status, and stops on a value it does not know (anything but DETECTED,
+  NOT_DETECTED, PRESENT, ABSENT or empty). It also stops, before writing
+  `bc_occurrence.parquet`, if it kept no record or fewer than 80% of the
+  download's (`--min-kept-share`; October 2026 kept about 95%). The table has the 48 columns of the old `bc_clean` that a download
   contains, with the same names and types, plus `references` (the link to
   the original record) and `h3_r4` to `h3_r7`: each record's hexagon at
   four sizes, each worked out straight from the coordinates, never from a
@@ -357,7 +363,7 @@ python pipeline/gbif/build_species_image.py --tables ~/bcbn/data/gbif_tables \
 | Columns | `old_key`, `kept_key`, `old_name`, `old_authorship`, `kept_name`, `kept_authorship`, `col_synonym_id`, `reason`, `checked_by`, `checked_date` |
 | What it holds now | One row: Cooper's Hawk, `VP2T6` Accipiter cooperii (Bonaparte, 1828) into `CVW5J` Astur cooperii (Bonaparte, 1828), through synonym `64FV9`. Checked by Lucia, 2026-10-16. |
 | Who may add a row | A person who has checked the pair in the Catalogue of Life release the download uses, and who fills in `reason`, `checked_by` and `checked_date`. |
-| How a row is checked | Step 5 checks every row against the Catalogue of Life file (`--col-names`) and stops, listing every problem and writing nothing, if any row fails. A row passes only if: **(1)** the Catalogue of Life lists the old key's exact name and exact authorship as a plain synonym (not an "ambiguous synonym") whose parent is the kept key, with the id in `col_synonym_id`; **(2)** `reason`, `checked_by` and `checked_date` are filled in; **(3)** both keys are in the file, the kept key is accepted there, and the four names and authorships in the row are exactly the ones it gives. Step 6 checks rule 1 again before merging. |
+| How a row is checked | Step 5 checks every row against the Catalogue of Life file (`--col-names`) and stops, listing every problem and writing nothing, if any row fails. A row passes only if: **(1)** the Catalogue of Life lists the old key's exact name and exact authorship as a plain synonym (not an "ambiguous synonym") whose parent is the kept key, with the id in `col_synonym_id`; **(2)** `reason`, `checked_by` and `checked_date` are filled in; **(3)** both keys are in the file, the kept key is accepted there, and the four names and authorships in the row are exactly the ones it gives. Step 6 checks rule 1 again before merging. One exception: a row whose old key is not in the release and has no records in this month's `bc_occurrence.parquet` (`--occurrence`) is no longer needed, since GBIF files those records under another key. Step 5 skips it with a NOTE and lists it in `species_key_merge_manual_skipped.csv` (the monthly report's "hand-kept rows that no longer match"); remove the row from this file once checked. If the old key still has records, the run stops as above. |
 
 Why rule 1 compares the synonym's authorship with the old key's: it keeps
 out a different species that only shares the name (Lasius niger is listed
@@ -574,6 +580,13 @@ building anything. The report says what changed and what must be checked
 (species key merges, BCSEE matches, the hand-checked BCSEE keys, the dataset
 links). The line to go on with the new release, at the top of the report,
 ends with `--from-step 2 --accept-col-release NEW`.
+
+**Fewer records kept.** After step 2 of this guide (the script's step 4),
+the run compares the records in `bc_occurrence.parquet` with the previous
+run's. If they fell by more than 10%, it stops before going further, with
+both counts in the report; the line to go on ends with `--from-step 5
+--accept-record-drop`. Read step 4's log first: a filter that no longer
+matches GBIF's values shows up there.
 
 **The report**, `RUN/report.md`, is written after every step, so a stopped
 run has one too. It holds: a summary (ended well or where it stopped, the

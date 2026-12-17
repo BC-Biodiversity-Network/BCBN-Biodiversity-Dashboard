@@ -45,6 +45,9 @@ Rules:
      another Catalogue of Life release than the previous run, unless
      that release is accepted with --accept-col-release.
   4. Stops before step 4 if RUN/tmp has less than --min-free-gb free.
+  4a. Stops after step 4, before step 5, if bc_occurrence holds more than
+     10% fewer records than the previous run's, unless the drop is
+     accepted with --accept-record-drop.
   5. Stops at the first step that fails, and writes the report with the
      end of its log and the command to resume.
   6. Deletes RUN/tmp, and nothing else, at the end of a run that ended
@@ -117,7 +120,8 @@ ENV_USER, ENV_PASSWORD, ENV_EMAIL = "GBIF_USER", "GBIF_PWD", "GBIF_EMAIL"
 EXIT_ENDED_WELL = 0
 EXIT_STEP_FAILED = 1
 EXIT_NOT_STARTED = 2
-EXIT_COL_RELEASE = 3
+EXIT_COL_RELEASE = 3      # stopped on purpose: a new release or a record drop
+EXIT_STOPPED = EXIT_COL_RELEASE
 
 # The line at the top of a report that ended well. The next run looks for
 # it to pick the previous run.
@@ -125,6 +129,7 @@ ENDED_WELL_LINE = "**Result:** ended well."
 
 # Thresholds of the checks and comparisons.
 RECORDS_FALL_SHARE = 0.01          # download: records fell by more than 1%
+RECORDS_KEPT_FALL_SHARE = 0.10     # bc_occurrence: records fell by more than 10%
 DATASET_FALL_SHARE = 0.10          # a dataset's records fell by more than 10%
 DATASET_FALL_RECORDS = 1000        # ... and by more than 1,000 records
 YEAR_FALL_SHARE = 0.50             # a species' records in the latest year
@@ -220,7 +225,14 @@ class StepFailed(Exception):
 
 
 class RunStopped(Exception):
-    """The run stopped on purpose (the Catalogue of Life release changed)."""
+    """The run stopped on purpose: the Catalogue of Life release changed,
+    or the records kept fell. extra holds the options that go on anyway
+    (None: those of the release check)."""
+
+    def __init__(self, message, extra=None, kind="col_release"):
+        Exception.__init__(self, message)
+        self.extra = extra
+        self.kind = kind
 
 
 class CredentialsError(Exception):
@@ -498,6 +510,7 @@ def previous_files(previous):
             "key_merge": root / "gbif_tables" / "species_key_merge.csv",
             "bcsee_match": root / "bcsee" / "bcsee_gbif_match.parquet",
             "run_info": root / "run_info.json",
+            "occurrence": root / "gbif_tables" / "bc_occurrence.parquet",
         }
     card = root / "gbif_tables" / "species_merged" / "species_card_gbif.parquet"
     if not card.exists() and (root / "gbif_tables" / "species_card_gbif.parquet").exists():
@@ -505,6 +518,7 @@ def previous_files(previous):
     return {
         "card": card,
         "datasets": root / "gbif_tables" / "bc_datasets.parquet",
+        "occurrence": root / "gbif_tables" / "bc_occurrence.parquet",
         "download_info": root / "gbif_tables" / "download_info.json",
         "lookup_cache": root / "gbif_tables" / "duplicate_species_lookup_cache.jsonl",
         "key_merge": root / "gbif_tables" / "species_key_merge.csv",
@@ -734,7 +748,8 @@ class Run(object):
         if name == "key_merge":
             return [py, self.script(step),
                     "--lookup", str(self.tables / "duplicate_species_lookup.csv"),
-                    "--col-names", str(self.col_names_path())]
+                    "--col-names", str(self.col_names_path()),
+                    "--occurrence", str(self.tables / "bc_occurrence.parquet")]
         if name == "species_tables":
             return [py, self.script(step), "--tables", str(self.tables),
                     "--outdir", str(self.dir / "species"), "--key-merge", str(merge),
@@ -1111,6 +1126,59 @@ def do_site_files(run, step):
     return result
 
 
+# The records kept are compared with the previous run's after this step
+# (gbif_tables), before the next one runs.
+RECORD_CHECK_AFTER = 4
+
+
+def parquet_rows(path):
+    """Return the number of rows in a parquet file (read from its footer)."""
+    return query(f"SELECT count(*) FROM read_parquet({sql_text(path)})")[0][0]
+
+
+def previous_records_kept(run):
+    """Return (records in the previous run's bc_occurrence, where that number
+    comes from), or (None, why not)."""
+    previous = run.info.get("previous") or {}
+    files = previous_files(previous)
+    if not files:
+        return None, "there is no previous run"
+    run_info = files.get("run_info")
+    if run_info and Path(run_info).exists():
+        recorded = (read_json(run_info).get("record_check") or {}).get("now")
+        if recorded is not None:
+            return int(recorded), f"the previous run's record, {run_info}"
+    occurrence = files.get("occurrence")
+    if occurrence and Path(occurrence).exists():
+        return parquet_rows(occurrence), str(occurrence)
+    return None, f"{occurrence} was not found"
+
+
+def check_records_kept(run):
+    """After step 4: compare the records in bc_occurrence with the previous
+    run's, record both in run_info.json, and stop (RunStopped) if they fell
+    by more than RECORDS_KEPT_FALL_SHARE, unless --accept-record-drop."""
+    now = parquet_rows(run.tables / "bc_occurrence.parquet")
+    before, source = previous_records_kept(run)
+    check = {"now": now, "previous": before, "previous_source": source}
+    accepted = bool(run.info["options"].get("accept_record_drop"))
+    fell = bool(before) and (before - now) / before > RECORDS_KEPT_FALL_SHARE
+    if before:
+        check["change_pct"] = round(100.0 * (now - before) / before, 2)
+    check["status"] = ("accepted" if fell and accepted else "fell" if fell
+                       else "passed" if before else "not compared")
+    run.info["record_check"] = check
+    run.save()
+    run.say(f"Records kept (bc_occurrence): {now:,}; previous run: "
+            f"{number_text(before)} ({source})")
+    if fell and not accepted:
+        raise RunStopped(
+            f"The records kept fell by more than {RECORDS_KEPT_FALL_SHARE:.0%}: "
+            f"{before:,} in the previous run, {now:,} now ({check['change_pct']:+.2f}%). "
+            f"Checked after step 4, before step 5.",
+            extra=["--accept-record-drop"], kind="record_drop")
+
+
 STEP_ACTIONS = {
     "download": do_download,
     "download_checks": do_download_checks,
@@ -1316,8 +1384,18 @@ def step_passed(run, name):
 
 
 def manual_rows_refused(run):
-    """The manual merge rows step 5 refused, from its log."""
+    """The manual merge rows step 5 refused, from its log, and the ones it
+    skipped because their old key is gone, from its list."""
     rows = []
+    skipped = run.tables / "species_key_merge_manual_skipped.csv"
+    if step_passed(run, "key_merge") and skipped.exists():
+        for row in read_csv(skipped):
+            rows.append(["species_key_merge_manual.csv",
+                         f"{row.get('old_key')} -> {row.get('kept_key')}",
+                         f"skipped: {row.get('reason')}. The row is no longer needed: GBIF now "
+                         f"files these records under another key. Remove it from "
+                         f"species_key_merge_manual.csv (in git) once you have checked the "
+                         f"new key on the species card ({row.get('kept_name')})."])
     text = run.log_text(STEP_BY_NAME["key_merge"])
     if "manual rows refused:" in text and not step_passed(run, "key_merge"):
         part = text.rsplit("manual rows refused:", 1)[1]
@@ -1579,7 +1657,9 @@ def section_summary(run, lines):
         lines.append(f"**Result:** still running (now at step {current}).")
     lines.append("")
     if status in ("stopped", "failed"):
-        if status == "stopped":
+        if status == "stopped" and (info.get("stop") or {}).get("kind") == "record_drop":
+            lines.append("Read the section below on the records kept first.")
+        elif status == "stopped":
             lines.append("Read the section below on the new release first.")
         else:
             lines.append("Find the cause under \"What failed\" first, and fix it.")
@@ -1617,6 +1697,30 @@ def section_summary(run, lines):
         lines.append(f"- The Catalogue of Life release changed from {changed.get('old')} to "
                      f"{changed.get('new')}, and the change was accepted with "
                      f"--accept-col-release. See \"To review\".")
+    lines.append("")
+
+
+def section_record_stop(run, lines):
+    stop = run.info.get("stop") or {}
+    if run.info.get("status") != "stopped" or stop.get("kind") != "record_drop":
+        return
+    check = run.info.get("record_check") or {}
+    lines.append("## The records kept fell")
+    lines.append("")
+    lines.append(f"- Previous run: {number_text(check.get('previous'))} records in "
+                 f"bc_occurrence (from {check.get('previous_source')}).")
+    lines.append(f"- This run: {number_text(check.get('now'))} records "
+                 f"({check.get('change_pct', 0):+.2f}%).")
+    lines.append("")
+    lines.append(
+        f"A fall of more than {RECORDS_KEPT_FALL_SHARE:.0%} is rarely real. Before going on, "
+        f"look at step 4's log (logs/04_gbif_tables.log): the records in the download, the "
+        f"count of each occurrenceStatus value, and \"Records by the first filter that removes "
+        f"them\". A filter that no longer matches GBIF's values (like PRESENT becoming DETECTED "
+        f"in December 2026) shows up there. Nothing after step 4 has run yet.")
+    lines.append("")
+    lines.append("When you are sure the fall is real, use the line at the top of this report: "
+                 "it gives --accept-record-drop.")
     lines.append("")
 
 
@@ -1758,6 +1862,18 @@ def section_download_checks(run, lines):
                         "missing records." if grew else "."))
     for note in c.get("notes", []):
         lines.append(f"- {note}")
+    kept = run.info.get("record_check") or {}
+    if kept:
+        if kept.get("previous"):
+            lines.append(f"- Records kept in bc_occurrence (after step 4): "
+                         f"{number_text(kept.get('previous'))} in the previous run, "
+                         f"{number_text(kept.get('now'))} now ({kept.get('change_pct', 0):+.2f}%)"
+                         + ("; the fall was accepted with --accept-record-drop."
+                            if kept.get("status") == "accepted" else "."))
+        else:
+            lines.append(f"- Records kept in bc_occurrence (after step 4): "
+                         f"{number_text(kept.get('now'))}; not compared ("
+                         f"{kept.get('previous_source')}).")
     new, old = c.get("col_release"), c.get("previous_col_release")
     source = (run.info.get("previous_download") or {}).get("col_release_source")
     if new:
@@ -1951,6 +2067,7 @@ def write_report(run):
     lines = ["# Monthly GBIF and BCSEE update", ""]
     section_summary(run, lines)
     section_col_stop(run, lines)
+    section_record_stop(run, lines)
     section_steps(run, lines)
     section_download_checks(run, lines)
     section_compare(run, lines)
@@ -2002,6 +2119,9 @@ def parse_args(argv):
     col.add_argument("--accept-col-release", type=int, metavar="RELEASE",
                      help="Go on although the download uses another release than the previous "
                      "run; give the new release number.")
+    parser.add_argument("--accept-record-drop", action="store_true", default=None,
+                        help="Go on although bc_occurrence holds more than 10%% fewer records "
+                        "than the previous run's.")
     col.add_argument("--col-release", type=int, metavar="RELEASE",
                      help="Only for a download whose KEY.download.json does not record its "
                      "release.")
@@ -2037,7 +2157,8 @@ def parse_args(argv):
 def options_from(args, stored=None):
     stored = dict(stored or {})
     defaults = {"memory_limit": "8GB", "threads": 4, "temp_dir": None, "min_free_gb": 80.0,
-                "col_release": None, "accept_col_release": None}
+                "col_release": None, "accept_col_release": None,
+                "accept_record_drop": None}
     for name, default in defaults.items():
         value = getattr(args, name, None)
         if value is not None:
@@ -2201,13 +2322,19 @@ def print_plan(run, first):
                     f"{run.col_dir}/RELEASE/ yet:")
         if step.name == "gbif_tables":
             say(f"   first checks that {run.tmp_dir} has at least {o['min_free_gb']:g} GB free")
+            say(f"   then, before step 5, compares the records kept with the previous run's and "
+                f"stops if they fell by more than {RECORDS_KEPT_FALL_SHARE:.0%}"
+                + (" (a fall is accepted: --accept-record-drop)" if o.get("accept_record_drop")
+                   else ", unless --accept-record-drop"))
         if step.name == "duplicate_lookup":
             source = previous_files(previous).get("lookup_cache")
-            if source and Path(source).exists():
+            target = run.tables / "duplicate_species_lookup_cache.jsonl"
+            if source and Path(source).exists() and not target.exists():
                 say(f"   first copies {source} into {run.tables} (saved answers)")
         if step.name == "key_merge":
             source = previous_files(previous).get("key_merge")
-            if source and Path(source).exists():
+            target = run.tables / "species_key_merge.csv"
+            if source and Path(source).exists() and not target.exists():
                 say(f"   first copies {source} into {run.tables} (only to print what changed)")
         if step.name == "compare":
             say(f"   compares with {previous.get('path') or 'nothing'}; writes "
@@ -2227,6 +2354,7 @@ def print_plan(run, first):
 
 def run_steps(run, first):
     """Run the steps from `first` on. Returns the exit status."""
+    records_checked = False
     for step in STEPS:
         if step.number < first:
             continue
@@ -2237,6 +2365,9 @@ def run_steps(run, first):
         run.say(f"=== Step {step.number} {step.name}: {step.title}  ({now_text()})")
         started = time.time()
         try:
+            if step.number > RECORD_CHECK_AFTER and not records_checked:
+                records_checked = True
+                check_records_kept(run)
             result = STEP_ACTIONS[step.name](run, step) or {}
         except RunStopped as stop:
             seconds = time.time() - started
@@ -2244,17 +2375,19 @@ def run_steps(run, first):
             changed = run.info.get("col_release_changed") or {}
             run.info["status"] = "stopped"
             run.info["ended"] = now_text()
-            extra = ["--accept-col-release", str(changed.get("new"))]
+            extra = stop.extra
+            if extra is None:
+                extra = ["--accept-col-release", str(changed.get("new"))]
             run.info["stop"] = {
                 "step": step.name, "step_number": step.number, "reason": str(stop),
-                "resume": run.resume(step, extra)[0], "extra": extra}
+                "resume": run.resume(step, extra)[0], "extra": extra, "kind": stop.kind}
             run.save()
             write_report(run)
             run.say(f"STOPPED: {stop}")
             run.say(f"Report: {run.dir / 'report.md'}")
             for line in stop_resume_text(run):
                 run.say(line)
-            return EXIT_COL_RELEASE
+            return EXIT_STOPPED
         except (StepFailed, Exception) as error:
             seconds = time.time() - started
             reason = str(error) if isinstance(error, StepFailed) else \

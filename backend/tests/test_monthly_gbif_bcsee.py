@@ -95,7 +95,12 @@ def build_dwca_tables():
     key = os.path.basename(zip_path)[:-4]
     with open(os.path.join(os.path.dirname(zip_path), key + ".download.json")) as handle:
         recorded = json.load(handle)
-    write(os.path.join(outdir, "bc_occurrence.parquet"), "fake")
+    rows = int(os.environ.get("FAKE_OCC_ROWS", "1000"))
+    os.makedirs(outdir, exist_ok=True)
+    import duckdb
+    duckdb.connect().execute(
+        "COPY (SELECT 'K' || (i %% 7) AS specieskey FROM range(%d) t(i)) TO '%s' (FORMAT PARQUET)"
+        % (rows, os.path.join(outdir, "bc_occurrence.parquet")))
     put("datasets_now.parquet", os.path.join(outdir, "bc_datasets.parquet"))
     write(os.path.join(outdir, "download_info.json"),
           json.dumps({"download_key": key, "col_release": recorded.get("col_release")}))
@@ -131,6 +136,11 @@ def make_species_key_merge():
         sys.exit(folder + "/species_key_merge_manual.csv: manual rows refused:\n"
                  "  VP2T6 -> CVW5J: the Catalogue of Life lists no synonym 64FV9")
     previous = os.path.exists(os.path.join(folder, "species_key_merge.csv"))
+    with open(os.path.join(folder, "species_key_merge_manual_skipped.csv"), "w") as handle:
+        handle.write("old_key,kept_key,old_name,kept_name,reason\n")
+        if os.environ.get("FAKE_MANUAL_SKIPPED"):
+            handle.write("VP2T6,CVW5J,Accipiter cooperii,Astur cooperii,old key gone from "
+                         "Catalogue of Life release 316691 and from the records\n")
     with open(os.path.join(folder, "species_key_merge.csv"), "w") as handle:
         handle.write("old_key,kept_key,species\nVP2T6,CVW5J,Astur cooperii\n")
     with open(os.path.join(folder, "species_key_not_merged.csv"), "w") as handle:
@@ -259,7 +269,8 @@ class Setup(object):
         monkeypatch.setenv("FAKE_CALLS", str(self.calls_path))
         monkeypatch.setenv("FAKE_NEW_KEY", SUBMITTED_KEY)
         for name in ("GBIF_USER", "GBIF_PWD", "GBIF_EMAIL", "FAKE_FAIL",
-                     "FAKE_MANUAL_REFUSED", "FAKE_OVERRIDE_GONE", "FAKE_LOOKUP_RELEASE"):
+                     "FAKE_MANUAL_REFUSED", "FAKE_OVERRIDE_GONE", "FAKE_LOOKUP_RELEASE",
+                     "FAKE_OCC_ROWS", "FAKE_MANUAL_SKIPPED"):
             monkeypatch.delenv(name, raising=False)
         self.make_previous_flat()
         self.make_fixtures()
@@ -275,6 +286,8 @@ class Setup(object):
         tables = root / "gbif_tables"
         tables.mkdir(parents=True)
         (tables / "download_info.json").write_text(json.dumps({"download_key": OLD_KEY}))
+        parquet(tables / "bc_occurrence.parquet",
+                "SELECT 'K' || (i % 7) AS specieskey FROM range(1000) t(i)")
         parquet(tables / "species_merged" / "species_card_gbif.parquet", card_sql([
             ("A", "Alpha a", 100, "imgA"), ("B", "Beta b", 50, "imgB"),
             ("C", "Gamma c", 30, None), ("X", "Astur cooperii", 14000, "imgX")]))
@@ -409,7 +422,8 @@ def test_full_run_order_options_and_report(setup, capsys):
         "--input", tables + "/duplicate_species_names.csv"]
     col = str(setup.root / "col" / "315557" / "col_names_315557.parquet")
     assert by_step["make_species_key_merge"] == [
-        "--lookup", tables + "/duplicate_species_lookup.csv", "--col-names", col]
+        "--lookup", tables + "/duplicate_species_lookup.csv", "--col-names", col,
+        "--occurrence", tables + "/bc_occurrence.parquet"]
     assert "--col-release" in by_step["build_species_tables"]
     for step in ("pull_bcsee", "match_bcsee_gbif", "build_bcsee_status_display"):
         argv = by_step[step]
@@ -982,3 +996,65 @@ def test_report_and_messages_use_tilde_but_files_keep_real_paths(setup, monkeypa
     # The commands the script runs keep the real paths.
     for call in setup.calls():
         assert real_root in " ".join(call["argv"]) and "~" not in " ".join(call["argv"])
+
+
+
+# ---------------------------------------------------------------------------
+# The records kept, after step 4, against the previous run
+
+
+def test_records_kept_drop_stops_after_step_4_and_can_be_accepted(setup, monkeypatch, capsys):
+    monkeypatch.setattr(mg, "current_log_dir", lambda: None)
+    monkeypatch.setenv("FAKE_OCC_ROWS", "850")  # 1,000 in the previous run: -15%
+    assert mg.main(setup.zip_args()) == mg.EXIT_STOPPED
+    run_dir = setup.run_dir()
+    assert [c["step"] for c in setup.calls()] == ["build_dwca_tables"]
+    assert (run_dir / "steps" / "04_gbif_tables.done").exists()
+    report = report_text(run_dir)
+    assert ("**Result:** stopped at step 5 (duplicate_names). The records kept fell by more "
+            "than 10%: 1,000 in the previous run, 850 now (-15.00%).") in report
+    assert "## The records kept fell" in report
+    assert "- Previous run: 1,000 records in bc_occurrence" in report
+    assert "- This run: 850 records (-15.00%)." in report
+    line, _, _ = resume_lines(run_dir, 5, Path(os.path.expanduser("~")) / "bcbn" / "logs",
+                              " --accept-record-drop")
+    assert line in report.split("## Steps")[0]
+    assert line in capsys.readouterr().out
+    info = json.loads((run_dir / "run_info.json").read_text())
+    assert info["record_check"]["previous"] == 1000 and info["record_check"]["now"] == 850
+
+    setup.calls_path.unlink()
+    assert mg.main(["--run-dir", str(run_dir), "--from-step", "5",
+                    "--accept-record-drop"]) == 0
+    assert [c["step"] for c in setup.calls()] == ORDER_WITH_ZIP[1:]
+    report = report_text(run_dir)
+    assert report.splitlines()[2] == mg.ENDED_WELL_LINE
+    assert ("- Records kept in bc_occurrence (after step 4): 1,000 in the previous run, 850 now "
+            "(-15.00%); the fall was accepted with --accept-record-drop.") in report
+
+
+def test_small_records_kept_change_goes_on(setup, monkeypatch):
+    monkeypatch.setenv("FAKE_OCC_ROWS", "950")
+    assert mg.main(setup.zip_args()) == 0
+    assert ("- Records kept in bc_occurrence (after step 4): 1,000 in the previous run, 950 now "
+            "(-5.00%).") in report_text(setup.run_dir())
+
+
+def test_resume_after_step_4_without_accepting_still_stops(setup, monkeypatch):
+    monkeypatch.setenv("FAKE_OCC_ROWS", "100")
+    assert mg.main(setup.zip_args()) == mg.EXIT_STOPPED
+    setup.calls_path.unlink()
+    assert mg.main(["--run-dir", str(setup.run_dir())]) == mg.EXIT_STOPPED
+    assert setup.calls() == []
+
+
+def test_skipped_manual_row_is_listed_for_review(setup, monkeypatch):
+    monkeypatch.setenv("FAKE_MANUAL_SKIPPED", "1")
+    assert mg.main(setup.zip_args()) == 0
+    rows = read_rows(setup.run_dir() / "to_review" / "hand_rows_no_longer_match.csv")
+    assert [(r["file"], r["row"]) for r in rows] == [
+        ("species_key_merge_manual.csv", "VP2T6 -> CVW5J")]
+    assert rows[0]["problem"].startswith(
+        "skipped: old key gone from Catalogue of Life release 316691 and from the records. "
+        "The row is no longer needed")
+    assert "Remove it from species_key_merge_manual.csv" in rows[0]["problem"]

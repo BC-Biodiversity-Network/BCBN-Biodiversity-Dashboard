@@ -318,6 +318,80 @@ class Redactor(object):
 
 
 # ---------------------------------------------------------------------------
+# Paths as people read them
+
+
+def home_prefixes():
+    """Return (real prefix, short form) pairs, longest first: the real path
+    of ~/bcbn/data (on mank03 a link into /SciBorg/array0/<user>/bcbn/data)
+    as ~/bcbn/data, and the home folder (as given and as its real path) as
+    ~."""
+    home = os.path.expanduser("~")
+    if not home or home == "/" or home.startswith("~"):
+        return []
+    pairs = []
+    data_link = os.path.join(home, "bcbn", "data")
+    data_real = os.path.realpath(data_link)
+    if os.path.exists(data_link) and data_real != data_link:
+        pairs.append((data_real, "~/bcbn/data"))
+    real_home = os.path.realpath(home)
+    if real_home != home:
+        pairs.append((real_home, "~"))
+    pairs.append((home, "~"))
+    return sorted(pairs, key=lambda pair: len(pair[0]), reverse=True)
+
+
+def shown(text):
+    """Return text with every path under the home folder written with ~,
+    and every path under the real ~/bcbn/data written as ~/bcbn/data. Only
+    for text people read: the JSON files and the commands the script runs
+    keep the full real paths."""
+    text = str(text)
+    for prefix, short in home_prefixes():
+        # The prefix must end where a path component ends.
+        pattern = re.escape(prefix) + r"(?=/|[\s'\"`),;:]|\.(?:\s|$)|$)"
+        text = re.sub(pattern, lambda _match: short, text)
+    return text
+
+
+def shell_path(path):
+    """Return a path for a command people paste: in its short form, quoted
+    only where needed, with a leading ~/ left outside the quotes so the
+    shell still expands it."""
+    text = shown(path)
+    if text == "~":
+        return text
+    if text.startswith("~/"):
+        return "~/" + shlex.quote(text[2:])
+    return shlex.quote(text)
+
+
+def current_log_dir():
+    """Return the folder of the file this script's output goes to (the log
+    of `nohup ... > LOG`), or None if the output is not a file."""
+    try:
+        fd = sys.stdout.fileno()
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+    except (AttributeError, OSError, ValueError):
+        return None
+    proc_link = f"/proc/self/fd/{fd}"
+    if os.path.islink(proc_link):
+        target = os.readlink(proc_link)
+        return os.path.dirname(target) if os.path.isabs(target) else None
+    try:
+        import fcntl
+        get_path = getattr(fcntl, "F_GETPATH", None)
+        if get_path is not None:
+            raw = fcntl.fcntl(fd, get_path, b"\0" * 1024)
+            target = raw.split(b"\0", 1)[0].decode("utf-8", "replace")
+            return os.path.dirname(target) if os.path.isabs(target) else None
+    except (ImportError, OSError, ValueError):
+        pass
+    return None
+
+
+# ---------------------------------------------------------------------------
 # The GBIF login
 
 
@@ -616,7 +690,7 @@ class Run(object):
             write_json(self.dir / "run_info.json", self.info)
 
     def say(self, text=""):
-        self.out.write(self.redact(text) + "\n")
+        self.out.write(self.redact(shown(text)) + "\n")
         self.out.flush()
 
     # Commands -------------------------------------------------------------
@@ -681,10 +755,34 @@ class Run(object):
                     "--col-release", str(release)]
         raise ValueError(name)
 
-    def resume_command(self, step, extra=()):
-        argv = [sys.executable, str(SCRIPT_PATH), "--run-dir", str(self.dir),
-                "--from-step", str(step.number)] + list(extra)
-        return command_text(argv)
+    def resume(self, step, extra=()):
+        """Return the command to go on from `step`, for people to paste:
+        (the line that keeps running after logging out, the same command to
+        watch in the open, its log file). Folders are where this script and
+        its current log really are, written with ~ under the home folder."""
+        script = SCRIPT_PATH.relative_to(BACKEND_DIR)
+        options = ["--run-dir", shell_path(self.dir), "--from-step", str(step.number)]
+        options += [shlex.quote(str(e)) for e in extra]
+        log_dir = current_log_dir() or os.path.join(os.path.expanduser("~"), "bcbn", "logs")
+        log = os.path.join(log_dir, f"monthly_{self.dir.name}_from_step_{step.number}.log")
+        start = f"cd {shell_path(BACKEND_DIR)} && "
+        command = f"python -u {script} " + " ".join(options)
+        line = f"{start}nohup {command} > {shell_path(log)} 2>&1 &"
+        return line, start + command, shell_path(log)
+
+    def resume_text(self, step, extra=(), markdown=False):
+        """Return the lines that tell a person how to go on from `step`."""
+        line, plain, log = self.resume(step, extra)
+        fence = ["```"] if markdown else []
+        indent = "" if markdown else "  "
+        sentence = (f"First turn on the environment: eval \"$(conda shell.bash hook)\" then "
+                    f"conda activate bcbn. Check progress with: tail -f {log}")
+        return (["To go on, paste this line on mank03 (it keeps running after you log out):"]
+                + ([""] if markdown else []) + fence + [indent + line] + fence
+                + ([""] if markdown else []) + [sentence]
+                + ([""] if markdown else [])
+                + ["To watch it in the open instead (it stops if you log out):"]
+                + ([""] if markdown else []) + fence + [indent + plain] + fence)
 
     # Step bookkeeping -----------------------------------------------------
     def step_state(self, step):
@@ -771,7 +869,7 @@ class InternalLog(object):
         self.handle.write(f"===== attempt started {now_text()} =====\n")
 
     def __call__(self, text=""):
-        text = self.run.redact(text)
+        text = self.run.redact(shown(text))
         self.handle.write(text + "\n")
         self.handle.flush()
         self.run.out.write("    " + text + "\n")
@@ -888,7 +986,7 @@ def check_download(run, log):
         raise StepFailed(
             f"{json_path.name} does not record which Catalogue of Life release the download "
             f"used. Find it (pipeline/gbif/README.md, step 3) and go on with: "
-            f"{run.resume_command(STEP_BY_NAME['download_checks'], ['--col-release', 'RELEASE'])}")
+            f"{run.resume(STEP_BY_NAME['download_checks'], ['--col-release', 'RELEASE'])[0]}")
     run.info["col_release"] = new
     run.info["col_release_source"] = source
     check["col_release"] = new
@@ -1341,8 +1439,8 @@ COMPARE_LISTS = [
      "Check on GBIF whether the dataset was removed or moved; tell Evan if it was a big one."),
     ("datasets_fell", "Datasets whose records fell by more than 10% and 1,000 records",
      "Check on GBIF whether the publisher removed records or changed their coordinates."),
-    ("species_year_fell", "Species whose records in the latest complete year fell by more than "
-     "50% and 1,000 records (against the year before)",
+    ("species_year_fell", "Species whose records fell by more than 50% and 1,000 records "
+     "between the two latest complete years of this run",
      "Check whether records are missing or moved to another key, like the Cooper's Hawk in 2025."),
 ]
 
@@ -1449,6 +1547,20 @@ def md_cell(text):
     return str(text).replace("|", "/").replace("\n", " ")
 
 
+def stop_resume_text(run, markdown=False):
+    """Return the lines that say how to go on from where the run stopped."""
+    info = run.info
+    stop = info.get("stop") or {}
+    step = STEP_BY_NAME[stop["step"]]
+    extra = stop.get("extra")
+    if extra is None:
+        # A run_info.json written before "extra" was recorded.
+        changed = info.get("col_release_changed") or {}
+        extra = (["--accept-col-release", str(changed["new"])]
+                 if info.get("status") == "stopped" and changed.get("new") else [])
+    return run.resume_text(step, extra, markdown=markdown)
+
+
 def section_summary(run, lines):
     info = run.info
     status = info.get("status", "running")
@@ -1467,11 +1579,12 @@ def section_summary(run, lines):
         lines.append(f"**Result:** still running (now at step {current}).")
     lines.append("")
     if status in ("stopped", "failed"):
-        lines.append("To go on once it is fixed, run:")
+        if status == "stopped":
+            lines.append("Read the section below on the new release first.")
+        else:
+            lines.append("Find the cause under \"What failed\" first, and fix it.")
         lines.append("")
-        lines.append("```")
-        lines.append(info.get("stop", {}).get("resume", ""))
-        lines.append("```")
+        lines.extend(stop_resume_text(run, markdown=True))
         lines.append("")
     started = info.get("started")
     ended = info.get("ended")
@@ -1529,12 +1642,8 @@ def section_col_stop(run, lines):
         "(dataset_species_links.parquet, made on the Mac). The run stopped before building "
         "anything, so nothing has changed yet.")
     lines.append("")
-    lines.append("When you are ready to go on with the new release, run:")
-    lines.append("")
-    lines.append("```")
-    lines.append(run.resume_command(STEP_BY_NAME["download_checks"],
-                                    ["--accept-col-release", str(new)]))
-    lines.append("```")
+    lines.append(f"When you are ready to go on with release {new}, use the line at the top "
+                 f"of this report: it gives --accept-col-release {new}.")
     lines.append("")
 
 
@@ -1687,15 +1796,31 @@ def section_compare(run, lines):
     if "datasets_left" in counts:
         lines.append(f"- Datasets that left: {counts['datasets_left']:,}; datasets whose records "
                      f"fell by more than 10% and 1,000 records: {counts['datasets_fell']:,}.")
-    lines.append(f"- Species whose records in {c.get('year')} (the latest complete year) fell by "
-                 f"more than 50% and 1,000 records against {c.get('year', 1) - 1}: "
-                 f"{counts.get('species_year_fell', 0):,}. This compares two years of this run.")
     if "bcsee_joined_now" in c:
         before = c.get("bcsee_joined_before")
         lines.append(f"- BCSEE entries joined to a GBIF species: {c['bcsee_joined_now']:,} now"
                      + (f", {before:,} before." if before is not None else "."))
     for note in c.get("notes", []):
         lines.append(f"- {note}")
+    lines.append("")
+
+
+def section_within_run(run, lines):
+    lines.append("## Within this run")
+    lines.append("")
+    path = run.dir / "compare.json"
+    if not path.exists():
+        lines.append("Not done yet (step 13).")
+        lines.append("")
+        return
+    c = read_json(path)
+    year = c.get("year")
+    count = c.get("counts", {}).get("species_year_fell", 0)
+    lines.append(f"This compares this run's own records in the two latest complete years, "
+                 f"{year - 1} and {year}, not this run with the previous one.")
+    lines.append("")
+    lines.append(f"- Species whose records fell by more than 50% and 1,000 records from "
+                 f"{year - 1} to {year}: {count:,}.")
     lines.append("")
 
 
@@ -1829,10 +1954,11 @@ def write_report(run):
     section_steps(run, lines)
     section_download_checks(run, lines)
     section_compare(run, lines)
+    section_within_run(run, lines)
     section_review(run, lines, review)
     section_problems(run, lines)
     section_site_files(run, lines)
-    text = run.redact("\n".join(lines) + "\n")
+    text = run.redact(shown("\n".join(lines) + "\n"))
     tmp = run.dir / "report.md.partial"
     tmp.write_text(text, encoding="utf-8")
     os.replace(str(tmp), str(run.dir / "report.md"))
@@ -1956,9 +2082,14 @@ def new_run(args):
     previous = choose_previous(args, data_root, run_dir)
     if previous is None:
         raise SystemExit(
-            f"No previous run found: no folder in {data_root / 'monthly'} has a report that "
-            f"ended well. For the first run, compare with the October 2026 files: add "
-            f"--previous-flat {data_root}. To compare with nothing, add --no-previous.")
+            shown(f"No previous run found: no folder in {data_root / 'monthly'} has a report "
+                  f"that says it ended well. Choose one of these:\n"
+                  f"  1. Normally: give last month's run folder with --previous-run <folder>. "
+                  f"It may belong to another person; you must be able to read it.\n"
+                  f"  2. Only for the very first run, on the old October 2026 layout: "
+                  f"--previous-flat {data_root}\n"
+                  f"  3. --no-previous runs without the comparison with last month and "
+                  f"without the Catalogue of Life check. Not recommended."))
     if previous.get("path") and not Path(previous["path"]).is_dir():
         raise SystemExit(f"The previous run's folder does not exist: {previous['path']}")
     info["previous"] = previous
@@ -2113,14 +2244,16 @@ def run_steps(run, first):
             changed = run.info.get("col_release_changed") or {}
             run.info["status"] = "stopped"
             run.info["ended"] = now_text()
+            extra = ["--accept-col-release", str(changed.get("new"))]
             run.info["stop"] = {
                 "step": step.name, "step_number": step.number, "reason": str(stop),
-                "resume": run.resume_command(step, ["--accept-col-release",
-                                                    str(changed.get("new"))])}
+                "resume": run.resume(step, extra)[0], "extra": extra}
             run.save()
             write_report(run)
             run.say(f"STOPPED: {stop}")
             run.say(f"Report: {run.dir / 'report.md'}")
+            for line in stop_resume_text(run):
+                run.say(line)
             return EXIT_COL_RELEASE
         except (StepFailed, Exception) as error:
             seconds = time.time() - started
@@ -2130,11 +2263,13 @@ def run_steps(run, first):
             run.info["status"] = "failed"
             run.info["ended"] = now_text()
             run.info["stop"] = {"step": step.name, "step_number": step.number,
-                                "reason": reason, "resume": run.resume_command(step)}
+                                "reason": reason, "resume": run.resume(step)[0], "extra": []}
             run.save()
             write_report(run)
             run.say(f"FAILED at step {step.number} {step.name}: {reason}")
             run.say(f"Report: {run.dir / 'report.md'}")
+            for line in stop_resume_text(run):
+                run.say(line)
             return EXIT_STEP_FAILED
         seconds = time.time() - started
         if result.get("skipped"):
@@ -2217,4 +2352,10 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit as stop:
+        # A message to a person: paths under the home folder written with ~.
+        if isinstance(stop.code, str):
+            sys.exit(shown(stop.code))
+        raise

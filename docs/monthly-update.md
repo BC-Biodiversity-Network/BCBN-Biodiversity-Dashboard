@@ -141,8 +141,9 @@ TO CONFIRM: how a new user on mank03 gets access to the GitHub repository
 mkdir -p ~/bcbn/data ~/bcbn/logs
 ```
 
-Good result: no output. The data goes in `~/bcbn/data` (on mank03 this can
-also show as `/SciBorg/array0/<user>/bcbn/data`; it is the same folder).
+Good result: no output. The data goes in `~/bcbn/data`. On mank03 that is a
+link to `/SciBorg/array0/<user>/bcbn/data`, the same folder; the script's
+report and messages write it as `~/bcbn/data`.
 Temporary files go in there too: `/tmp` on mank03 has only about 43 GB free,
 which is not enough.
 
@@ -272,22 +273,23 @@ The script compares this run with the previous one: record counts, species,
 datasets, and the Catalogue of Life release (section 3.6). It chooses the
 previous run like this:
 
-- **No option (the normal case):** the newest folder in
-  `~/bcbn/data/monthly/` whose `report.md` says it ended well. Runs that
-  stopped or failed are skipped.
-- **`--previous-run <folder>`:** use this run folder instead, for example
-  last month's run made by someone else.
-- **`--previous-flat ~/bcbn/data`:** only for the very first run (December
-  2026), which compared with the October 2026 files kept loose in
-  `~/bcbn/data`. You should not need it again.
-- **`--no-previous`:** compare with nothing. Use it only if there is truly
-  no earlier run you can read. You lose two things: the comparison with last
-  month (no lists of species, images or datasets that changed), and the
-  Catalogue of Life check (a new release would not stop the run, so nobody
-  is warned that species keys may have changed).
+- **No option:** the newest folder in your own `~/bcbn/data/monthly/`
+  whose `report.md` says it ended well. Runs that stopped or failed are
+  skipped. This is enough when you also ran last month.
+- **`--previous-run <folder>`:** last month's run folder, given by hand.
+  This is the normal choice when you did not run last month: the folder may
+  belong to another person, but you must be able to read it.
+- **`--previous-flat ~/bcbn/data`:** only for the very first run on the old
+  October 2026 layout (December 2026), which compared with the October 2026
+  files kept loose in `~/bcbn/data`. You should not need it again.
+- **`--no-previous`:** compare with nothing. This is not recommended. You
+  lose two things: the comparison with last month (no lists of species,
+  images or datasets that changed), and the Catalogue of Life check (a new
+  release would not stop the run, so nobody is warned that species keys may
+  have changed).
 
-If there is no previous run and none of these options is given, the script
-stops at once and says so.
+If no previous run is found and none of these options is given, the script
+stops at once and lists these three choices, in the same order.
 
 TO CONFIRM: where last month's run folder will live so the next person can
 read it. Each person's `~/bcbn/data` is their own, so a new person must
@@ -378,12 +380,18 @@ Each step that ends well leaves a small file in `RUN/steps/` (like
 `04_gbif_tables.done`), and each step's full output is in `RUN/logs/`. So a
 stopped run never has to start over: you go on from the step that stopped.
 
-**How to go on.** Start the script again with the run folder and the step
-number:
+**How to go on.** The report gives the line to paste, under its Result
+line, and the end of the log gives it too. It looks like this:
 
 ```
-nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/<date> --from-step <N> > ~/bcbn/logs/monthly_<date>_resume.log 2>&1 &
+cd ~/bcbn/BCBN-Biodiversity-Dashboard/backend && nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/<date> --from-step <N> > ~/bcbn/logs/monthly_<date>_from_step_<N>.log 2>&1 &
 ```
+
+Turn on the environment first (2.2), then paste the line as it is. It goes
+to the code folder, starts the run in the background, and writes to a new
+log named after the step. Follow it with `tail -f` on that log (3.5). Below
+it, the report also gives the same command without `nohup`, to run it in
+the open and watch it (it stops if you log out).
 
 - `--run-dir` is the run folder to go on with. The script remembers that
   run's download and previous run, so do not give `--key`, `--zip`,
@@ -394,10 +402,6 @@ nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/<da
 - Without `--from-step`, it goes on from the first step that has no `.done`
   file.
 
-The report gives the exact command to go on, under the Result line. It
-starts with the full path of Python and of the script. To keep it running
-in the background, take the part from `--run-dir` to the end and put it in
-the `nohup python -u pipeline/monthly_gbif_bcsee.py ...` line above.
 
 **A new Catalogue of Life release (the run stops at step 2).** Our species
 keys are ids in one Catalogue of Life release. When GBIF moves to a new
@@ -409,11 +413,12 @@ STOPPED: The Catalogue of Life release changed from 315557 to 316691.
 ```
 
 and the report had a section "The Catalogue of Life release changed", with
-the old and new release, what must be checked, and the command to go on.
-That run went on with:
+the old and new release and what must be checked. That run went on from
+step 2 with `--accept-col-release 316691`. The report now gives that line
+ready to paste, at its top:
 
 ```
-nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/2026-12-17 --from-step 2 --accept-col-release 316691 > ~/bcbn/logs/monthly_2026-12-17_resume.log 2>&1 &
+cd ~/bcbn/BCBN-Biodiversity-Dashboard/backend && nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/2026-12-17 --from-step 2 --accept-col-release 316691 > ~/bcbn/logs/monthly_2026-12-17_from_step_2.log 2>&1 &
 ```
 
 `--accept-col-release` must be the new release number exactly; any other
@@ -473,6 +478,9 @@ It has these sections:
   under "To review".
 - **Compared with the previous run:** species with a card, gone and new,
   lost images, datasets, BCSEE matches.
+- **Within this run:** species whose records fell sharply between the two
+  latest complete years. This compares two years of this run's own records,
+  not this run with last month's.
 - **To review:** the lists below.
 - **Problems met:** every warning the steps printed, and any outside
   service that did not answer.
@@ -493,7 +501,7 @@ that is empty says "none" and has no file. What to do with each:
 | `species_lost_image.csv` | Check whether the image's record or dataset left, or its licence changed. |
 | `datasets_left.csv` | Check on gbif.org whether the dataset was removed or moved; report the big ones. |
 | `datasets_fell.csv` | Datasets that lost more than 10% and more than 1,000 records. Check on gbif.org whether the publisher removed records. |
-| `species_year_fell.csv` | Species whose records in the last full year fell by more than half (and more than 1,000) against the year before, within this run. Check whether records went missing or moved to another key, like the Cooper's Hawk in 2025. |
+| `species_year_fell.csv` | Species whose records fell by more than half (and more than 1,000) between the two latest complete years of this run. Check whether records went missing or moved to another key, like the Cooper's Hawk in 2025. |
 
 TO CONFIRM: who to contact when a list needs someone who knows the code
 (for example `hand_rows_no_longer_match.csv`).
@@ -659,11 +667,11 @@ one does not answer, the step fails, the report names the service under
 **A step is killed for memory.** mank03 has about 1.5 TB of memory, shared
 by everyone. If it is full, a step can be killed: its log ends suddenly, the
 report says it "ended with status -9", or the log shows "Out of Memory
-Error". Go on from that step with less memory and fewer threads, for
-example:
+Error". Go on from that step with less memory and fewer threads: take the
+line the report gives and add the two options before the `>`, for example:
 
 ```
-nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/<date> --from-step <N> --memory-limit 6GB --threads 2 > ~/bcbn/logs/monthly_<date>_resume.log 2>&1 &
+cd ~/bcbn/BCBN-Biodiversity-Dashboard/backend && nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/<date> --from-step <N> --memory-limit 6GB --threads 2 > ~/bcbn/logs/monthly_<date>_from_step_<N>.log 2>&1 &
 ```
 
 The new values are kept for the rest of that run. With less memory, the

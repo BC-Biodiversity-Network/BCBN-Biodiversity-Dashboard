@@ -529,10 +529,13 @@ python pipeline/monthly_gbif_bcsee.py --zip ~/bcbn/data/gbif_dwca/<download key>
   The password and email are never printed, logged or saved.
 - `--key` needs no login. With `--zip`, step 1 is skipped, and the zip's
   `<download key>.download.json` must sit next to it.
-- **The first run** has no earlier run to compare with: add
-  `--previous-flat ~/bcbn/data`, so it compares with the October 2026 files
-  kept flat there. Later runs compare with the newest run whose report says
-  it ended well (`--previous-run` picks another one).
+- **The previous run.** Each run compares with the newest run in your own
+  `~/bcbn/data/monthly/` whose report says it ended well. If you did not
+  run last month, give last month's run folder with `--previous-run
+  <folder>` (it may be another person's; you must be able to read it).
+  `--previous-flat ~/bcbn/data` was only for the very first run, on the old
+  October 2026 layout. `--no-previous` runs without the comparison and
+  without the Catalogue of Life check, and is not recommended.
 
 **Where things go.** Each run gets its own folder, RUN =
 `~/bcbn/data/monthly/YYYY-MM-DD` (`_2`, `_3` if taken; `--data-root` for
@@ -552,23 +555,25 @@ Catalogue of Life names, 4 to 9 the GBIF steps 2 to 7, 10 to 12 the BCSEE
 steps 8 to 10, 13 the comparison with the previous run, 14 the site files.
 Each step that ends well leaves `RUN/steps/NN_name.done`, and its whole
 output is in `RUN/logs/NN_name.log`. If a step fails, the run stops, and the
-report gives the end of its log and the command to go on:
+report (and the end of the log) gives the end of the step's log and a line
+to paste that goes on in the background, like:
 
 ```
-python pipeline/monthly_gbif_bcsee.py --run-dir RUN --from-step N
+cd ~/bcbn/BCBN-Biodiversity-Dashboard/backend && nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/YYYY-MM-DD --from-step N > ~/bcbn/logs/monthly_YYYY-MM-DD_from_step_N.log 2>&1 &
 ```
 
+It also gives the same command without `nohup`, to watch it in the open.
 Without `--from-step` it goes on from the first step with no `.done` file.
+Paths in the report and the messages are written with `~`; the files the
+script keeps (like `run_info.json`) and the commands it runs keep the full
+real paths.
 
 **A new Catalogue of Life release.** If the download uses another release
 than the previous run, the run stops after checking the download, before
 building anything. The report says what changed and what must be checked
 (species key merges, BCSEE matches, the hand-checked BCSEE keys, the dataset
-links). To go on with the new release:
-
-```
-python pipeline/monthly_gbif_bcsee.py --run-dir RUN --from-step 2 --accept-col-release NEW
-```
+links). The line to go on with the new release, at the top of the report,
+ends with `--from-step 2 --accept-col-release NEW`.
 
 **The report**, `RUN/report.md`, is written after every step, so a stopped
 run has one too. It holds: a summary (ended well or where it stopped, the
@@ -577,7 +582,8 @@ their times and key numbers; the download checks (the zip's size against
 GBIF's, the file sizes and record counts against the previous download; a
 smaller zip alone is not a problem); the comparison with the previous run
 (species with a card, gone and new, lost images, datasets that left or
-fell, species whose records in the latest complete year fell); the lists to
+fell); "Within this run" (species whose records fell sharply between the
+two latest complete years of this run's own records); the lists to
 review, each with a CSV in `RUN/to_review/` and what to do with it; the
 warnings the steps printed and any outside service that failed; and the
 site files. Those are in `RUN/site_files/`, with `MANIFEST.txt` (size,

@@ -18,6 +18,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -474,7 +477,13 @@ def test_comparisons_and_review_lists(setup):
     report = report_text(setup.run_dir())
     assert "- Hand-kept rows that no longer match: none." in report
     assert "Species with a card: 4 before, 4 now; 1 gone, 1 new." in report
-    assert "in 2025 (the latest complete year)" in report
+    compared = report.split("## Compared with the previous run")[1].split("## Within this run")[0]
+    within = report.split("## Within this run")[1].split("## To review")[0]
+    assert "2025" not in compared
+    assert "the two latest complete years, 2024 and 2025, not this run with the previous" in within
+    assert "fell by more than 50% and 1,000 records from 2024 to 2025: 1." in within
+    assert ("- Species whose records fell by more than 50% and 1,000 records between the two "
+            "latest complete years of this run: **1**, in to_review/species_year_fell.csv.") in report
     assert "BCSEE entries joined to a GBIF species: 1 now, 2 before." in report
 
 
@@ -766,3 +775,210 @@ def test_flat_previous_release_from_the_col_folder(setup):
     assert info["col_release"] == 315557
     assert "the Catalogue of Life folder in use" in info["col_release_source"]
     assert info["sizes"]["occurrence.txt"] == 2000 and info["n_dataset_xml"] == 3
+
+
+# ---------------------------------------------------------------------------
+# Going on with a run: the line to paste, and runs made by the first version
+
+from monthly_old_run_files import OLD_RUN_FILES  # noqa: E402
+
+
+def resume_lines(run_dir, step, log_dir, extra=""):
+    """The two command lines the script should give to go on from `step`."""
+    options = f"--run-dir {mg.shell_path(run_dir)} --from-step {step}{extra}"
+    start = f"cd {mg.shell_path(BACKEND)} && "
+    log = mg.shell_path(Path(log_dir) / f"monthly_{Path(run_dir).name}_from_step_{step}.log")
+    return (f"{start}nohup python -u pipeline/monthly_gbif_bcsee.py {options} > {log} 2>&1 &",
+            f"{start}python -u pipeline/monthly_gbif_bcsee.py {options}", log)
+
+
+def test_failed_run_gives_a_line_ready_to_paste(setup, monkeypatch, capsys):
+    logs = setup.tmp / "my logs"
+    logs.mkdir()
+    monkeypatch.setattr(mg, "current_log_dir", lambda: str(logs))
+    monkeypatch.setenv("FAKE_FAIL", "build_species_tables")
+    assert mg.main(setup.zip_args()) == mg.EXIT_STEP_FAILED
+    run_dir = setup.run_dir()
+    line, plain, log = resume_lines(run_dir, 8, logs)
+    assert "'" in log  # the space in "my logs" is quoted
+    report = report_text(run_dir)
+    top = report.split("## Steps")[0]
+    assert line in top and plain in top
+    assert ('First turn on the environment: eval "$(conda shell.bash hook)" then conda '
+            f"activate bcbn. Check progress with: tail -f {log}") in top
+    out = capsys.readouterr().out
+    end = out[out.index("FAILED at step 8"):]
+    assert line in end and plain in end and "conda activate bcbn" in end
+    info = json.loads((run_dir / "run_info.json").read_text())
+    assert info["stop"]["resume"] == line
+
+
+def test_resume_line_uses_the_usual_log_folder_when_output_is_not_a_file(setup, monkeypatch):
+    monkeypatch.setattr(mg, "current_log_dir", lambda: None)
+    monkeypatch.setenv("FAKE_FAIL", "build_species_tables")
+    assert mg.main(setup.zip_args()) == 1
+    run_dir = setup.run_dir()
+    line, _, _ = resume_lines(run_dir, 8, Path(os.path.expanduser("~")) / "bcbn" / "logs")
+    assert f"> ~/bcbn/logs/monthly_{run_dir.name}_from_step_8.log 2>&1 &" in line
+    assert line in report_text(run_dir)
+
+
+def test_col_stop_gives_a_line_with_the_new_release(setup, monkeypatch, capsys):
+    monkeypatch.setattr(mg, "current_log_dir", lambda: None)
+    setup.make_new_download(setup.new_zip, release=999999)
+    assert mg.main(setup.zip_args()) == mg.EXIT_COL_RELEASE
+    run_dir = setup.run_dir()
+    line, plain, _ = resume_lines(run_dir, 2, Path(os.path.expanduser("~")) / "bcbn" / "logs",
+                                  " --accept-col-release 999999")
+    report = report_text(run_dir)
+    assert line in report.split("## The Catalogue of Life release changed")[0]
+    assert plain in report
+    assert "use the line at the top of this report: it gives --accept-col-release 999999" in report
+    out = capsys.readouterr().out
+    assert line in out[out.index("STOPPED:"):]
+
+
+def test_current_log_dir_finds_the_log_file(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    code = ("import importlib.util, sys\n"
+            "spec = importlib.util.spec_from_file_location('m', sys.argv[1])\n"
+            "m = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(m)\n"
+            "print(m.current_log_dir())\n")
+    script = str(BACKEND / "pipeline" / "monthly_gbif_bcsee.py")
+    with open(logs / "run.log", "w") as out:
+        subprocess.run([sys.executable, "-c", code, script], stdout=out, check=True)
+    assert (logs / "run.log").read_text().strip() == os.path.realpath(logs)
+    piped = subprocess.run([sys.executable, "-c", code, script], stdout=subprocess.PIPE,
+                           universal_newlines=True, check=True)
+    assert piped.stdout.strip() == "None"
+
+
+def put_old_run_files(setup, case, run_dir):
+    """Replace the run folder's bookkeeping files with the ones the first
+    version wrote for the same run."""
+    shutil.rmtree(str(run_dir / "steps"))
+    for name in ("run_info.json", "download_check.json", "report.md"):
+        if (run_dir / name).exists():
+            (run_dir / name).unlink()
+    for name, text in OLD_RUN_FILES[case].items():
+        text = (text.replace("{RUN}", str(run_dir)).replace("{TMP}", str(setup.tmp))
+                .replace("{PYTHON}", sys.executable).replace("{BACKEND}", str(BACKEND)))
+        path = run_dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+
+def test_run_failed_with_the_first_version_resumes(setup, monkeypatch):
+    # The step outputs come from the fake steps, the same with both versions;
+    # the bookkeeping files are then the ones the first version wrote.
+    monkeypatch.setenv("FAKE_FAIL", "build_species_tables")
+    assert mg.main(setup.zip_args()) == 1
+    monkeypatch.delenv("FAKE_FAIL")
+    run_dir = setup.run_dir()
+    put_old_run_files(setup, "failed", run_dir)
+    assert "extra" not in json.loads((run_dir / "run_info.json").read_text())["stop"]
+
+    # Its report, written again by the new version, gives the new line.
+    monkeypatch.setattr(mg, "current_log_dir", lambda: None)
+    run = mg.existing_run(mg.parse_args(["--run-dir", str(run_dir)]))
+    mg.write_report(run)
+    line, _, _ = resume_lines(run_dir, 8, Path(os.path.expanduser("~")) / "bcbn" / "logs")
+    assert line in report_text(run_dir)
+
+    setup.calls_path.unlink()
+    assert mg.main(["--run-dir", str(run_dir), "--from-step", "8"]) == 0
+    assert [c["step"] for c in setup.calls()] == ORDER_WITH_ZIP[4:]
+    report = report_text(run_dir)
+    assert report.splitlines()[2] == mg.ENDED_WELL_LINE
+    assert "## Within this run" in report
+
+
+def test_run_stopped_with_the_first_version_resumes(setup, monkeypatch):
+    setup.make_new_download(setup.new_zip, release=999999)
+    assert mg.main(setup.zip_args()) == mg.EXIT_COL_RELEASE
+    run_dir = setup.run_dir()
+    put_old_run_files(setup, "col", run_dir)
+    assert not (run_dir / "steps" / "02_download_checks.done").exists()
+
+    monkeypatch.setattr(mg, "current_log_dir", lambda: None)
+    run = mg.existing_run(mg.parse_args(["--run-dir", str(run_dir)]))
+    mg.write_report(run)
+    line, _, _ = resume_lines(run_dir, 2, Path(os.path.expanduser("~")) / "bcbn" / "logs",
+                              " --accept-col-release 999999")
+    assert line in report_text(run_dir)
+
+    assert mg.main(["--run-dir", str(run_dir), "--from-step", "2",
+                    "--accept-col-release", "999999"]) == 0
+    assert setup.calls()[0]["step"] == "fetch_col_names"
+    assert report_text(run_dir).splitlines()[2] == mg.ENDED_WELL_LINE
+
+
+# ---------------------------------------------------------------------------
+# "No previous run found"
+
+
+def test_no_previous_run_message_lists_the_choices_in_order(setup):
+    with pytest.raises(SystemExit) as stop:
+        mg.main(["--zip", str(setup.new_zip), "--data-root", str(setup.root)])
+    message = str(stop.value)
+    first = message.index("--previous-run <folder>")
+    second = message.index(f"--previous-flat {setup.root}")
+    third = message.index("--no-previous")
+    assert first < second < third
+    assert "may belong to another person; you must be able to read it" in message
+    assert "Only for the very first run, on the old October 2026 layout" in message
+    assert "without the Catalogue of Life check. Not recommended." in message
+
+
+# ---------------------------------------------------------------------------
+# Paths people read are written with ~
+
+
+def fake_home(tmp_path, monkeypatch, data_real):
+    """A home folder whose bcbn/data is a link to data_real, as on mank03."""
+    home = tmp_path / "home" / "someone"
+    (home / "bcbn").mkdir(parents=True)
+    (home / "bcbn" / "data").symlink_to(data_real)
+    monkeypatch.setenv("HOME", str(home))
+    return home
+
+
+def test_shown_writes_paths_with_tilde(tmp_path, monkeypatch):
+    data_real = tmp_path / "SciBorg" / "array0" / "someone" / "bcbn" / "data"
+    data_real.mkdir(parents=True)
+    data_real = Path(os.path.realpath(data_real))
+    home = Path(os.path.realpath(fake_home(tmp_path, monkeypatch, data_real)))
+    assert mg.shown(f"{data_real}/monthly/2026-12-17") == "~/bcbn/data/monthly/2026-12-17"
+    assert mg.shown(f"Report: {data_real}/monthly/x/report.md") == \
+        "Report: ~/bcbn/data/monthly/x/report.md"
+    assert mg.shown(f"see {home}/bcbn/logs/a.log.") == "see ~/bcbn/logs/a.log."
+    assert mg.shown(f"({home})") == "(~)"
+    assert mg.shown(f"{data_real}2/monthly") == f"{data_real}2/monthly"
+    assert mg.shown("/somewhere/else") == "/somewhere/else"
+    assert mg.shell_path(f"{data_real}/monthly/a b") == "~/'bcbn/data/monthly/a b'"
+    assert mg.shell_path(f"{data_real}/monthly/x") == "~/bcbn/data/monthly/x"
+    assert mg.shell_path("/somewhere/a b") == "'/somewhere/a b'"
+
+
+def test_report_and_messages_use_tilde_but_files_keep_real_paths(setup, monkeypatch, capsys):
+    real_root = os.path.realpath(setup.root)
+    fake_home(setup.tmp, monkeypatch, real_root)
+    monkeypatch.setattr(mg, "current_log_dir", lambda: None)
+    monkeypatch.setenv("FAKE_FAIL", "build_species_tables")
+    assert mg.main(setup.zip_args()) == 1
+    run_dir = setup.run_dir()
+    short = f"~/bcbn/data/monthly/{run_dir.name}"
+    report = report_text(run_dir)
+    assert f"- Run folder: {short}" in report
+    assert real_root not in report
+    assert f"--run-dir {short} --from-step 8" in report
+    out = capsys.readouterr().out
+    assert f"Run folder: {short}" in out and real_root not in out
+    info = json.loads((run_dir / "run_info.json").read_text())
+    assert info["data_root"] == real_root
+    assert real_root in (run_dir / "steps" / "07_key_merge.done").read_text()
+    # The commands the script runs keep the real paths.
+    for call in setup.calls():
+        assert real_root in " ".join(call["argv"]) and "~" not in " ".join(call["argv"])

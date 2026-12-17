@@ -280,7 +280,8 @@ section 7 of [../gbif/README.md](../gbif/README.md); in short:
   needs the GBIF login from `GBIF_USER`, `GBIF_PWD` and `GBIF_EMAIL`, or
   from `~/.gbif_credentials` readable by you only, `chmod 600`), `--key
   <download key>` for a download already asked for, or `--zip <path>` for a
-  zip already downloaded. The first run adds `--previous-flat ~/bcbn/data`.
+  zip already downloaded. If you did not run last month, add
+  `--previous-run <last month's run folder>`.
 - **The BCSEE steps** run with `--data-dir RUN/bcsee`, never the default
   `/home/songyanf/bcbn/data`: `pull_bcsee.py --refresh`,
   `match_bcsee_gbif.py --refresh`, and `build_bcsee_status_display.py` with
@@ -288,8 +289,8 @@ section 7 of [../gbif/README.md](../gbif/README.md); in short:
   Nothing is copied from the old data folder: with `--refresh` steps 8 and
   9 need nothing from it, and step 10 looks up the names it has not saved.
 - **`--dry-run`** prints the run folder and every command, and runs nothing.
-- **Resuming**: if a step fails, the run stops and the report gives the
-  command, `--run-dir RUN --from-step N`.
+- **Resuming**: if a step fails, the run stops and the report gives a line
+  to paste, with `--run-dir RUN --from-step N`.
 - **A new Catalogue of Life release** stops the run before anything is
   built; go on with `--run-dir RUN --from-step 2 --accept-col-release NEW`
   once you know what to check (the match and the species key merge must use

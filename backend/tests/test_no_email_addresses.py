@@ -14,7 +14,9 @@ Dataset descriptions copied from the catalogues often give a person's or an
 office's email address. On 2026-12-17 each one in the repository was
 replaced with "[email removed]" (a mailto: link with its address too), the
 exploration scripts' User-Agent contact became the project's, and the test
-data's addresses became example ones. A test fails if one comes back.
+data's addresses became example ones; the 900-record filter 2 test set
+followed the same day (see pipeline/lunaris/README.md, "The test set's
+email addresses"). A test fails if one comes back.
 """
 
 import re
@@ -42,11 +44,6 @@ EXAMPLE_DOMAIN = re.compile(r"(^|\.)example\.(org|com|net|ca)$|\.invalid$")
 # if the number changes, so nothing new comes in unnoticed. (The addresses
 # themselves are not written here, so this file does not repeat them.)
 LEFT_ON_PURPOSE = {
-    # The labelled test set the October 2026 filter 2 test runs were built
-    # from: make_batches.py (L3a) makes each prompt from its title, subjects
-    # and abstract, and each run.json records the file's sha1. Left until
-    # Lucia decides (29 abstracts).
-    "backend/pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv": 44,
     # The probe searches the BC Data Catalogue for the CDC's contact address
     # (IDENTIFIERS); it is the search term, not text about someone.
     "backend/exploration/bcsee/find_cdc.py": 1,

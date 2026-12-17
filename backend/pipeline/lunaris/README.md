@@ -248,7 +248,7 @@ against the new data.
 | `geonames_hand_entries.csv` | A BC region GeoNames lacks, another name for a GeoNames place, or a place that crosses the BC border although GeoNames does not show it. | `geonames_lookup.py` (L6b) | Nothing tied to the harvest; new rows only if a new geography run shows a gap. |
 | `geonames_abbreviations.csv`, `geonames_generic_words.csv`, `geonames_feature_words.csv`, `geonames_contains_bc.csv` | Word lists of the lookup: abbreviations to write out, words too generic to look up, words that say the kind of feature, and the large areas that contain BC. | `geonames_lookup.py` (L6b) | As above. |
 | `place_rules_too_broad.csv`, `place_rules_lakes_never_drawn.csv` | Names too broad to place, and lakes never drawn as one point. | The place lookup trial only | Nothing: the trial is not used. |
-| `llm/test_set_reviewed_harvest_2026_10.csv` | One of the 900 test records (October 2026 text), with its hand label (`is_biodiversity`) and whether a person reviewed it (`reviewed_by_hand`). Moved here from `backend/exploration/llm/` on 2026-12-16. | L8a (`TEST_SET_LABELS`), `llm/score_table.py`, the follow-up checks; `llm/make_batches.py` for a test run | Nothing tied to the harvest; only if the scope rules change. |
+| `llm/test_set_reviewed_harvest_2026_10.csv` | One of the 900 test records (October 2026 text), with its hand label (`is_biodiversity`) and whether a person reviewed it (`reviewed_by_hand`). Moved here from `backend/exploration/llm/` on 2026-12-16. Its email addresses were replaced on 2026-12-17, so it is no longer the exact file of the October test runs: see "The test set's email addresses" below. | L8a (`TEST_SET_LABELS`), `llm/score_table.py`, the follow-up checks; `llm/make_batches.py` for a test run | Nothing tied to the harvest; only if the scope rules change. |
 | `llm/prompt_examples_v6.json` | Not a CSV: the worked examples of prompt v6. Changing it changes the prompt. | `llm/prompt_v6.py` (L3) | Nothing, unless the prompt changes (then `PROMPT_VERSION` must go up). |
 
 Two more hand-kept lists, in `backend/api/`, are read by the API when it
@@ -551,7 +551,26 @@ filter against a model. The parts the update steps use were moved to
 `pipeline/lunaris/llm/` on 2026-12-16: `score_trial.py` (decide() and the
 scoring), `score_table.py`, `scope_criteria.md` and the reviewed test set
 `test_set_reviewed_harvest_2026_10.csv`; the rest stays in
-`backend/exploration/llm/`. Until now the filter has only ever been checked
+`backend/exploration/llm/`.
+
+**The test set's email addresses (2026-12-17).** The repository is public,
+so the 44 email addresses in `llm/test_set_reviewed_harvest_2026_10.csv`,
+in the abstracts of 29 of the 900 records, were replaced with
+`[email removed]`; nothing else in the file changed (labels, ids, the other
+text). The October 2026 test900 runs were made with the file as it was
+before: `data/lunaris_llm_runs/test900/`, `test900_x4/` and the two on Fir,
+`fir_test900/` and `fir_test900_qwen3.6-35b-a3b_nofa/`. Their `run.json`
+gives `source_sha1` 550ab093bf0fdcb2417f63407988d2fad2b495ec. Those 29 records' prompts held the addresses,
+so a test run made now from the current file (sha1
+b7faba5c828876fb36fc0da1d37c41bf6a946ab4) asks a different prompt for those 29 and
+cannot be compared record for record with October's for them; the
+labels and the scoring, which match by `record_id`, are unchanged. The
+exact October file is in git history; to get it back, from the repository
+root, into a file outside the repository:
+
+    git show 80497253f8797ffa1b0bad1c49dc8aa845c0f9fa:backend/pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv > ~/test_set_reviewed_harvest_2026_10_october.csv
+
+Until now the filter has only ever been checked
 against itself — every review sample was drawn from the records it keeps —
 so recall stayed untested. The trial labels both sides of the split instead.
 

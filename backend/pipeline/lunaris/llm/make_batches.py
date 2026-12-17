@@ -9,7 +9,12 @@ Input:
   - --harvest: lunaris_full_harvest.parquet. Written by
     lunaris_harvest_only.py (L1). Or --records: the labelled test set
     CSV (test_set_reviewed_harvest_2026_10.csv next to this script),
-    for a test run.
+    for a test run. Its email addresses were replaced on 2026-12-17
+    (now sha1 b7faba5c8288...): the October 2026 test900 runs were made
+    from the file before (sha1 550ab093bf0f..., their run.json
+    source_sha1), and a run from it now differs for 29 of the 900
+    records. pipeline/lunaris/README.md, "The test set's email
+    addresses", says how to get the October file back.
   - prompt_examples_v6.json next to prompt_v6.py: the worked examples.
     Hand-kept, in git.
 Output: in --run-dir, which must not hold a run yet.

@@ -1004,11 +1004,12 @@ def undo_lines(backup):
 
 def next_lines():
     return [
-        "1. Look at the site on this laptop (README.md, \"Running the website locally\"). Restart the "
-        "API so it reads the new files (stop it with Ctrl+C, then from backend/: "
-        "../.venv/bin/python -m uvicorn api.main:app --reload --port 8000), then from frontend/: "
-        "npm run build, and npm run dev for a look at http://localhost:5173/?view=map. Open "
-        "http://127.0.0.1:8000/api/meta and check the species and record totals.",
+        "1. Look at the site on this laptop (see monthly-update/2-laptop-dataset-links.md, 2.8). "
+        "Restart the API so it reads the new files (stop it with Ctrl+C, then from backend/: "
+        "../.venv/bin/python -m uvicorn api.main:app --reload --port 8000). Open "
+        "http://127.0.0.1:8000/api/meta and check the species and record totals are the report's "
+        "(\"Will the API start?\"). Then from frontend/: npm run dev, and look at "
+        "http://localhost:5173/?view=map.",
         "2. Commit the four overview map files (from the repository's top folder): git add "
         "frontend/public/data/bc_hex_r4.csv.gz frontend/public/data/bc_hex_r5.csv.gz "
         "frontend/public/data/bc_hex_r6.csv.gz frontend/public/data/bc_hex_r7.csv.gz, then git commit "

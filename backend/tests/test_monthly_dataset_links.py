@@ -593,7 +593,10 @@ def test_install_makes_a_backup_copies_the_files_and_can_be_undone(world, capsys
         p.name: sha(p) for p in (run_dir / "api_candidate").iterdir()}
     for r in (4, 5, 6, 7):
         assert (world.front / f"bc_hex_r{r}.csv.gz").read_bytes() == f"new r{r}".encode()
-    assert "npm run build" in out and "deploy.sh --dry-run --with-data" in out
+    # What to do next follows the guide's 2.8: the API, /api/meta, then npm run dev (no build).
+    assert "monthly-update/2-laptop-dataset-links.md, 2.8" in out
+    assert "api/meta" in out and "npm run dev" in out and "npm run build" not in out
+    assert "deploy.sh --dry-run --with-data" in out
     assert "git add frontend/public/data/bc_hex_r4.csv.gz" in out
     assert "To undo the install" in out
     report = world.report()

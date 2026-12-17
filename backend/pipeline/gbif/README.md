@@ -7,7 +7,8 @@ The BC status steps that come after them (8 to 10) have their own guide,
 [../bcsee/README.md](../bcsee/README.md).
 **Start here:** to see what each script reads and writes, look at the
 picture in section 2 and the table in section 3. Before running anything
-on the server, read section 5.
+on the server, read section 5. To run the whole monthly update (these
+steps and the BC status steps) with one command, see section 7.
 
 Every script starts with the same short header: **What it does**, **When
 to run**, **Input**, **Output** and **Rules**. This guide is built from
@@ -498,7 +499,89 @@ GBIF stores a record with no issue flags at all as `issue = NULL`, and the
 old filter dropped those records (60,385 rows in `bc_raw`). The filter now
 keeps them, so a rebuilt clean product would hold somewhat more records.
 
+## 7. Running the whole monthly update with one command
+
+`pipeline/monthly_gbif_bcsee.py` runs GBIF steps 1 to 7 and the BCSEE steps
+8 to 10 ([../bcsee/README.md](../bcsee/README.md)) on mank03, one after
+another, checks their results, and writes a report to read the next
+morning. It only calls the step scripts in this guide, with the same
+Python, so each step does exactly what is written above. Run it from
+`backend/` in the conda env `bcbn`. Step 1 can wait hours for GBIF, so
+start it in a way that keeps running after you log out (for example with
+`nohup`).
+
+**Three ways to start:**
+
+```
+python pipeline/monthly_gbif_bcsee.py                     # a new download
+python pipeline/monthly_gbif_bcsee.py --key <download key> # a download already asked for
+python pipeline/monthly_gbif_bcsee.py --zip ~/bcbn/data/gbif_dwca/<download key>.zip
+```
+
+- A new download needs your GBIF login: `GBIF_USER`, `GBIF_PWD` and
+  `GBIF_EMAIL` if all three are set, otherwise the file
+  `~/.gbif_credentials` (`--credentials` for another one) with three lines,
+  `USER=...`, `PASSWORD=...` and `EMAIL=...`. The run refuses the file if
+  anyone but you can read it: fix that with `chmod 600 ~/.gbif_credentials`.
+  The password and email are never printed, logged or saved.
+- `--key` needs no login. With `--zip`, step 1 is skipped, and the zip's
+  `<download key>.download.json` must sit next to it.
+- **The first run** has no earlier run to compare with: add
+  `--previous-flat ~/bcbn/data`, so it compares with the October 2026 files
+  kept flat there. Later runs compare with the newest run whose report says
+  it ended well (`--previous-run` picks another one).
+
+**Where things go.** Each run gets its own folder, RUN =
+`~/bcbn/data/monthly/YYYY-MM-DD` (`_2`, `_3` if taken; `--data-root` for
+another data folder). Nothing outside RUN is written, except the zip (in
+`~/bcbn/data/gbif_dwca/`) and new Catalogue of Life names (in
+`~/bcbn/data/col/RELEASE/`, fetched only when they are not there yet). The
+DuckDB steps get `--memory-limit 8GB --threads 4 --temp-dir RUN/tmp` (change
+them with the same options). Before step 2 of this guide it checks that
+RUN/tmp has 80 GB free. At the end of a run that ended well it deletes
+RUN/tmp, and nothing else.
+
+**`--dry-run`** prints the run folder and every command, in order, with the
+real paths, and runs and writes nothing.
+
+**Resuming.** The run has 14 steps: 1 download, 2 download checks, 3
+Catalogue of Life names, 4 to 9 the GBIF steps 2 to 7, 10 to 12 the BCSEE
+steps 8 to 10, 13 the comparison with the previous run, 14 the site files.
+Each step that ends well leaves `RUN/steps/NN_name.done`, and its whole
+output is in `RUN/logs/NN_name.log`. If a step fails, the run stops, and the
+report gives the end of its log and the command to go on:
+
+```
+python pipeline/monthly_gbif_bcsee.py --run-dir RUN --from-step N
+```
+
+Without `--from-step` it goes on from the first step with no `.done` file.
+
+**A new Catalogue of Life release.** If the download uses another release
+than the previous run, the run stops after checking the download, before
+building anything. The report says what changed and what must be checked
+(species key merges, BCSEE matches, the hand-checked BCSEE keys, the dataset
+links). To go on with the new release:
+
+```
+python pipeline/monthly_gbif_bcsee.py --run-dir RUN --from-step 2 --accept-col-release NEW
+```
+
+**The report**, `RUN/report.md`, is written after every step, so a stopped
+run has one too. It holds: a summary (ended well or where it stopped, the
+times, the download key and DOI, the release); a table of the steps with
+their times and key numbers; the download checks (the zip's size against
+GBIF's, the file sizes and record counts against the previous download; a
+smaller zip alone is not a problem); the comparison with the previous run
+(species with a card, gone and new, lost images, datasets that left or
+fell, species whose records in the latest complete year fell); the lists to
+review, each with a CSV in `RUN/to_review/` and what to do with it; the
+warnings the steps printed and any outside service that failed; and the
+site files. Those are in `RUN/site_files/`, with `MANIFEST.txt` (size,
+sha256 and the step that made each file); the report says how to put them
+in place on the Mac. No copy route from mank03 to the Mac is written down
+yet.
+
 ---
 
-The monthly routine, in order with the exact commands, will be in
-`docs/monthly-update.md` (coming). This guide does not repeat it.
+The whole monthly routine runs with one command (section 7).

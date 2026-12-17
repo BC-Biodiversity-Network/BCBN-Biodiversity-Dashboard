@@ -8,7 +8,8 @@ the statuses of each GBIF species into one row. They run on the server,
 the GBIF steps 1 to 7 ([../gbif/README.md](../gbif/README.md)).
 **Start here:** to see what each script reads and writes, look at the
 picture in section 2 and the table in section 3. Before running anything,
-read section 5.
+read section 5. To run the whole monthly update with one command, see
+section 6.
 
 Every script starts with the same short header: **What it does**, **When
 to run**, **Input**, **Output** and **Rules**. This guide is built from
@@ -267,7 +268,37 @@ python pipeline/bcsee/build_bcsee_status_display.py --data-dir ~/bcbn/data \
   `openpyxl` (to read the Excel file) and `requests`; the GBIF guide lists
   the server's DuckDB version and its limits.
 
+## 6. Running the whole monthly update with one command
+
+`pipeline/monthly_gbif_bcsee.py` runs the GBIF steps 1 to 7 and these three
+steps on mank03, one after another, and writes a report. Its full guide is
+section 7 of [../gbif/README.md](../gbif/README.md); in short:
+
+- **Three ways to start**, from `backend/`: a new GBIF download (no option;
+  needs the GBIF login from `GBIF_USER`, `GBIF_PWD` and `GBIF_EMAIL`, or
+  from `~/.gbif_credentials` readable by you only, `chmod 600`), `--key
+  <download key>` for a download already asked for, or `--zip <path>` for a
+  zip already downloaded. The first run adds `--previous-flat ~/bcbn/data`.
+- **The BCSEE steps** run with `--data-dir RUN/bcsee`, never the default
+  `/home/songyanf/bcbn/data`: `pull_bcsee.py --refresh`,
+  `match_bcsee_gbif.py --refresh`, and `build_bcsee_status_display.py` with
+  `--key-merge` and `--species-card` from the same run and `--col-release`.
+  Nothing is copied from the old data folder: with `--refresh` steps 8 and
+  9 need nothing from it, and step 10 looks up the names it has not saved.
+- **`--dry-run`** prints the run folder and every command, and runs nothing.
+- **Resuming**: if a step fails, the run stops and the report gives the
+  command, `--run-dir RUN --from-step N`.
+- **A new Catalogue of Life release** stops the run before anything is
+  built; go on with `--run-dir RUN --from-step 2 --accept-col-release NEW`
+  once you know what to check (the match and the species key merge must use
+  the same release, section 5).
+- **The report**, `RUN/report.md`: the summary, each step's result and key
+  numbers, the download checks, the comparison with the previous run, the
+  lists to review (here: the BCSEE names not joined, with close spellings,
+  placeholders and `needs_review` rows, and the hand-checked override or
+  extra-key rows that no longer match), the warnings, and the site files,
+  including `bcsee_status_by_gbif_species.parquet`.
+
 ---
 
-The monthly routine, in order with the exact commands, will be in
-`docs/monthly-update.md` (coming). This guide does not repeat it.
+The whole monthly routine runs with one command (section 6).

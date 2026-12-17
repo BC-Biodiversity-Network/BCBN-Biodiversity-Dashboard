@@ -262,7 +262,7 @@ running them from anywhere else quietly writes to the wrong place.
 | `backend/pipeline/gbif/` | GBIF occurrence data. `request_gbif_download.py` requests a GBIF Darwin Core Archive download inside `bc_boundary_gbif.wkt` and downloads the zip. `build_dwca_tables.py` builds the occurrence, media, dataset and species image tables from that download, using the filter in `build_bc_clean.py` (see [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md)); the species image is picked by `build_species_image.py`, which it calls and which can also run on its own from those tables. `make_species_key_merge.py` decides which duplicate species keys to merge, `build_species_tables.py` builds `species_hex` and the species cards with that merge applied, and `build_hex_aggregates.py` builds the map's hexagon tables from `species_hex`. `build_species_summary.py` (Layer 3) builds the species summary from `bc_occurrence.parquet`. `build_bc_clean.py` (Layer 2) still holds the filter and the boundary code that `build_dwca_tables.py` and `make_gbif_boundary.py` import. `make_gbif_boundary.py` writes BC's boundary as `bc_boundary_gbif.wkt`, a small polygon (266 points) to paste into a GBIF download filter: it takes the same ABMS boundary as `build_bc_clean.py`, pushes it out 2 km and simplifies it, so it still covers all of BC (about 1.2% extra area along the edges, which `build_bc_clean.py` clips away), and writes the points counter-clockwise. `request_gbif_download.py` imports its checklist key from `../bcsee/match_bcsee_gbif.py`. |
 | `backend/pipeline/gbif/legacy/` | `download_bc_raw.py` (Layer 1), which copied BC's bounding box out of GBIF's S3 snapshot. Replaced by `request_gbif_download.py` and no longer used; kept until the Darwin Core Archive path has fully replaced it. |
 | `backend/pipeline/bcsee/` | The BC Species and Ecosystems Explorer (BCSEE). `pull_bcsee.py` downloads the province's "Summary Export All" copy of the BCSEE list and writes `bcsee_status.parquet`, the current conservation status of every species and ecological community; `match_bcsee_gbif.py` matches every BCSEE species name to its GBIF species key using GBIF's name matching service and writes `bcsee_gbif_match.parquet`. It needs `bcsee_status.parquet` from `pull_bcsee.py` first, and its rows should be joined to GBIF observations only where `join_ok` is true; `build_bcsee_status_display.py` gathers every BCSEE entry that points to the same GBIF species (with a Red, Blue, Yellow or Exotic status, or in BCSEE without one) into `bcsee_status_by_gbif_species.parquet` (plus a CSV copy), one row per GBIF species with a list of status entries for the front end. It needs `bcsee_gbif_match.parquet` from `match_bcsee_gbif.py` first, applies the hand-checked keys in `bcsee_gbif_overrides.csv` if that file exists, adds the BCSEE entries listed in `bcsee_extra_keys.csv` (next to the script) to their extra keys, and with `--key-merge` moves statuses from merged-away species keys to the kept key (see [backend/pipeline/bcsee/README.md](backend/pipeline/bcsee/README.md)); `build_bcsee_history.py` turns BCSEE's yearly archives on the BC Data Catalogue into `bcsee_history.parquet`, one row per species or community per year from 2011. |
-| `backend/pipeline/lunaris/` | Lunaris dataset metadata. `lunaris_harvest_only.py` harvests dataset metadata over OAI-PMH, `lunaris_keywords.py` is the finalized biodiversity keyword filter, `build_lunaris_candidates.py` applies it to the harvest, and `build_lunaris_taxa.py` adds the taxon columns (both described below). |
+| `backend/pipeline/lunaris/` | Lunaris dataset metadata. `lunaris_harvest_only.py` harvests dataset metadata over OAI-PMH, `lunaris_keywords.py` is the finalized biodiversity keyword filter, `build_lunaris_candidates.py` applies it to the harvest, and `build_lunaris_taxa.py` adds the taxon columns (both described in [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-lunaris-keyword-filter), section 6). |
 | `backend/api/` | The species search API the front end calls (see "Running the species API" below). `settings.py` reads the data folder and the (not yet implemented) sensitive-species setting from environment variables, `db.py` checks and opens the data files with DuckDB, `species.py` builds the species card, `search.py` runs species search (`rank_search.py` the ranks), `hexes.py` builds the species map, `overview.py` the overview map, `cells.py` a hexagon's species, `ranks.py` the rank card and map, `species_list.py` the filters, order and pages of those species lists, `sensitive.py` says which species they hide, `datasets.py` lists and shows the Lunaris datasets, `area.py` runs the area search (the species in the hexagons under a box), `reserves.py` serves the reserve outlines and names the reserves chosen hexagons touch, `export.py` makes the CSV downloads of the Datasets list and the species lists (an area's included), `gbif_links.py` builds the hexagon's GBIF search link exactly as `frontend/src/gbifLinks.js` does, `images.py` decides whether an image can be shown with full credit, and `main.py` is the FastAPI app. |
 | `backend/shared/` | Code used by both the API and the pipeline. `image_credit.py` is the one definition of when a species image can be shown (image URL, link to the original, creator, readable licence), in Python for the API and as SQL for `build_species_image.py`. |
 | `backend/tests/` | Tests for the API, `shared/`, and the pipeline steps behind the species cards (`build_bcsee_status_display.py`, `build_species_image.py`). `conftest.py` writes a tiny copy of the API's data files, so the tests never need the real data. `frontend_node.py` runs pieces of the front end's own JavaScript with node (with Vite's `?raw` imports working), so tests can check the API and the front end agree (GBIF links, the hexagons under a box); those tests are skipped without node or the front end's packages. |
@@ -277,212 +277,23 @@ running them from anywhere else quietly writes to the wrong place.
 
 ## The Lunaris keyword filter
 
-A second data source: dataset-level metadata harvested from
-[Lunaris](https://lunaris.ca/) (123,479 records), filtered down to the ones
-actually about biodiversity. `backend/pipeline/lunaris/lunaris_keywords.py` is the single
-source of truth for that filter and runs in three stages:
-
-1. **`mask_false_positives()`** blanks out phrases where a keyword is not
-   being used biologically, *before* matching. Each of the 8 patterns has a
-   documented record count behind it. The one that mattered most: Sea-Bird
-   Scientific makes the CTD and oxygen sensors Ocean Networks Canada deploys,
-   so `Sea-Bird` matched the `bird` keyword on 791 instrument-deployment
-   records — 4.5% of everything the filter kept.
-2. **Keyword matching** over `STRONG_KEYWORDS` plus 34 generated plural forms.
-   The word-boundary regex is `(?![a-zA-Z])`, so a singular keyword never
-   matched its own plural — `plant` did not match `plants`. Plurals are
-   generated explicitly rather than with a trailing `s?` so each one stays
-   reviewable.
-3. **`NO_PLURAL`** withholds a plural where it is measurably more ambiguous
-   than the singular, with the reason recorded: `trees` (decision trees,
-   R-trees), `animals` (lab and livestock boilerplate), `occurrences`
-   (occurrences of events), `abundances` (isotopic abundances), and others.
-
-Effect on the full harvest, one stage at a time:
-
-| Stage | Kept |
-| --- | ---: |
-| Original (no masks, singular only) | 17,392 |
-| + Sea-Bird mask | 16,601 |
-| + power / industrial / energy / invasive masks | 16,542 |
-| + plural matching | 17,094 |
-| + StatCan `percentage of plants` mask | 17,057 |
-| + `forest`, `marine`, `freshwater` and the random-forest mask | **18,931** |
-
-The last row is the current kept count, and it is what
-`backend/data/lunaris_biodiv_candidates.parquet` holds.
-
-**Never change the keyword list or the masks without running
-`backend/exploration/lunaris/lunaris_check_false_positives.py` first.** A mask is only
-safe if every record it flips from kept to dropped is genuinely
-non-biodiversity; a plural is only worth adding if the records it newly keeps
-are biodiversity rather than another sense of the word.
-
-The filter is a **coarse first pass**, not the final word. Against 48
-hand-labelled records it agrees 43/48, with 5 remaining false positives
-(`fish` from the organisation name "Swim Drink Fish", plus `animal`,
-`estuary`, `biomass` and `invasive` hits) and no misses. Those are left for a
-later species-name pass rather than chased with more masks. Recall is the
-untested side: the hand-labelled sample drew only 12 records from the ~106,000
-the filter drops, so it cannot say how much biodiversity data is being lost.
+Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-lunaris-keyword-filter), section 6 ("History: earlier approaches, kept for the record").
 
 ## The Lunaris taxon extraction
 
-The species-name pass the keyword filter defers to. Two production steps run
-after the harvest:
-
-```
-lunaris_full_harvest.parquet -> lunaris_biodiv_candidates.parquet -> lunaris_taxa.parquet
-       (123,479 records)              (18,931 candidates)              (+ 7 taxon columns)
-```
-
-**`backend/pipeline/lunaris/build_lunaris_candidates.py` -> `backend/data/lunaris_biodiv_candidates.parquet`**
-Applies `lunaris_keywords.py` to the full harvest and writes the records that
-pass, plus a `matched_keywords` column recording which keywords fired.
-
-```
-cd backend
-python pipeline/lunaris/build_lunaris_candidates.py
-```
-
-**`backend/pipeline/lunaris/build_lunaris_taxa.py` -> `backend/data/lunaris_taxa.parquet`**
-This is **extraction, not filtering**: all 18,931 candidates come out again,
-with seven columns added saying which taxon names each record mentions. Names
-come from the Layer-3 species summary (`bc_species_summary.csv`), matched
-case-sensitively against the original text, because capitals are what separate
-the genus *Beta* from "beta diversity".
-
-```
-cd backend
-python pipeline/lunaris/build_lunaris_taxa.py
-```
-
-| Column | What it holds |
-| --- | --- |
-| `species_found` | Full binomials from the BC species list |
-| `species_off_list` | Binomials whose genus is on the list but the species is not |
-| `genus_qualified` | A genus name next to a qualifier, e.g. `Salmo sp.` |
-| `family_found` | Family names |
-| `higher_taxa_found` | Order, class, phylum, kingdom |
-| `genus_bare` | A genus name on its own — **not counted as a find** |
-| `common_name_found` | Common names, mined from this corpus (below) |
-
-`genus_bare` is written out because it is occasionally useful, but a record
-with nothing else is treated as having matched nothing. Its commonest entries
-are *Beta*, *Argentina*, *Pan*, *Cancer* and *Barbara* — ordinary words that
-happen to also be genus names. The "matched nothing" figures the script prints
-are reported both ways so the difference stays visible.
+Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-lunaris-taxon-extraction), section 6 ("History: earlier approaches, kept for the record").
 
 ### The common-name map
 
-`backend/data/lunaris_common_name_map.csv` (2,456 rows) is built by the same script and
-holds `common_name, scientific_name, times_seen, example`. It is mined from the
-corpus itself: wherever the text reads `common name (Scientific name)` or the
-reverse, the pair is recorded, with the sentence it came from kept in `example`
-so any entry can be checked.
-
-**The map has two uses with opposite thresholds.** Tagging records wants
-`times_seen >= 2`, because a pair seen once is usually a mining accident.
-Dashboard search synonyms want everything, because a synonym used once is still
-a synonym someone might type. So **the map keeps every pair and the threshold is
-applied at use time** — `common_name_tier()` filters to `times_seen >= 2`,
-search should not.
-
-The map holds 2,419 distinct common names across its 2,456 pairs. **610** of them
-were seen at least twice, and **577** of those are enabled for tagging. The
-remaining 33 are one-word names that did not survive the checks below, plus the
-handful dropped outright. Multi-word names are taken
-as they come; one-word names are allowlisted individually, because hand-judging
-showed a one-word name is **3.5x** more likely to be wrong than a multi-word one
-("Trout Lake" is a place, not a fish). A short `NOT_ORGANISM_NAMES` list drops
-entries that name a place or a way of life rather than a creature; those leave
-the map as well, since they are no use to search either.
-
-`coffee` and `potato` are currently in `DISABLED_PENDING_SCOPE`, switched off
-while it is undecided whether crop records belong in the dashboard. They stay in
-the map, because a crop name is still a valid search synonym. **To turn them back
-on, empty that set** in `backend/pipeline/lunaris/build_lunaris_taxa.py` and re-run.
+Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-common-name-map), section 6 ("History: earlier approaches, kept for the record").
 
 ### How far the common-name tier has been checked
 
-Every record rescued by `common_name_found` alone — i.e. where no scientific-name
-tier fired — has been read and judged by hand: 1,102 records across two rounds,
-of which **1,063** survive the current rules. Each was called RIGHT (the record
-really is about that organism), WRONG MATCH (a matching bug) or SCOPE (right
-organism, but the record is not biodiversity data).
-
-Current matching precision is **95.8%**: 45 of 1,063 are wrong matches.
-
-The verdicts are kept at **`Results/Claude outputs/tier7_verdicts.csv`** and are
-reusable — any proposed new rule can be scored against them for how many wrong
-matches it removes and how many right ones it destroys, instead of being argued
-about. Rules that sounded sensible and scored zero have been rejected on that
-basis.
-
-**Outputs of the taxon step**
-
-| File | What it is |
-| --- | --- |
-| `backend/data/lunaris_taxa.parquet` | All 18,931 candidates with the seven taxon columns |
-| `backend/data/lunaris_common_name_map.csv` | The mined common-name map, 2,456 rows |
-| `backend/data/lunaris_no_taxon.csv` | The records that matched nothing, for review |
+Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#how-far-the-common-name-tier-has-been-checked), section 6 ("History: earlier approaches, kept for the record").
 
 ## The LLM check on the keyword filter
 
-`backend/exploration/llm/` is a trial that measures the Lunaris keyword
-filter against a model. Until now the filter has only ever been checked
-against itself — every review sample was drawn from the records it keeps —
-so recall stayed untested. The trial labels both sides of the split instead.
-
-The scripts, in the order they are used:
-
-**`build_test_set.py`** samples 900 records and writes a CSV for a human to
-label: 500 drawn at random from the 18,931 the keyword filter kept, and 400
-from the 104,548 it dropped. The dropped half is what makes recall
-measurable.
-
-**`fix_stratum.py`** repairs the stratum column in the labelled sheet and
-joins the filter 2 tier columns back on by record id, adding `filter2_found`
-and `filter2_organism`.
-
-**`test_key.py`** sends one small request to check the API key and the model
-name before a long run.
-
-**`run_trial.py`** asks the model about each record and caches every answer
-to disk.
-
-**`check_stability.py`** asks the same records repeatedly to see whether the
-answers are reproducible.
-
-**`cost_estimate.py`** counts tokens and projects the cost of a full pass.
-
-**The model is never asked whether a record is biodiversity data.**
-`run_trial.py` asks only for facts: whether the record concerns living
-things, which organisms it names and at what level (species, group or none),
-what the record is mainly about, and what form it takes. The yes-or-no
-decision is applied afterwards in code, so changing the criteria does not
-mean paying to run everything again.
-
-**Every answer is cached in its own file**, keyed by record id, model name
-and `PROMPT_VERSION`, so an interrupted run resumes at no cost. **Changing
-the prompt or the schema requires bumping `PROMPT_VERSION`** — otherwise the
-old answers are silently reused and the change has no effect. That is the
-easiest mistake to make here.
-
-```
-cd backend
-python exploration/llm/test_key.py
-python exploration/llm/run_trial.py --dry-run --limit 2
-python exploration/llm/run_trial.py --model gemini-3.5-flash-lite
-```
-
-The key goes in `backend/.env` as `GEMINI_API_KEY`, which is gitignored.
-Requires `google-genai` and `python-dotenv`.
-
-The trial runs inside the Gemini free tier, which allows 500 requests a day
-per model, so 900 records takes two days and costs nothing. A full pass over
-all 123,479 harvested records would need billing. The response cache is
-gitignored, because it is regenerable at no cost.
+Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-llm-check-on-the-keyword-filter), section 6 ("History: earlier approaches, kept for the record").
 
 ## Running environment
 
@@ -796,7 +607,7 @@ It stops if the file already exists (`--replace` writes over it).
   on its own, without the record's context, and some picks were wrong (the
   Columbia Basin placed in Illinois), and the context-aware lookup tried
   after it did not pass its checks (see "The place lookup (tried, not
-  used)" below). `looked_up_places` stays in the export, but the site does
+  used)" in [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-place-lookup-tried-not-used)). `looked_up_places` stays in the export, but the site does
   not use it. So `location_type` is never `looked_up_place`, and
   `mappable` is true when the record has a box that is drawn or a point
   (1,306 of the 3,578: 752 bc_data, 554 pending). The dataset page shows
@@ -1554,44 +1365,7 @@ official or legal boundaries. So:
 
 ### The place lookup (tried, not used)
 
-From 2026-11-03 a new place lookup was tried, to draw a point for the place
-names in a record that has no box or point of its own: rules first
-(`place_lookup_rules.py`), then a model on Fir that chose, for each name,
-one listed GeoNames place or none, with a quote from the record, asked
-twice with the places in two orders (`llm/place_pick_prompt.py`, prompt
-P1; `llm/place_pick_prepare.py`, `llm/place_pick_run.py`,
-`llm/fir/place_pick.sbatch` and `place_pick_submit.sh`), then checks on
-the Mac (`place_pick_checks.py`: both orders agree, the quote is in the
-record) and drawing rules (`place_drawing_rules.py`: no large areas,
-streams, parks, lakes or area features too big for one point;
-`place_rules_lakes_never_drawn.csv`). The bar was that every point drawn
-must be right.
-
-It did not pass. Of the 1,455 names asked, 349 would have been drawn, and
-a hand-check draft of all 349 read 235 as right, 97 as wrong and 17 as
-unsure. The wrong ones were mostly towns named for another reason (the
-AAFC centres in every Annual Crop Inventory record), national parks drawn
-through a town or summit of the same name, large areas that GeoNames
-codes as one point (an archipelago, a strait, a plateau), and another
-place of the same name. No group of the drawn names was both large and
-free of errors (`place_pick_groups.py`). So nothing it finds is drawn or
-shown.
-
-The code and its tests are kept, unused: nothing in the export, the API
-or the site calls them. The details, counts, hand-check sample and
-reports are in `Results/lunaris_place_lookup_2026-11/` (start with
-`README.txt` and `stage3/summary.txt`); the run folders and inputs are in
-`backend/data/lunaris_place_lookup/`, which is not in git.
-
-**A later option: coordinates written in a record's own text.** Some
-records give coordinates in their description or place list ("Riske
-Creek (52.0025°N, 122.4116°W)"). `record_text_coordinates.py` (report
-only) found 42 points in 34 shown datasets; 17 of those datasets have no
-box or point the map draws and would gain a map. These come from the
-authors, not from a lookup, but some are a weather station, the end of a
-species' range or one site of many, so each point would have to be
-checked by hand before it is drawn (`Results/lunaris_place_lookup_2026-11/text_coordinates/summary.txt`).
-Not done for now.
+Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-place-lookup-tried-not-used), section 6 ("History: earlier approaches, kept for the record").
 
 ## Running the front end
 

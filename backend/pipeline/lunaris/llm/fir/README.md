@@ -958,7 +958,7 @@ Copy back (Mac, from `backend/`):
 
 **Not used.** This lookup was run on 2026-11-03 and did not pass its checks, so
 nothing it finds is drawn or shown; the code is kept for reference (see "The
-place lookup (tried, not used)" in the main README). There is no need to
+place lookup (tried, not used)" in [../../README.md](../../README.md#the-place-lookup-tried-not-used)). There is no need to
 run it again.
 
 Planned 2026-11-03 (Results/lunaris_place_lookup_2026-11/README.txt). For

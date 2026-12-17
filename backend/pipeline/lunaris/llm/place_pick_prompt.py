@@ -3,8 +3,10 @@ What it does: Holds the place lookup trial's model prompt (version P1):
   for each place name left to the model, which listed GeoNames place
   the record means, or why none, with a quote from the record.
 When to run: Never run on its own; used by place_pick_prepare.py,
-  place_pick_run.py and place_pick_checks.py. Part of the place lookup
-  trial planned 2026-11-03, not of the update.
+  place_pick_run.py and place_pick_checks.py. Not part of the update: part of
+  the place lookup trial, tried from 2026-11-03, stopped when it failed its
+  checks, and not used on the site (main README: "The place lookup (tried, not
+  used)"); kept for the record.
 Where it runs: either.
 Input: none (the stage 1 item comes from the caller).
 Output: none; it returns prompts and checked answers.

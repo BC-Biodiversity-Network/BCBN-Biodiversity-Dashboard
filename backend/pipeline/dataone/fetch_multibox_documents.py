@@ -1,5 +1,43 @@
 """
-fetch_multibox_documents.py
+What it does: Downloads the original metadata document of every latest
+  DataONE record with more than one box, and (with --parse) reads every
+  box from those documents.
+When to run: With a new DataONE harvest, step D3 (how often is not
+  decided yet): first the download, then --parse.
+Where it runs: the Mac (the download asks DataONE; --parse and --check
+  send nothing).
+Input: in data/dataone/harvest_2026_11_18/.
+  - dataone_full_harvest_versions.parquet. Written by mark_versions.py
+    (D2).
+  - DataONE's object API, https://cn.dataone.org/cn/v2/object/<id>.
+  - originals/index.csv and originals/requests_log.csv from earlier
+    runs, if any.
+Output: in the same folder.
+  - dataone_multibox_all.csv: every latest record with more than one
+    geohash_9 value. Read by this script.
+  - originals/: each document as received, gzipped, with index.csv,
+    requests_log.csv and parse_log.csv. Read by
+    classify_multibox_records.py (D4, parse_log.csv) and
+    dataone_licences.py (D9, the documents).
+  - originals_boxes.parquet (--parse): one row per box. Read by
+    classify_multibox_records.py (D4), filter3_records.py (D8),
+    export_dataone_datasets.py (D9) and the label set scripts.
+Rules:
+  1. The list is every latest record with more than one geohash_9 value;
+     no text rule chooses records.
+  2. At least 1.05 seconds between requests, 300 seconds per document.
+  3. 403, 429, any 5xx, any other status but 200 and 404, or a request
+     that fails before an answer stops the run; a 404 is logged, but
+     more than 20 stop it.
+  4. At most 5,400 requests for the folder, counting every run.
+  5. Running again skips every id already in index.csv.
+  6. Stops before writing if git does not ignore the folder.
+  7. --parse reads EML boundingCoordinates inside a geographicCoverage
+     and ISO EX_GeographicBoundingBox; other formats are logged and
+     skipped; a value that is not a number is kept as text and flagged.
+  8. The harvest folder harvest_2026_11_18 is written into the code (no
+     option): a new harvest needs this changed.
+Details: below.
 
 Download the original metadata documents of the DataONE records that have
 more than one bounding box, and read every box from them.

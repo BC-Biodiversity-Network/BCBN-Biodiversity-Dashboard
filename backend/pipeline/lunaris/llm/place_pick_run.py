@@ -1,9 +1,10 @@
 """
 What it does: Runs the place lookup trial's model step (prompt P1) on the
   input folder with one model, and writes every answer.
-When to run: Not part of the update: stage 2 of the place lookup trial
-  planned 2026-11-03; kept for the record. Started by
-  fir/place_pick.sbatch.
+When to run: Not part of the update: stage 2 of the place lookup trial, tried
+  from 2026-11-03, stopped when it failed its checks, and not used on the site
+  (main README: "The place lookup (tried, not used)"); kept for the record.
+  Started by fir/place_pick.sbatch.
 Where it runs: Fir (GPU job); on the Mac only for a test.
 Input:
   - --input: items.jsonl.gz and sample.csv. Written by

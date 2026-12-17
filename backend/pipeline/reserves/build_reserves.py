@@ -1,5 +1,32 @@
 """
-build_reserves.py
+What it does: Builds the reserve outlines for the map, the list of
+  hexagons each reserve touches (for the reminders), and a note on the
+  source, from Natural Resources Canada's BC reserves shapefile.
+When to run: Only when Natural Resources Canada publishes a new
+  "Aboriginal Lands of Canada Legislative Boundaries" file for BC, which
+  is downloaded by hand; not part of the monthly update.
+Where it runs: the Mac.
+Input:
+  - The shapefile given as the first argument, for example
+    data/raw/reserves/AL_TA_BC_2_190_eng.shp, downloaded by hand. Its
+    fields ALCODE, NAME1 and REVDATE are used.
+Output: in --outdir (default backend/data/api/), each written to a
+  temporary name and checked first.
+  - reserves_outlines.geojson, reserve_cells.parquet and
+    reserves_info.json. Read by the site's API.
+Rules:
+  1. Stops if a needed field or the coordinate system is missing, an
+     ALCODE is empty or repeated, a name is empty, a shape has no area
+     after repair, or a REVDATE is not YYYYMMDD.
+  2. Outlines: repaired, simplified in BC Albers by 20 m
+     (--tolerance-m), never dropping a reserve, rounded to 5 decimals;
+     names exactly as NAME1.
+  3. Cells: every H3 cell at resolutions 4 to 7 that overlaps a reserve
+     at all, from the unsimplified shapes.
+  4. The real files are replaced only if every check passes (each
+     reserve has an outline and a cell at every size, cells are valid,
+     no repeated rows, the boundary note is there).
+Details: below.
 
 Build the reserve files the site uses, from the BC shapefile of "Aboriginal
 Lands of Canada Legislative Boundaries" (Natural Resources Canada, Open

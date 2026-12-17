@@ -1,5 +1,36 @@
 """
-prepare_filter3_input.py
+What it does: Makes the input folders for DataONE filter 3's geography
+  run on Fir, in exactly the Lunaris format, with the DataONE prompt
+  variant.
+When to run: With a new DataONE harvest, step D8b (how often is not
+  decided yet). The folder is then run on Fir with the Lunaris L6b
+  scripts (geo_filter_submit.sh with this folder; D8c).
+Where it runs: the Mac; the folders are then copied to Fir.
+Input:
+  - data/dataone/filter3/filter3_rules.parquet. Written by
+    build_filter3_rules.py (D8a).
+  - The records' fields and boxes, through filter3_records.py.
+  - The three label sets in ~/Desktop/BCBN/Results/ (as in
+    build_filter3_rules.LABELS).
+  - --bc-boundary (default ~/Desktop/BCBN/Results/bc_boundary_gbif.wkt)
+    and bc_places.csv (pipeline/lunaris).
+Output: in data/dataone/filter3_input/.
+  - dataone_needs_llm/ and dataone_label_test/: sample.csv,
+    records.jsonl.gz and input.json (with geo_prompt_variant dataone).
+    Read by geo_filter_run.py (L6b) on Fir; dataone_needs_llm also by
+    build_filter3_final.py (D8d).
+Rules:
+  1. dataone_needs_llm: every record with route llm, in the rules
+     table's order; dataone_label_test: the labelled records with route
+     llm, set by set.
+  2. Every pass 1 prompt is built twice, from the record and its JSON
+     copy, and must be the same; after writing, the folder is read back
+     as geo_filter_run.py reads it and every prompt checked.
+  3. A folder is only written again with --replace, and only if never
+     run; stops if git does not ignore it.
+  4. 70,521 records going to the model is written into the code; it
+     stops if the count differs: a new harvest needs this changed.
+Details: below.
 
 Step 2 of DataONE filter 3: make the input folders for the geography LLM
 run on Fir (pipeline/lunaris/llm/geo_filter_run.py), on the Mac, in exactly

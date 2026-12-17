@@ -1,5 +1,22 @@
 """
-markup_clean.py
+What it does: Cleans the markup out of the DataONE text the Datasets page
+  shows (title, abstract, keywords, authors, places); the harvested
+  columns are never cleaned.
+When to run: Never run on its own; used by export_dataone_datasets.py
+  (D9).
+Where it runs: either.
+Input: none (the text comes from the caller).
+Output: none; it returns the cleaned text.
+Rules:
+  1. In this order: HTML entities decoded (up to 4 times, only those
+     ending in ";"); broken accents repaired (text_repair.py), then
+     non-breaking spaces made plain; listed HTML tags removed (block
+     tags become a line break, links become "text (url)"); a trailing
+     "@en"-style language tag dropped; escaped quotes unescaped;
+     Markdown headings, bold, links and escapes cleaned; 3 or more line
+     breaks made 2.
+  2. LaTeX is left as it is; text without markup comes back unchanged.
+Details: below.
 
 Cleans the markup out of the DataONE display text (title, abstract,
 subjects, creators, places) for the export (export_dataone_datasets.py).

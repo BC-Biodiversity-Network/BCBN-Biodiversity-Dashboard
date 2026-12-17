@@ -1,5 +1,34 @@
 """
-build_label_set.py
+What it does: Draws a 200-record DataONE label set for Lucia to label by
+  hand (biodiversity and where the data were collected), to test the
+  filter 2 and filter 3 prompts.
+When to run: Not part of the update: a one-off label set from
+  2026-11-19; kept for the record. But later steps read it: its
+  label_set.csv is the test run of prepare_filter2_input.py (D7a), the
+  labels made from it are scored by D8a, D8b and D8d, and its VIEW and
+  file names are used by other DataONE scripts.
+Where it runs: the Mac.
+Input: in data/dataone/harvest_2026_11_18/.
+  - dataone_groups.parquet (D5), dataone_lunaris_match.parquet (D6),
+    dataone_full_harvest_versions.parquet (D2) and
+    originals_boxes.parquet (D3).
+  - prompt_v6.py and exploration/llm/score_trial.py, whose words are
+    copied into the README (and checked).
+Output: in ~/Desktop/BCBN/Results/dataone_label_set_2026-11-19/ (stops
+  if it holds files, unless --replace).
+  - label_set.csv and label_set.xlsx: read by prepare_filter2_input.py
+    (D7a) and build_bc_label_set.py.
+  - answers_hidden.csv and README.txt: for a person to read.
+Rules:
+  1. Seed 20261119. Buckets: no_box 80 (HD 20, DRYAD 20, BOREALIS 6,
+     PANGAEA 7, 27 others), touches_bc_partly 35, inside_bc with
+     touches_bc_all_inside 20, west_gt_east 20, sign_check 13,
+     send_to_llm 12, title-only Lunaris matches 6, DOI or UUID Lunaris
+     matches 14 (7 yes, 7 no).
+  2. All buckets but the last two take only records that go to filter 2
+     and have no Lunaris match; rows are then shuffled.
+  3. Nothing in label_set.csv hints at the answer.
+Details: below.
 
 Build a small DataONE label set (200 records) for Lucia to label by hand,
 to test the filter 2 and filter 3 prompts before they run on Fir. Reads

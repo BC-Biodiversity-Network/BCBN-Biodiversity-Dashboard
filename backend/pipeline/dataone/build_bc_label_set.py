@@ -1,5 +1,37 @@
 """
-build_bc_label_set.py
+What it does: Draws 50 more DataONE records (or, with --strict, a second
+  50) leaning towards BC, for labelling where the data were collected,
+  to test filter 3.
+When to run: Not part of the update: one-off label sets from
+  2026-11-23; kept for the record. The labels made from them are scored
+  by build_filter3_rules.py (D8a), prepare_filter3_input.py (D8b) and
+  build_filter3_final.py (D8d).
+Where it runs: the Mac.
+Input:
+  - data/dataone/filter2_results/filter2_union.parquet. Written by
+    build_filter2_union.py (D7c).
+  - dataone_groups.parquet (D5), the versions file (D2) and
+    originals_boxes.parquet (D3) in data/dataone/harvest_2026_11_18/.
+  - The first label set in Results/dataone_label_set_2026-11-19/
+    (and, with --strict, the first 50 too), to leave them out.
+  - --bc-boundary (default ~/Desktop/BCBN/Results/bc_boundary_gbif.wkt)
+    and bc_places.csv (pipeline/lunaris).
+Output: in ~/Desktop/BCBN/Results/dataone_bc_label_set_2026-11-23/, or
+  ..._strict/ with --strict, or --out (stops if it holds files, unless
+  --replace).
+  - label_set.csv, label_set.xlsx and README.txt. Filled in by hand; the
+    filled-in files are read by D8a, D8b and D8d.
+Rules:
+  1. Drawn from records filter 2 kept, not reused from Lunaris, not in
+     the first label set.
+  2. First 50, seed 20261123: no box with a BC word 20, partial overlap
+     15, west > east or sign check 5, multi-box 5, no box and no BC word
+     5; shuffled.
+  3. --strict, seed 20261124: the same strata, but a bare "BC" or
+     "Vancouver" does not count, a partial box must be under 5 times
+     BC's area with at least 10% in BC, and a multi-box record must
+     touch BC.
+Details: below.
 
 Draw 50 more DataONE records for labelling where the data were collected
 (bc_class), to test filter 3. The first label set

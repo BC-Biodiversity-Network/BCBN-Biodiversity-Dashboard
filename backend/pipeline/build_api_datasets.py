@@ -1,5 +1,48 @@
 """
-build_api_datasets.py
+What it does: Merges the Lunaris and DataONE dataset tables and species
+  links into the three files the site's API reads, after checking them.
+When to run: Every month, the last step before deploying, after both
+  link steps (Lunaris L11c and the DataONE link step D10, which runs the
+  Lunaris L11a and L11c scripts on the DataONE table; the commands are
+  at the top of export_dataone_datasets.py). It writes to
+  data/api_build/; the three files must then be copied by hand to
+  data/api/.
+Where it runs: the Mac.
+Input:
+  - data/lunaris_export/lunaris_datasets.parquet and
+    dataset_species_links.parquet. Written by export_lunaris_datasets.py
+    (L9) and export_dataset_species_links.py (L11c).
+  - data/dataone/export/dataone_datasets.parquet and
+    dataone_lunaris_copies.parquet. Written by export_dataone_datasets.py
+    (D9).
+  - data/dataone/export/dataone_dataset_species_links.parquet. Written
+    by export_dataset_species_links.py run on the DataONE files (D10).
+  - data/dataone/harvest_2026_11_18/dataone_full_harvest_versions.parquet,
+    for the links of the copies inside DataONE. Written by
+    mark_versions.py (D2).
+Output: in data/api_build/ (stops if a file is there, unless --replace).
+  - datasets.parquet, dataset_species_links.parquet and
+    datasets_info.json. Copied by hand to data/api/, where the API reads
+    them (backend/api/db.py).
+Rules:
+  1. Every Lunaris row, then every DataONE row; the Lunaris columns in
+     their order, then DataONE's other columns; catalogue on every row.
+  2. Each DataONE copy of a Lunaris dataset is added to that Lunaris
+     row's other_copies, linked to its own DataONE page; copy_count goes
+     up by as many.
+  3. link_type of the other copies: "doi" for a https://doi.org/ link,
+     "" for none, else "url"; a copy inside DataONE by the DataONE link
+     rules, which must give the export's own link.
+  4. Stops, listing every problem, unless: every Lunaris row equals the
+     Lunaris export but for the copies added; every DataONE copy is
+     attached once; ids are unique and none is both shown and a copy;
+     every column the API needs is there; every species link points to
+     a dataset; no dataset has two names at one position.
+  5. Each catalogue's harvest date in datasets_info.json is read from
+     its harvest folder's name, written into the code
+     (harvest_2026_10_20 for Lunaris, harvest_2026_11_18 for DataONE):
+     a new harvest needs these changed.
+Details: below.
 
 Merges the Lunaris and DataONE dataset tables into the files the API will
 read (option A of the 2026-11-30 design: one datasets file and one species

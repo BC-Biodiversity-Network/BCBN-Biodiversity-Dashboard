@@ -3,15 +3,18 @@ What it does: Writes what the November 2026 check of the original
   catalogues found for each shown Lunaris dataset (access, licences,
   still there), for the dataset page and the Access filter.
 When to run: With a new Lunaris harvest, step L10 (how often is not
-  decided yet), after L9. A new harvest also needs a new source check:
-  this script only turns that check into the site's file.
+  decided yet), after L9. A new harvest also needs the source check run
+  again first: this script only turns that check into the site's file.
 Where it runs: the Mac.
 Input:
   - --table and --not-checked: source_check_table.csv and
     not_checked.csv in Results/lunaris_source_check_2026-11/, from the
-    November 2026 source check (its script is not in this repo).
+    November 2026 source check. That check was done with three scripts
+    that are NOT in this repo: source_check_fetch.py,
+    source_check_compare.py and source_check_common.py, in that same
+    folder, with its README.txt.
   - --hand: hand_check_2026-11-02.csv in the same folder: Lucia's hand
-    checks.
+    checks, part of the same source check.
   - --datasets: data/lunaris_export/lunaris_datasets.parquet. Written by
     export_lunaris_datasets.py (L9).
 Output:

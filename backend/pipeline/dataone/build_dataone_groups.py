@@ -1,5 +1,34 @@
 """
-build_dataone_groups.py
+What it does: Writes the group of every latest DataONE record by its
+  boxes against BC, and whether it goes on to filter 2.
+When to run: With a new DataONE harvest, step D5 (how often is not
+  decided yet).
+Where it runs: the Mac.
+Input: in data/dataone/harvest_2026_11_18/.
+  - dataone_full_harvest_versions.parquet. Written by mark_versions.py
+    (D2).
+  - dataone_multibox_groups.parquet. Written by
+    classify_multibox_records.py (D4).
+  - --bc-boundary (default ~/Desktop/BCBN/Results/bc_boundary_gbif.wkt).
+    Written by pipeline/gbif/make_gbif_boundary.py.
+Output:
+  - dataone_groups.parquet in the harvest folder: id, datasource,
+    group, reason, to_filter2. Read by match_lunaris.py (D6),
+    prepare_filter2_input.py (D7a), build_filter2_union.py (D7c),
+    build_label_set.py and build_bc_label_set.py.
+Rules:
+  1. Single-box groups: no_box (an edge missing or NaN), west_gt_east,
+     inside_bc, touches_bc_partly, sign_check (outside BC but touches it
+     once the longitudes change sign), entirely_outside; a multi-box
+     record takes its group from dataone_multibox_groups.parquet.
+  2. to_filter2 is true for every group but entirely_outside.
+  3. Stops unless the groups cover every latest record exactly once, and
+     the multi-box file matches the latest multi-box records.
+  4. The counts of the 2026-11-18 report (LAST_REPORT) are written into
+     the code, only to print the change; they stop nothing.
+  5. Stops if the output exists (unless --replace) or git does not
+     ignore it.
+Details: below.
 
 Write one file that says which group every latest DataONE record is in,
 and whether it goes on to filter 2 (the LLM step).

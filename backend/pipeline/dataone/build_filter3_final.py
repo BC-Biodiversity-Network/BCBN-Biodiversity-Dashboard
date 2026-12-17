@@ -1,5 +1,55 @@
 """
-build_filter3_final.py
+What it does: The last step of DataONE filter 3: one row per record
+  filter 2 kept, with its final class and front end group, and the
+  scores on the three label sets.
+When to run: With a new DataONE harvest, step D8d (how often is not
+  decided yet), once the D8c Fir run is copied back.
+Where it runs: the Mac.
+Input:
+  - data/dataone/filter3/filter3_rules.parquet. Written by
+    build_filter3_rules.py (D8a).
+  - data/dataone/filter3_runs/dataone_needs_llm_qwen3.6-35b-a3b_nofa/:
+    run.json and the merged pass1/ and pass2/answers.jsonl. Written on
+    Fir by geo_filter_run.py (L6b scripts, D8c), copied back.
+  - data/dataone/filter3_input/dataone_needs_llm/. Written by
+    prepare_filter3_input.py (D8b).
+  - data/dataone/filter2_results/filter2_union.parquet. Written by
+    build_filter2_union.py (D7c).
+  - dataone_lunaris_match.parquet and
+    dataone_full_harvest_versions.parquet in
+    data/dataone/harvest_2026_11_18/. Written by D6 and D2.
+  - The Lunaris union table (L8c) and the Lunaris harvest (L1).
+  - filter3_hand_decisions.csv next to this script. Hand-kept, in git.
+  - The three label sets, and the 2026-11-23 scores if there
+    (Results/dataone_filter3_test_2026-11-23/filter3_test_scores.csv).
+Output:
+  - data/dataone/filter3/filter3_final.parquet. Read by
+    export_dataone_datasets.py (D9).
+  - in --results (default ~/Desktop/BCBN/Results/
+    dataone_filter3_final_2026-11-24/): filter3_final_counts.csv,
+    filter3_final_scores.csv and filter3_final_disagreements.csv, for a
+    person to read.
+Rules:
+  1. By route: lunaris takes its Lunaris class; rule maps bc to bc_only
+     and not_bc to elsewhere; llm takes the class code works out from
+     the pass 2 facts, with box shares measured the DataONE way, which
+     must equal those the run saved.
+  2. Either copy says yes: a record matched to Lunaris by DOI or UUID
+     with title similarity under 0.9 that filter 2 said no to, while its
+     Lunaris copy said yes, is added with the Lunaris class.
+  3. Hand decisions come last and replace the route's class.
+  4. Front end groups as in Lunaris (bc_data, pending, dropped); every
+     lunaris record must end in its Lunaris copy's group.
+  5. Stops if the rules table does not hold as many records as filter 2
+     keeps; if the run was not asked in the dataone variant or lacks an
+     llm-route record; if a record is missing or twice, or has no class.
+  6. Records the run holds that filter 2 no longer keeps are left out.
+  7. Fixed values written into the code: 6 Lunaris disagreements
+     (EXPECTED_DISAGREEMENTS; it stops if the count differs), the run
+     folder dataone_needs_llm_qwen3.6-35b-a3b_nofa, the harvest folder
+     harvest_2026_11_18 and the Results folders: a new harvest needs
+     these changed.
+Details: below.
 
 The last step of DataONE filter 3 (was the data collected in BC?): one row
 per record filter 2 kept, with its final class and its front end group,
@@ -26,6 +76,10 @@ What goes in:
       Lunaris filter 3 table (class and front end group of each record)
   pipeline/dataone/filter3_hand_decisions.csv  the hand decisions (in git)
   the three label sets (build_filter3_rules.LABELS), read fresh each run
+  data/dataone/harvest_2026_11_18/dataone_full_harvest_versions.parquet
+      and the Lunaris harvest, for the titles in the report
+  ~/Desktop/BCBN/Results/dataone_filter3_test_2026-11-23/
+      filter3_test_scores.csv, the 2026-11-23 scores, if there
 
 How each record gets its class, in this order (the last that applies wins):
   1. By its route in filter3_rules.parquet:

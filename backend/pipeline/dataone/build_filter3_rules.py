@@ -1,5 +1,46 @@
 """
-build_filter3_rules.py
+What it does: Step 1 of DataONE filter 3: for every record filter 2
+  kept, decides whether the Lunaris filter 3 class, the Lunaris BC rules,
+  or the geography model (llm) settles where its data were collected.
+When to run: With a new DataONE harvest, step D8a (how often is not
+  decided yet), after D7c.
+Where it runs: the Mac.
+Input:
+  - data/dataone/filter2_results/filter2_union.parquet. Written by
+    build_filter2_union.py (D7c).
+  - dataone_lunaris_match.parquet in data/dataone/harvest_2026_11_18/.
+    Written by match_lunaris.py (D6).
+  - data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv.
+    Written by build_filter3_union.py (L8c).
+  - The records' fields and boxes, through filter3_records.py (D2, D3
+    and D4 outputs).
+  - --bc-boundary (default ~/Desktop/BCBN/Results/bc_boundary_gbif.wkt)
+    and bc_places.csv and bc_filter_sources.csv (pipeline/lunaris).
+  - The three label sets in ~/Desktop/BCBN/Results/ (LABELS), for the
+    report only. Written by hand from build_label_set.py and
+    build_bc_label_set.py.
+Output:
+  - data/dataone/filter3/filter3_rules.parquet: one row per kept record.
+    Read by prepare_filter3_input.py (D8b) and build_filter3_final.py
+    (D8d).
+Rules:
+  1. lunaris: a record that reuses Lunaris takes the Lunaris filter 3
+     class of its DOI or UUID matches, when they all have one and it is
+     the same; otherwise llm.
+  2. llm, whatever the rules say: the west_gt_east, sign_check and
+     multi-box send_to_llm groups, and every record with no box.
+  3. rule: the Lunaris BC rules (bc_filter_rules.classify_record): bc
+     gives bc_only, not_bc gives elsewhere; needs_llm goes to llm.
+  4. Stops if a Lunaris catalogue rule would ever vote on a DataONE
+     record, or the Lunaris table lists a record twice.
+  5. The table must hold every kept record once, as many as filter 2
+     keeps (read from filter2_union.parquet, not written into the code).
+  6. Stops if the output exists (unless --replace) or git does not
+     ignore it.
+  7. The label set files (dataone_label_set_2026-11-19,
+     dataone_bc_label_set_2026-11-23 and _strict) are written into the
+     code, for the report.
+Details: below.
 
 Step 1 of DataONE filter 3 (was the data collected in BC?): for every
 record filter 2 kept, decide whether the rules settle it or it goes to the

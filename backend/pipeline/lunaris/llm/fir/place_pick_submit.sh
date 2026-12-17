@@ -1,8 +1,10 @@
 #!/bin/bash
 # What it does: Submits the place lookup trial's model step
 #   (fir/place_pick.sbatch) for one model and one input folder.
-# When to run: Not part of the update: stage 2 of the place lookup trial
-#   planned 2026-11-03; kept for the record.
+# When to run: Not part of the update: stage 2 of the place lookup trial, tried
+#   from 2026-11-03, stopped when it failed its checks, and not used on the
+#   site (main README: "The place lookup (tried, not used)"); kept for the
+#   record.
 # Where it runs: Fir (login node).
 # Input:
 #   - $B/places/inputs/<input>/items.jsonl.gz. Written by

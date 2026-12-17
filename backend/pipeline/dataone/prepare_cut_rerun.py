@@ -1,5 +1,39 @@
 """
-prepare_cut_rerun.py
+What it does: Makes two run folders (one per model) that ask again,
+  with a 65,536-token context, the 260 DataONE records whose prompts
+  Ollama cut without saying so in the full filter 2 runs of 2026-11-21.
+When to run: Not part of the update: a one-off fix for the filter 2
+  runs of 2026-11-21 (approved 2026-11-23); kept for the record. A new
+  run should not need it: run_batch.py (L3b) now reports a cut prompt
+  as context_full, to be asked again in the same run folder. Its rerun
+  folders were run on Fir with the L3b scripts (NUM_CTX=65536), merged
+  (L3c), and are read by build_filter2_union.py (D7c).
+Where it runs: the Mac; the folders are then copied to Fir.
+Input:
+  - data/dataone/filter2_results/filter2_union.parquet (its cut_4b and
+    cut_35b columns). Written by build_filter2_union.py (D7c).
+  - The full run folders' results/ and the input folder
+    data/dataone/filter2_input/dataone_harvest_2026_11_18. Written by
+    the L3b scripts and prepare_filter2_input.py (D7a).
+Output: in data/dataone/filter2_input/.
+  - dataone_cut_rerun_2026_11_23/ and
+    dataone_cut_rerun_2026_11_23_qwen3.6-35b-a3b_nofa/: run.json and
+    one batch. Run on Fir with the L3b scripts.
+Rules:
+  1. The records: every record whose prompt was cut in either full run
+     (cut_4b or cut_35b), also checked against the run folders' own
+     results; both folders hold the same records.
+  2. Lines are copied byte for byte from the full run's input batches,
+     in the full run's order; the 35b folder is made by
+     new_model_run.make_run.
+  3. Both folders are read back: same ids, every line equal to the full
+     run's, every prompt rebuilt in v6_dataone to its fingerprint.
+  4. A folder is only written over with --replace, and only if never
+     run.
+  5. 260 records written into the code (it stops if the count differs),
+     and the folder names with 2026_11_23 and the full run
+     dataone_harvest_2026_11_18: a new harvest needs these changed.
+Details: below.
 
 Make the run folders that ask again, with a larger context, the DataONE
 records whose prompts Ollama cut silently in the full filter 2 runs of

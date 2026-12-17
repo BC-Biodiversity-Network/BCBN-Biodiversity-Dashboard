@@ -1,5 +1,47 @@
 """
-prepare_filter2_input.py
+What it does: Writes the DataONE records for filter 2 as run folders in
+  exactly the Lunaris filter 2 format, so the Lunaris Fir scripts can
+  run them: a 200-record test run and the full run.
+When to run: With a new DataONE harvest, step D7a (how often is not
+  decided yet). The folders are then copied to Fir and run with the
+  Lunaris L3b scripts (D7b).
+Where it runs: the Mac; the folders are then copied to Fir.
+Input:
+  - dataone_full_harvest_versions.parquet, dataone_groups.parquet and
+    dataone_lunaris_match.parquet in data/dataone/harvest_2026_11_18/.
+    Written by mark_versions.py (D2), build_dataone_groups.py (D5) and
+    match_lunaris.py (D6).
+  - ~/Desktop/BCBN/Results/dataone_label_set_2026-11-19/label_set.csv:
+    the first label set. Written by build_label_set.py.
+Output: in data/dataone/filter2_input/.
+  - dataone_test200/ and dataone_harvest_2026_11_18/: run.json, inputs/
+    and empty results/, errors/, logs/. Copied to Fir for D7b, where the
+    L3b scripts read them (run_batch.py), and new_model_run.py makes the
+    35b folders from them.
+  - no_text_records.csv: the records left out for having no text. Read
+    by build_filter2_union.py (D7c).
+Rules:
+  1. The full run: every record with to_filter2 true, less those with
+     reuse_lunaris true; the test run: the 200 label set records.
+  2. Prompt v6 in its v6_dataone variant; run.json records the variant
+     and its instructions fingerprint. Model qwen3.5:4b, label
+     qwen3.5:4b-fir.
+  3. Title, keywords and abstract: HTML entities decoded once, then the
+     Lunaris clean_html; nothing else is changed.
+  4. A record with no title, abstract or keywords after cleaning is not
+     sent, and is listed in no_text_records.csv.
+  5. Batches of 3,000 records, in the harvest file's order.
+  6. Every batch is read back: counts, unique ids, positions and every
+     prompt rebuilt to its fingerprint.
+  7. An existing run folder is only written over with --replace, and
+     only if it has never been run.
+  8. Fixed counts written into the code: 248,983 records selected for
+     the full run and 200 for the test run; it stops if the count
+     differs. The harvest folder and the run name
+     dataone_harvest_2026_11_18 and the label set folder
+     dataone_label_set_2026-11-19 are written into the code too: a new
+     harvest needs these changed.
+Details: below.
 
 Write the DataONE records for filter 2 as cluster run folders, in exactly
 the format the Lunaris filter 2 runs used, so the same Fir job scripts

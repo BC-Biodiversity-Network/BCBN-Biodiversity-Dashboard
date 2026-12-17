@@ -2,9 +2,10 @@
 What it does: Statistics only: looks for a group of the place lookup's
   drawn names in which none of Claude's draft readings was wrong or
   unsure.
-When to run: Not part of the update: a statistics-only look at the place
-  lookup trial (2026-11-03); kept for the record. Nothing it writes is
-  read by the site.
+When to run: Not part of the update: a statistics-only look at the place lookup
+  trial, tried from 2026-11-03, stopped when it failed its checks, and not used
+  on the site (main README: "The place lookup (tried, not used)"); kept for the
+  record.
 Where it runs: the Mac.
 Input:
   - --stage3: hand_check.csv and names.csv. Written by

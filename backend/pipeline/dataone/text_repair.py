@@ -1,5 +1,19 @@
 """
-text_repair.py
+What it does: Repairs broken accents in DataONE text (UTF-8 bytes read
+  as Latin-1, such as "Ã©" for "é"), for the Datasets page.
+When to run: Never run on its own; used by markup_clean.py (D9).
+Where it runs: either.
+Input: none (the text comes from the caller).
+Output: none; it returns the repaired text, and whether it could be
+  fully fixed.
+Rules:
+  1. A broken run is 2 to 4 characters that, turned back into bytes,
+     make one valid UTF-8 character of two or more bytes; only those
+     runs are changed.
+  2. Up to 3 rounds.
+  3. A value still holding a broken run, a control character U+0080 to
+     U+009F or U+FFFD "could not be fixed".
+Details: below.
 
 Repairs the broken accents in DataONE text, for the Datasets page.
 

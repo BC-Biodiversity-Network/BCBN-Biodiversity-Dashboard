@@ -1,14 +1,38 @@
 """
-filter2_common.py
+What it does: Holds what the DataONE filter 2 scripts share: reading a
+  merged CSV with decide()'s verdict, the letter of the rule that
+  answered, finding a run folder's merged CSV, the test run folders, and
+  the id pattern that pairs PANGAEA copies.
+When to run: Never run on its own; used by build_filter2_union.py
+  (D7c) and the exploration/dataone/ scripts score_filter2_test.py,
+  check_duplicates.py, check_filter2_repeat.py and
+  check_filter3_final.py.
+Where it runs: the Mac.
+Input: the merged CSVs and run.json files its callers name. Written by
+  merge_results.py (L3c).
+Output: none; it returns tables to its callers.
+Rules:
+  1. decide() is imported from exploration/llm/score_trial.py, never
+     copied.
+  2. rule_of gives the rule a to i in decide()'s order; it stops if it
+     ever disagrees with decide().
+  3. Rows with a model_error are left out; it stops if
+     concerns_living_things holds anything but True or False.
+  4. A run folder must hold exactly one merged CSV named as
+     merge_results.py names it.
+  5. The test run folders fir_dataone_test200 (and its 35b twin) are
+     written into the code: a new test run needs this changed.
+Details: below.
 
 What the DataONE filter 2 scripts share: reading a merged trial CSV with
 decide()'s verdict, the letter of the decide() rule that answered, finding
 a run folder's merged CSV, the test run folders, and the id pattern used to
 pair PANGAEA copies.
 
-Used by pipeline/dataone/build_filter2_union.py and prepare_cut_rerun.py,
-and by the exploration scripts exploration/dataone/score_filter2_test.py
-and check_duplicates.py, which imported these from each other before.
+Used by pipeline/dataone/build_filter2_union.py, and by the exploration
+scripts exploration/dataone/score_filter2_test.py and check_duplicates.py,
+which imported these from each other before, check_filter2_repeat.py and
+check_filter3_final.py.
 
 decide() itself is not here. It stays in exploration/llm/score_trial.py,
 the one place the biodiversity rule is written, and is imported from there

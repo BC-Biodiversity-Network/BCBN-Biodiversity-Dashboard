@@ -1,5 +1,62 @@
 """
-build_filter2_union.py
+What it does: Builds DataONE filter 2's keep set from the two models'
+  full runs (a record is kept if either model's answer gives yes), the
+  records that reuse Lunaris, and the hand decisions.
+When to run: With a new DataONE harvest, step D7c (how often is not
+  decided yet), once both D7b runs are merged (L3c) and copied back.
+Where it runs: the Mac.
+Input:
+  - data/dataone/filter2_runs/fir_dataone_harvest_2026_11_18/ and
+    ..._qwen3.6-35b-a3b_nofa/: the full runs, each with run.json,
+    inputs/, results/, its merged CSV and .about.json. Written on Fir by
+    the L3b scripts and merge_results.py (L3c), copied back.
+  - the cut reruns fir_dataone_cut_rerun_2026_11_23 (and its 35b twin),
+    if there. Made by prepare_cut_rerun.py, run and merged on Fir.
+  - fir_dataone_test200 (and its 35b twin): the test runs, for the
+    run-to-run report; required. Made the same way from
+    prepare_filter2_input.py's test folder.
+  - dataone_groups.parquet, dataone_multibox_groups.parquet,
+    dataone_lunaris_match.parquet and
+    dataone_full_harvest_versions.parquet in
+    data/dataone/harvest_2026_11_18/. Written by D5, D4, D6 and D2.
+  - data/dataone/filter2_input/no_text_records.csv. Written by
+    prepare_filter2_input.py (D7a).
+  - filter2_hand_decisions.csv next to this script (--hand). Hand-kept,
+    in git.
+  - The Lunaris harvest (harvest_2026_10_20), for the titles in the
+    low-similarity list. Written by lunaris_harvest_only.py (L1).
+Output: in data/dataone/filter2_results/ (stops if a file is there,
+  unless --replace).
+  - filter2_union.parquet: one row per record. Read by
+    build_filter3_rules.py (D8a), build_filter3_final.py (D8d),
+    export_dataone_datasets.py (D9), prepare_cut_rerun.py and
+    build_bc_label_set.py.
+  - failed_both.csv and lunaris_low_similarity_check.csv: for a person
+    to read.
+Rules:
+  1. A record is kept if decide() (exploration/llm/score_trial.py) says
+     yes to either model's answer (keep_source both, 4b_only, 35b_only,
+     neither); a record failed in one model takes the other's answer;
+     failed in both: keep_union is empty and it is listed.
+  2. A record that reuses Lunaris takes the Lunaris filter 2 decision.
+  3. Hand decisions come last: yes keeps, no leaves out, whatever the
+     models said; stops if one names a record not in the union.
+  4. An answer whose input tokens are exactly half the context plus 2
+     was cut by Ollama and counts as failed (prompt_cut); a rerun answer
+     replaces it.
+  5. Stops unless each run.json names its model (qwen3.5:4b,
+     qwen3.6:35b-a3b), variant v6_dataone and its fingerprint; the 35b
+     run's flash attention was off; the CSVs hold exactly the run's
+     records; all answers come from one model digest; the full runs used
+     a 16,384-token context only.
+  6. Fixed counts written into the code, each stopping the run if it
+     differs: 248,306 records per full run, 260 cut prompts, 25,089
+     records reusing Lunaris, 677 with no text, 274,072 going to filter
+     2. The run folders fir_dataone_harvest_2026_11_18,
+     fir_dataone_cut_rerun_2026_11_23 and fir_dataone_test200 and the
+     harvest folder harvest_2026_11_18 are written into the code too: a
+     new harvest needs all of these changed.
+Details: below.
 
 Filter 2's keep set for DataONE, built the way Lunaris's was: a record is
 kept if either model's facts give "yes" under score_trial.decide()
@@ -23,6 +80,12 @@ Inputs (backend/, all git-ignored):
       the reruns of the cut prompts with a larger context (made by
       prepare_cut_rerun.py), once merged and copied back; optional
   pipeline/dataone/filter2_hand_decisions.csv  the hand decisions (in git)
+  data/dataone/filter2_runs/fir_dataone_test200/ and
+  data/dataone/filter2_runs/fir_dataone_test200_qwen3.6-35b-a3b_nofa/
+      the test runs of the 200 label set records (filter2_common
+      TEST_RUNS), for the run-to-run report; required
+  exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet
+      the Lunaris titles, for lunaris_low_similarity_check.csv
 
 Checks before anything is written (the script stops if one fails):
   - each run folder's run.json names the expected model, prompt variant

@@ -1,5 +1,32 @@
 """
-mark_versions.py
+What it does: Marks the old versions in a DataONE harvest, adding three
+  columns; nothing is deleted or changed.
+When to run: With a new DataONE harvest, step D2 (how often is not
+  decided yet).
+Where it runs: the Mac.
+Input:
+  - dataone_full_harvest.parquet in --harvest (default
+    data/dataone/harvest_2026_11_18). Written by harvest_dataone.py
+    (D1).
+Output:
+  - dataone_full_harvest_versions.parquet next to it: every row and
+    column, plus version_status, old_reason and newer_id. Read by
+    fetch_multibox_documents.py (D3), classify_multibox_records.py (D4)
+    and, through it, by almost every later DataONE step (D5 to D9) and
+    by build_api_datasets.py.
+Rules:
+  1. Rule a: a record named in another record's obsoletes is old.
+  2. Rule b: among the records sharing a seriesId, the one with the
+     latest dateUploaded (then latest dateModified, then greatest id)
+     among those rule a did not mark is kept; the others are old. Only
+     when rule a marked every member is the keeper chosen among all.
+  3. Dates are compared as times, not as text.
+  4. Stops if git does not ignore the output, if it exists (unless
+     --replace), if the harvest holds an id twice, or if an id holds
+     " | ".
+  5. Reads harvest_2026_11_18 by default (--harvest), written into the
+     code: a new harvest needs this changed or given.
+Details: below.
 
 Mark the old versions in a DataONE harvest (harvest_dataone.py). Nothing is
 deleted and no original column is changed: the output holds every row and

@@ -1,5 +1,29 @@
 """
-dataone_node_list.py
+What it does: Saves DataONE's official list of member repositories (one
+  request) and compares it with the names the Datasets page shows.
+When to run: Not part of the update: a check from 2026-11-30 (the one
+  allowed request was made then); kept for the record. --update-names
+  rewrites dataone_repository_names.csv, which export_dataone_datasets.py
+  (D9) reads.
+Where it runs: the Mac (only --fetch asks DataONE).
+Input:
+  - --fetch: https://cn.dataone.org/cn/v2/node, one request.
+  - data/dataone/node_list/node_list_2026-11-30.xml, the saved answer.
+  - dataone_repository_names.csv next to this script. Hand-kept, in git.
+  - data/dataone/export/dataone_datasets.parquet. Written by
+    export_dataone_datasets.py (D9).
+Output:
+  - --fetch: node_list_2026-11-30.xml and its _request.json.
+  - --update-names: dataone_repository_names.csv, written over.
+  - Otherwise nothing; it prints the comparison.
+Rules:
+  1. --fetch sends exactly one request, no retry; anything but 200
+     stops it; it stops before asking if the file is already there or
+     git would not ignore it.
+  2. Without --fetch it never uses the network.
+  3. The date 2026-11-30 is written into the code (the saved file's
+     name): a new list needs this changed.
+Details: below.
 
 DataONE's official list of member nodes (repositories), for checking the
 repository names the Datasets page shows ("Source: DataONE (name)", from

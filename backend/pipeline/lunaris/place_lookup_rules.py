@@ -3,10 +3,11 @@ What it does: Stage 1 of the place lookup trial: for every place name
   pass 1 found in a shown dataset, decides by rules whether one GeoNames
   place is drawn, none is, or the model must decide, and writes the
   candidate lists the model will see.
-When to run: Not part of the update: stage 1 of the place lookup trial
-  planned 2026-11-03; kept for the record. Nothing it writes is read by
-  the site. Its in_map_scope and is_large are used by
-  record_text_coordinates.py and place_drawing_rules.py.
+When to run: Not part of the update: stage 1 of the place lookup trial, tried
+  from 2026-11-03, stopped when it failed its checks, and not used on the site
+  (main README: "The place lookup (tried, not used)"); kept for the record. Its
+  in_map_scope and is_large are used by record_text_coordinates.py and
+  place_drawing_rules.py.
 Where it runs: the Mac.
 Input:
   - --datasets: data/lunaris_export/lunaris_datasets.parquet (its

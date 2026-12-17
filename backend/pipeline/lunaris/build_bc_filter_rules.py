@@ -18,7 +18,12 @@ Output:
     per record. Read by geo_filter_prepare.py (L6a),
     build_filter3_final.py (L7), compare_filter2_35b.py (L8a),
     build_label_sample.py and geo_pass1_trial.py, which all read
-    rules_2026_10_v2.csv by default.
+    rules_2026_10_v2.csv by default. rules_2026_10_v2.csv came from
+    running this step again on 2026-10-22 (project notes), after the
+    rule "box covers BC" was limited to boxes near BC's bounding
+    rectangle (BC_RECTANGLE_MARGIN = 1.0 in bc_filter_rules.py): bc
+    1,496, not_bc 4,513, needs_llm 12,431. geo_pass1_trial.py reads
+    the earlier rules_2026_10.csv.
 Rules:
   1. A record is kept as biodiversity data if decide() (from
      exploration/llm/score_trial.py) says yes to its filter 2 answer.

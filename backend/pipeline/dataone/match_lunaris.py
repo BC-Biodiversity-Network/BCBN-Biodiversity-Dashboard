@@ -1,5 +1,39 @@
 """
-match_lunaris.py
+What it does: Matches every DataONE record that goes to filter 2 against
+  the Lunaris harvest, so a record that is the same dataset can reuse
+  the Lunaris filter 2 decision.
+When to run: With a new DataONE harvest, step D6 (how often is not
+  decided yet), after D5; and again after a new Lunaris harvest (L8c).
+Where it runs: the Mac.
+Input:
+  - dataone_groups.parquet and dataone_full_harvest_versions.parquet in
+    data/dataone/harvest_2026_11_18/. Written by build_dataone_groups.py
+    (D5) and mark_versions.py (D2).
+  - exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet.
+    Written by lunaris_harvest_only.py (L1).
+  - data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv.
+    Written by build_filter3_union.py (L8c).
+Output:
+  - dataone_lunaris_match.parquet in the harvest folder. Read by
+    prepare_filter2_input.py (D7a), build_filter2_union.py (D7c),
+    build_filter3_rules.py (D8a), build_filter3_final.py (D8d),
+    export_dataone_datasets.py (D9) and build_label_set.py.
+Rules:
+  1. Matches by DOI (in id or seriesId), then UUID (id, seriesId or
+     webUrl), then the same normalised title of at least 25 characters;
+     every match is kept; match_type is the first that found one.
+  2. A Lunaris record has filter 2 "yes" when it is in the Lunaris
+     union table, else "no".
+  3. reuse_lunaris is true only for a DOI or UUID match whose title
+     similarity is 0.9 or more; a title match never reuses Lunaris.
+  4. Stops if the groups and versions files do not match, or the
+     Lunaris table names a record the Lunaris harvest lacks.
+  5. Stops if the output exists (unless --replace) or git does not
+     ignore it.
+  6. Reads the Lunaris harvest_2026_10_20 and filter3_final_union,
+     written into the code: a new harvest (of either) needs this
+     changed.
+Details: below.
 
 Match the DataONE records that go to filter 2 against the Lunaris harvest,
 so the Lunaris results can be reused instead of running the LLM again on

@@ -46,9 +46,10 @@
 # What it does: The Slurm job for one part of the place lookup trial's
 #   model step: copies what it runs to the node, starts Ollama and runs
 #   place_pick_run.py.
-# When to run: Not part of the update: stage 2 of the place lookup trial
-#   planned 2026-11-03; kept for the record. Submitted by
-#   fir/place_pick_submit.sh.
+# When to run: Not part of the update: stage 2 of the place lookup trial, tried
+#   from 2026-11-03, stopped when it failed its checks, and not used on the
+#   site (main README: "The place lookup (tried, not used)"); kept for the
+#   record. Submitted by fir/place_pick_submit.sh.
 # Where it runs: Fir (GPU job).
 # Input:
 #   - INPUT_DIR: the input folder. Written by place_pick_prepare.py.

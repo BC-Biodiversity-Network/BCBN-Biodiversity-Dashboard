@@ -1,5 +1,21 @@
 """
-source_links.py
+What it does: Picks which link the Datasets page gives a DataONE record:
+  its DOI, a page at the original source, or its DataONE page.
+When to run: Never run on its own; used by export_dataone_datasets.py
+  (D9), pipeline/build_api_datasets.py and
+  exploration/dataone/check_source_links.py.
+Where it runs: either.
+Input: none (the record's id, seriesId and webUrl come from the caller).
+Output: none; it returns the link and its link_type.
+Rules:
+  1. A DOI in the id or seriesId: https://doi.org/<DOI> ("doi").
+  2. A tDAR id that writes its DOI with ":": that DOI ("doi"), for the
+     link only.
+  3. Else a landing page on the repository's own site, then any other
+     landing page ("url"), from webUrl, then seriesId, then id.
+  4. Else the record's DataONE page ("dataone_page"); a file download,
+     metadata document or data service is never a "url" link.
+Details: below.
 
 Which link the Datasets page gives a DataONE record (Lucia's rules of
 2026-11-30, from the read-only check exploration/dataone/check_source_links.py,

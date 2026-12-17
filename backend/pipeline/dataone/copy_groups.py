@@ -1,5 +1,23 @@
 """
-copy_groups.py
+What it does: Finds which DataONE records are copies of one dataset, and
+  which copy the Datasets page shows.
+When to run: Never run on its own; used by export_dataone_datasets.py
+  (D9) and pipeline/build_api_datasets.py.
+Where it runs: the Mac.
+Input: none (the records come from the caller).
+Output: none; it returns the groups.
+Rules:
+  1. Same DOI (in the id or seriesId) puts two records in one group.
+  2. Same title and same abstract (lower case, spaces squashed), both
+     not empty, also do; but when the text is weak (an abstract of 10
+     words or fewer, or a title of 3 words or fewer, 25 characters or
+     fewer, or with no space) only if the authors are the same or they
+     share a source id.
+  3. Groups joined by either rule are merged.
+  4. The shown record: one with a DOI first; then the newest (for LTER
+     the highest revision number, otherwise the latest dateUploaded);
+     then the lowest id.
+Details: below.
 
 Copy groups inside DataONE, for the export (export_dataone_datasets.py):
 which DataONE records are copies of one dataset, and which copy the

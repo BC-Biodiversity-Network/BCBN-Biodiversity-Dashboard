@@ -1,5 +1,68 @@
 """
-export_dataone_datasets.py
+What it does: Writes the table of DataONE datasets the site shows, in
+  the form of the Lunaris table, with copy groups, and a second table
+  of the DataONE records that are copies of a Lunaris dataset.
+When to run: With a new DataONE harvest, step D9 (how often is not
+  decided yet), after D8d and after the Lunaris export (L9). Then, every
+  month, the DataONE link step D10: it must follow every GBIF update,
+  because the species it links to come from species_card_gbif.parquet.
+  DataONE has no link script of its own; D10 runs the Lunaris L11a and
+  L11c scripts on this table (from backend/):
+    ../.venv/bin/python pipeline/lunaris/match_dataset_species.py
+      --datasets data/dataone/export/dataone_datasets.parquet
+      --out data/dataone/export/dataone_dataset_species_matches.parquet
+      --report-dir <a folder without sample30.csv>
+    ../.venv/bin/python pipeline/lunaris/export_dataset_species_links.py
+      --matches data/dataone/export/dataone_dataset_species_matches.parquet
+      --datasets data/dataone/export/dataone_datasets.parquet
+      --out data/dataone/export/dataone_dataset_species_links.parquet
+  (each command on one line; from the top of
+  exploration/dataone/report_dataone_species_links.py).
+Where it runs: the Mac.
+Input:
+  - data/dataone/filter3/filter3_final.parquet. Written by
+    build_filter3_final.py (D8d).
+  - data/dataone/filter2_results/filter2_union.parquet and the filter 2
+    run folders' merged CSVs (with the cut reruns), for the organisms.
+    Written by build_filter2_union.py (D7c) and merge_results.py (L3c).
+  - filter2_hand_decisions.csv and dataone_repository_names.csv next to
+    this script. Hand-kept, in git.
+  - In data/dataone/harvest_2026_11_18/: the versions file (D2),
+    dataone_lunaris_match.parquet (D6), dataone_multibox_groups.parquet
+    (D4), originals_boxes.parquet and originals/ (D3).
+  - pass1/ of data/dataone/filter3_runs/
+    dataone_needs_llm_qwen3.6-35b-a3b_nofa (D8c), for the place names.
+  - data/lunaris_export/lunaris_datasets.parquet. Written by
+    export_lunaris_datasets.py (L9).
+  - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt).
+Output: in data/dataone/export/ (stops if a file exists, unless
+  --replace).
+  - dataone_datasets.parquet: one row per shown DataONE dataset. Read by
+    the D10 link step, pipeline/build_api_datasets.py and
+    dataone_node_list.py.
+  - dataone_lunaris_copies.parquet: the DataONE copies of Lunaris
+    datasets. Read by pipeline/build_api_datasets.py.
+Rules:
+  1. Starts from filter 3's records in bc_data or pending; drops a
+     record with a filter 2 hand "no".
+  2. A record matched to Lunaris by DOI or UUID, or with no DOI but the
+     same title and abstract as a Lunaris copy, goes to the copies
+     table, not the shown table.
+  3. Copy groups inside DataONE (copy_groups.py): same DOI, or same
+     title and abstract with the weak-text safeguard; one row per group,
+     for the shown record.
+  4. Text is cleaned by markup_clean.py (and repaired by
+     text_repair.py); the harvested text is kept in *_harvested columns.
+  5. Links by source_links.py; licences by dataone_licences.py.
+  6. A multi-box record lists only the boxes and points that touch BC.
+  7. Stops if a record has no latest version, a file names a record or
+     repository twice, a Lunaris-route record has no DOI or UUID match,
+     a repository has no readable name, or the row count is not the
+     number of groups.
+  8. The harvest folder harvest_2026_11_18 and the run folder
+     dataone_needs_llm_qwen3.6-35b-a3b_nofa are written into the code: a
+     new harvest needs these changed.
+Details: below.
 
 Writes the DataONE datasets table for the website, with copy groups, in
 the form of the Lunaris table (backend/data/lunaris_export/lunaris_datasets.parquet,

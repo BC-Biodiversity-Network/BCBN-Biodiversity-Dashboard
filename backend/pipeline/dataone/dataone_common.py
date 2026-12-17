@@ -1,5 +1,17 @@
 """
-dataone_common.py
+What it does: Small helpers for matching DataONE records by DOI, UUID
+  and title.
+When to run: Never run on its own; used by match_lunaris.py (D6),
+  copy_groups.py (D9) and exploration/dataone/check_lunaris_match.py.
+Where it runs: either.
+Input: none.
+Output: none; it returns normalised DOIs, UUIDs, titles and title
+  similarities.
+Rules:
+  1. Titles are compared after lower case, a trailing language tag such
+     as "@en" dropped, punctuation made spaces and spaces squashed; the
+     similarity is difflib's ratio, 0 to 1.
+Details: below.
 
 Small helpers shared by the DataONE pipeline scripts, for matching records
 by DOI, UUID and title. They were first written in the third DataONE probe

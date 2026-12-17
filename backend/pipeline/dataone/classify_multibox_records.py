@@ -1,5 +1,42 @@
 """
-classify_multibox_records.py
+What it does: Puts each latest DataONE record with several boxes into a
+  group by how its boxes lie against BC, and counts the five groups of
+  all latest records again.
+When to run: With a new DataONE harvest, step D4 (how often is not
+  decided yet). Its settings (the harvest folder, the file names, BC's
+  outline, check_ignored) are also used by almost every other DataONE
+  script.
+Where it runs: the Mac.
+Input: in data/dataone/harvest_2026_11_18/.
+  - dataone_full_harvest_versions.parquet. Written by mark_versions.py
+    (D2).
+  - originals_boxes.parquet and originals/parse_log.csv. Written by
+    fetch_multibox_documents.py --parse (D3).
+  - --bc-boundary (default ~/Desktop/BCBN/Results/bc_boundary_gbif.wkt).
+    Written by pipeline/gbif/make_gbif_boundary.py.
+Output:
+  - dataone_multibox_groups.parquet in the harvest folder: one row per
+    multi-box record. Read by build_dataone_groups.py (D5),
+    build_filter2_union.py (D7c), filter3_records.py (D8) and
+    export_dataone_datasets.py (D9).
+Rules:
+  1. A box with north = south and east = west is a point; with only one
+     of them equal, a line; south and north are swapped when south is
+     greater; values beyond the usual ranges are tested as they are.
+  2. Duplicate boxes count once.
+  3. touches_bc_all_inside: a box touches BC and every box is inside.
+     touches_bc_partly: a box touches BC, not every box inside.
+     send_to_llm: no box touches BC, and a box has west > east, is
+     flagged or unusable, or the document could not be read; or a box
+     lands in BC once its longitudes change sign.
+     entirely_outside: every box usable and outside BC, also with signs
+     changed.
+  4. Stops if a box belongs to a record that is not a latest multi-box
+     record, or the output exists (unless --replace), or git does not
+     ignore it.
+  5. HARVEST = harvest_2026_11_18 is written into the code and used by
+     the other DataONE scripts: a new harvest needs this changed.
+Details: below.
 
 Put each multi-box latest DataONE record (more than one geohash_9 value)
 into a group, using every box fetch_multibox_documents.py --parse read from

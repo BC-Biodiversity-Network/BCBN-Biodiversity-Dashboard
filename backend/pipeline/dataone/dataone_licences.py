@@ -1,5 +1,28 @@
 """
-dataone_licences.py
+What it does: Works out each DataONE record's licence class from its
+  licence fields (and, for records with an original document, its
+  licence text).
+When to run: Never run on its own; used by export_dataone_datasets.py
+  (D9).
+Where it runs: the Mac.
+Input:
+  - The record's licenseName, licenseDescription and licenseUrl, from
+    the caller.
+  - originals/index.csv and the saved documents in
+    data/dataone/harvest_2026_11_18/originals/. Written by
+    fetch_multibox_documents.py (D3).
+Output: none; it returns the class and the rule that gave it.
+Rules:
+  1. Each value: placeholder; the licences it names; "similar to" a
+     licence is unsure; two different licences is unsure; one licence;
+     a CC licence with no version is unsure; not public is access
+     restricted; "public" alone is a placeholder; a link naming no
+     licence, or terms of use, is custom terms; else unsure (V1 to V11).
+  2. Each record: a real licence beats a placeholder; two different real
+     ones is a conflict; any unsure value makes it unsure; else access
+     restricted, custom terms, placeholder, none (R1 to R6).
+  3. Only a licenseDescription value sets access_restricted.
+Details: below.
 
 The licence classes of DataONE records, for the export
 (export_dataone_datasets.py).

@@ -1,5 +1,28 @@
 """
-filter3_records.py
+What it does: Builds DataONE records in the form the DataONE geography
+  prompt text reads (every box, the place fields), and counts the site
+  boilerplate that text leaves out.
+When to run: Never run on its own; used by build_filter3_rules.py (D8a),
+  prepare_filter3_input.py (D8b), export_dataone_datasets.py (D9) and
+  exploration/dataone/check_filter3_failures.py.
+Where it runs: the Mac.
+Input: in data/dataone/harvest_2026_11_18/.
+  - dataone_full_harvest_versions.parquet. Written by mark_versions.py
+    (D2).
+  - dataone_multibox_groups.parquet. Written by
+    classify_multibox_records.py (D4).
+  - originals_boxes.parquet. Written by fetch_multibox_documents.py
+    --parse (D3).
+Output: none; it returns the records to its caller.
+Rules:
+  1. A multi-box record's boxes come from its original document: only
+     boxes with all four edges numbers and no flag; the rest are counted
+     as unreadable.
+  2. Any other record has the one box of DataONE's index, or none when
+     an edge is missing or NaN.
+  3. Stops if a record is not a latest record of the versions file.
+  4. Authors and organisations are not read.
+Details: below.
 
 Build DataONE records in the form the geography prompts' DataONE record
 text reads (geo_record_text.dataone_record_text, prompt variant "dataone"

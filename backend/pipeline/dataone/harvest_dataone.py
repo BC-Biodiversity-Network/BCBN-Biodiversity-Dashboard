@@ -1,5 +1,38 @@
 """
-harvest_dataone.py
+What it does: Downloads every latest-version metadata record from
+  DataONE's public search index, page by page, and joins the pages into
+  one table.
+When to run: With a new DataONE harvest, step D1 (how often is not
+  decided yet).
+Where it runs: the Mac (it asks DataONE's search API).
+Input:
+  - DataONE's search API, https://cn.dataone.org/cn/v2/query/solr/
+    (query formatType:METADATA AND -obsoletedBy:*).
+  - progress.json and requests_log.csv in --outdir from an earlier run,
+    if any, to carry on where it stopped.
+Output: all in --outdir (required, such as
+  data/dataone/harvest_2026_11_18).
+  - pages/page_NNNNN.parquet, progress.json, requests_log.csv: the pages
+    and the record of every request. Read by this script, to resume.
+  - nan_box_values.csv: every box edge sent as the text "NaN". Read by
+    no script.
+  - dataone_full_harvest.parquet: every page joined, once complete. Read
+    by mark_versions.py (D2).
+Rules:
+  1. Stops before writing anything if git does not ignore --outdir.
+  2. 10,000 records per page, sorted by id, with cursorMark paging; at
+     least 1.05 seconds between requests; 300 seconds per page at most.
+  3. At most 200 requests per folder, counting every run
+     (--request-limit); a full harvest needs about 127.
+  4. Any answer other than 200, or a request that fails before an
+     answer, stops the run at once, with no retry.
+  5. Fields are kept exactly as DataONE sends them; a missing field is
+     null; only harvest_date is added. A box edge sent as "NaN" becomes
+     a numeric NaN and is listed; any other unexpected value stops it.
+  6. Refuses to carry on a folder made with another query, field list,
+     page size or sort; stops if a page is empty but has a new cursor.
+  7. Ids that appear twice are kept, not removed.
+Details: below.
 
 Harvest every latest-version metadata record from DataONE's public search
 index, so every later step (removing old versions, the BC sieve, the LLM

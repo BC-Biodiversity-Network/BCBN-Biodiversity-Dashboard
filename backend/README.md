@@ -2,7 +2,8 @@
 
 This is the guide to the back end: the part of the project that holds and
 serves the data the website shows. Keep it as the one guide to `backend/`;
-the only folder inside with a guide of its own is `pipeline/dataone/`.
+the only folders inside with guides of their own are `pipeline/gbif/`,
+`pipeline/bcsee/` and `pipeline/dataone/`.
 **Start here:** to find the code behind something on the site, see
 section 6. To run the back end on your own computer, see section 3. To
 change a setting, see section 4.
@@ -79,13 +80,14 @@ is never written to disk or kept between requests.
 
 Each line says what the folder builds and roughly how often it is run.
 **A full guide to the monthly update will be in `docs/monthly-update.md`
-(coming).** Until then, the main [README.md](../README.md) describes each
-step.
+(coming).** Until then, [pipeline/gbif/README.md](pipeline/gbif/README.md)
+and [pipeline/bcsee/README.md](pipeline/bcsee/README.md) describe each of
+its steps, and the main [README.md](../README.md) the other folders.
 
 | In `pipeline/` | What it builds | How often |
 |---|---|---|
-| `gbif/` | Asks GBIF for every BC record, cleans them, and builds the species map table, the species cards, the GBIF citation and the overview hexagon files. Runs on the server. | Every month, with each new GBIF download. |
-| `bcsee/` | BC's conservation statuses and English names, from the province's BC Species and Ecosystems Explorer (BCSEE), matched to GBIF's species. | Every month, as part of the monthly update, after the GBIF steps (its match to GBIF's species and the species merge depend on that month's GBIF update). |
+| `gbif/` | Asks GBIF for every BC record, cleans them, and builds the species map table, the species cards, the GBIF citation and the overview hexagon files. Runs on the server. Its own guide: [pipeline/gbif/README.md](pipeline/gbif/README.md). | Every month, with each new GBIF download. |
+| `bcsee/` | BC's conservation statuses and English names, from the province's BC Species and Ecosystems Explorer (BCSEE), matched to GBIF's species. Its own guide: [pipeline/bcsee/README.md](pipeline/bcsee/README.md). | Every month, as part of the monthly update, after the GBIF steps (its match to GBIF's species and the species merge depend on that month's GBIF update). |
 | `reserves/` | The First Nations reserve outlines and which hexagons touch them, from a Natural Resources Canada file downloaded by hand. | Rarely: when that file is updated. |
 | `lunaris/` | The Lunaris datasets: the harvest, the filters that keep BC biodiversity datasets, their links to species, and the November 2026 check of the original catalogues. | By hand; how often is not decided yet (ask Evan). Current harvest: 2026-10-20. |
 | `dataone/` | The same for DataONE's datasets. It has its own guide, [pipeline/dataone/README.md](pipeline/dataone/README.md). | By hand; how often is not decided yet (ask Evan). Current harvest: 2026-11-18. |

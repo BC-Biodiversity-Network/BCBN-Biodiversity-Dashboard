@@ -61,7 +61,7 @@ to start and lists every problem.
 | `species_hex.parquet` | 37 MB | `build_species_tables.py`, on the server in `~/bcbn/data/gbif_tables/species_merged/` |
 | `species_card_gbif.parquet` | 3.6 MB | `build_species_tables.py`, same folder |
 | `datasets.parquet` | 9.9 MB | `backend/pipeline/build_api_datasets.py`, run on the Mac: the Lunaris and DataONE datasets merged (from `data/lunaris_export/` and the DataONE export), written to `backend/data/api_build/` and copied here (see "DataONE datasets in the API") |
-| `bcsee_status_by_gbif_species.parquet` | 1.2 MB | `build_bcsee_status_display.py --key-merge` (see "BCSEE statuses on the species cards") |
+| `bcsee_status_by_gbif_species.parquet` | 1.2 MB | `build_bcsee_status_display.py --key-merge` (see [backend/pipeline/bcsee/README.md](backend/pipeline/bcsee/README.md)) |
 | `dataset_species_links.parquet` | 600 KB | `backend/pipeline/build_api_datasets.py`, same folder: the Lunaris links (`export_dataset_species_links.py`) and the DataONE ones merged; the links between datasets and species |
 | `datasets_info.json` | 1 KB | `backend/pipeline/build_api_datasets.py`, same folder: each catalogue's harvest date and dataset count |
 | `dataset_source_checks.parquet` | 110 KB | `backend/pipeline/lunaris/export_dataset_source_checks.py`; what the November 2026 source check found for each dataset (access and licences) |
@@ -235,456 +235,19 @@ history.
 
 ## The three-layer pipeline
 
-The pipeline is split by layer so the expensive step (downloading), the step
-whose rules keep changing (filtering), and the summaries built on top of it
-are independent of each other.
-
-```
-GBIF S3 snapshot -> bc_raw.parquet -> bc_clean.parquet -> bc_species_summary.csv
-                       (Layer 1)        (Layer 2)              (Layer 3)
-```
-
-**Layer 1 - `backend/pipeline/gbif/legacy/download_bc_raw.py` -> `bc_raw.parquet`**
-Downloads the raw BC slice of a GBIF snapshot to a local parquet file.
-It clips to BC's *bounding box* only - a cheap lon/lat range check that lets
-DuckDB skip most of the world using parquet row-group statistics. The box is
-deliberately a bit larger than BC (it catches corners of WA/AK/AB), no
-quality filters are applied, and all 50 columns are kept. The point is a
-wide, unfiltered local copy, so later steps never have to re-download.
-
-```
-cd backend
-python pipeline/gbif/legacy/download_bc_raw.py --snapshot 2026-08-01 --out ~/bcbn/data/bc_raw.parquet
-```
-
-**Layer 2 - `backend/pipeline/gbif/build_bc_clean.py` -> `bc_clean.parquet`**
-Turns the raw slice into the clean product the dashboard consumes. It fetches
-BC's official legal boundary (ABMS, marine-inclusive, so coastal records are
-kept) from the BC Geographic Warehouse, clips the raw data from the bounding
-box down to that *exact polygon* with `ST_Contains`, then applies Evan's
-quality filters: keep `PRESENT` only, drop fossil and living specimens,
-require a species-level ID and coordinates, and drop anything GBIF flagged
-with one of 12 coordinate-quality issues.
-
-```
-cd backend
-python pipeline/gbif/build_bc_clean.py --raw ~/bcbn/data/bc_raw.parquet --out ~/bcbn/data/bc_clean.parquet
-```
-
-**Layer 3 - `backend/pipeline/gbif/build_species_summary.py` -> `bc_species_summary.csv`**
-Groups the occurrence records by species to give a per-species BC record
-count (`n_bc`). The output columns - `kingdom, phylum, class, order, family,
-genus, species, n_bc` - match Evan's `for_lucia.csv` so the two can be
-compared row by row. Only `n_bc` can be computed here (not `n_notbc` or
-`n_total`), since the input holds BC records only. The result is a few MB,
-small enough to commit and share. It now reads `bc_occurrence.parquet` from
-`build_dwca_tables.py` (see below) instead of `bc_clean.parquet`, with the
-same output.
-
-```
-cd backend
-python pipeline/gbif/build_species_summary.py --occurrence ~/bcbn/data/dwca/bc_occurrence.parquet --out ~/bcbn/data/bc_species_summary.csv
-```
-
-Because Layers 2 and 3 read local files rather than S3, the filter rules can
-be changed and the products rebuilt cheaply, with no re-download. The
-**monthly refresh** is a re-run of Layer 1 with a new `--snapshot` date once
-GBIF publishes a new snapshot, then Layers 2 and 3.
+This old way of building the data (from GBIF's cloud snapshot, no longer used) is now in [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md), section 6.
 
 ## Building from a GBIF Darwin Core Archive download
 
-This path is replacing the three layers above. The first step,
-`request_gbif_download.py`, replaces `download_bc_raw.py`, which is kept for
-now.
-
-**`backend/pipeline/gbif/request_gbif_download.py` -> `<key>.zip`, `<key>.download.json`**
-Asks GBIF for a Darwin Core Archive download of every PRESENT record inside
-the polygon in `bc_boundary_gbif.wkt` (from `make_gbif_boundary.py`). The
-download uses the Catalogue of Life taxonomy (the same checklist as
-`match_bcsee_gbif.py`) and includes the Multimedia extension. The script saves
-the download key as soon as GBIF returns it, checks the status every
-`--poll-minutes` (default 5) until the download is ready, which can take
-hours for all of BC, and then downloads the zip. `<key>.download.json`, saved
-next to the zip, holds the key, the DOI, the record count and the request
-sent, and the Catalogue of Life release (`col_release`) GBIF tied to the
-checklist at submission. `--dry-run` only prints the request. `--key <key>` picks up an existing
-download (no new request, just wait and download), so a stopped run can
-continue. It doesn't download a zip that is already complete.
-
-Submitting needs your GBIF.org account in three environment variables, which
-the script never prints or saves: `GBIF_USER` (your username, not your
-email), `GBIF_PWD` and `GBIF_EMAIL` (where GBIF sends the "download ready"
-email). `--dry-run` and `--key` don't need them. GBIF only lets one user run
-a few downloads at once.
-
-```
-cd backend
-python pipeline/gbif/request_gbif_download.py --dry-run
-python pipeline/gbif/request_gbif_download.py --outdir ~/bcbn/data
-python pipeline/gbif/request_gbif_download.py --key <download key> --outdir ~/bcbn/data
-```
-
-**`backend/pipeline/gbif/build_dwca_tables.py` -> `bc_occurrence`, `bc_media`, `bc_datasets`, `bc_species_image`, `download_info.json`**
-Builds the dashboard's tables from a GBIF download in Darwin Core Archive
-format (the zip GBIF makes for a download request, filtered with
-`bc_boundary_gbif.wkt`), instead of from the S3 snapshot. Unlike the
-snapshot, the download carries a citable DOI, the media items and the
-metadata of every dataset.
-
-- `bc_occurrence.parquet`: one row per record. The records go through
-  `build_bc_clean.py`'s own `build_clean()`, so the filters and the exact
-  boundary clip are the same code that makes `bc_clean`. It has the 48
-  `bc_clean` columns that a download contains (all but
-  `verbatimscientificnameauthorship` and `publishingorgkey`), with the same
-  names and types, plus `references` (the link to the original record) and
-  `h3_r4` to `h3_r7`, each record's H3 cell, binned straight from the
-  coordinates at each resolution (never rolled up from a finer cell).
-  `build_species_tables.py` groups by these columns to make `species_hex`,
-  from which `build_hex_aggregates.py` makes the map's hexagon tables.
-- `bc_media.parquet`: one row per media item (images, sound, video) of a kept
-  record, numbered within the record by `media_order` in file order, with a
-  short `license_code` (`CC0_1_0`, `CC_BY_4_0`, `CC_BY_NC_4_0`, ...) parsed
-  from the license value. A license that names no version, like
-  "(cc-by-sa)", gets a code with no version (`CC_BY_SA`). One that can't be
-  read leaves `license_code` empty, and the script prints those values.
-- `bc_datasets.parquet`: one row per dataset in the archive: title,
-  citation, license and DOI from its metadata, publisher, and how many of its
-  records are in `bc_occurrence` (0 if all were filtered out).
-- `bc_species_image.parquet`: one image per species, picked only among the
-  StillImages that pass the same credit check as the API: an image URL, a
-  link to the original, a creator and a readable licence
-  (`backend/shared/image_credit.py`). Among those, the best licence wins,
-  then the most recent record. The licences, preferred in this order: CC0
-  or the Public Domain Mark, CC BY, CC BY-SA, CC BY-ND, CC BY-NC, CC
-  BY-NC-SA, CC BY-NC-ND. A CC licence must name its version: CC BY asks for
-  a link to the licence, and without a version that link would be a guess.
-  Beaty Museum images provided without a licence keep their place in the
-  ranking (rank 8), but
-  fail the check, so none is picked for now. `license_rank` and
-  `license_source` say which case applies. The selection is in
-  `build_species_image.py`, which this script calls, and which can also
-  redo it on its own from the existing tables (see below).
-- `download_info.json`: the download key, DOI, date and query. The DOI comes
-  from the GBIF download API when the archive doesn't include it.
-
-DuckDB can't read inside a zip, so the script extracts `occurrence.txt` and
-`multimedia.txt`, one at a time, to a temporary folder in `--workdir`. It
-never extracts `verbatim.txt`. Each text file is deleted as soon as it has
-been copied to parquet, and the folder is deleted at the end, even if the run
-fails. Every step streams: DuckDB spills to the temporary folder when it
-reaches `--memory-limit`, and the Python passes go a batch at a time.
-
-For a full BC download (about 43M records, `occurrence.txt` about 50 GB):
-
-- **Disk:** about 60 GB free in `--workdir`. The peak comes while
-  `occurrence.txt` (50 GB) and its parquet copy (about 4 GB) are both there.
-  Allow up to 15 GB more if DuckDB spills a lot. `--outdir` needs about 3 GB
-  for the tables.
-- **Memory:** `--memory-limit` plus about 1.5 GB for Python. With
-  `--memory-limit 8GB`, ask for a 12 GB job.
-- **Time:** from the test download scaled up, roughly an hour on DuckDB
-  0.10.3. This is a rough guess; the script prints the elapsed time at each
-  step.
-
-```
-cd backend
-python pipeline/gbif/build_dwca_tables.py --zip ~/bcbn/data/gbif_dwca/0009771-260928105237408.zip --outdir ~/bcbn/data/gbif_tables \
-    --workdir ~/bcbn/data/tmp_dwca --memory-limit 8GB --threads 8
-```
-
-The steps run in this order:
-
-```
-request_gbif_download.py -> build_dwca_tables.py
-    (-> build_species_image.py, only to pick the images again without the zip)
-    -> fetch_col_names.py (once per Catalogue of Life release)
-    -> make_species_key_merge.py
-    -> build_species_tables.py --key-merge --col-names
-    -> build_hex_aggregates.py
-```
-
-**`backend/pipeline/gbif/build_species_image.py` -> `bc_species_image.parquet`**
-Picks the species images again from the tables `build_dwca_tables.py` already
-wrote (`bc_occurrence`, `bc_media`, `bc_datasets`), with the same code, so the
-50 GB download does not have to be unpacked again. The new table is written as
-`bc_species_image.tmp.parquet` and only replaces the real one when every check
-passes: one row per species, every picked image passes the credit check, every
-species with a passing StillImage has one, and no species whose current image
-passes loses it or gets a different one. It prints how many species gained,
-lost or changed their image and, with `--key-merge`, how many species cards
-will have an image. Rerun `build_species_tables.py` afterwards so the cards
-use the new images.
-
-```
-cd backend
-python pipeline/gbif/build_species_image.py --tables ~/bcbn/data/gbif_tables \
-    --key-merge ~/bcbn/data/gbif_tables/species_key_merge.csv \
-    --memory-limit 8GB --threads 8 --temp-dir ~/tmp/duckdb_species_image
-```
-
-The key merge is applied in one place only, `build_species_tables.py`, and
-the overview map is built from its output, so every species count on the
-site (overview hexagons and species cards) is distinct specieskey after the
-merge.
-
-**`backend/pipeline/gbif/fetch_col_names.py` -> `col_names_<release>.parquet`, `col_release.json`**
-Our specieskeys are Catalogue of Life ids, because the download is made with
-the Catalogue of Life checklist. GBIF ties that checklist to one ChecklistBank
-release at a time; `request_gbif_download.py` records which one in
-`<key>.download.json` when it submits the request, and `build_dwca_tables.py`
-copies it into `download_info.json` as `col_release`. The current download
-was made before that was recorded; it used release **315557** (COL26.6 XR,
-2026-06-19), checked by finding the download's keys in that release and not
-in the ones before or after it. This script downloads that release's flat
-ColDP export from ChecklistBank (133 MB,
-`https://api.checklistbank.org/dataset/315557/export.zip?format=ColDP`), reads
-its one table straight out of the zip and keeps every name's id, status,
-rank, name, authorship and classification (about 8 million names, a 145 MB
-parquet). It is only needed again when the download uses a new release. The
-download and the parquet are not committed.
-
-```
-cd backend
-python pipeline/gbif/fetch_col_names.py --release 315557 --outdir ~/bcbn/data/col
-```
-
-**`backend/pipeline/gbif/make_species_key_merge.py` -> `species_key_merge.csv`, `species_key_not_merged.csv`**
-Some species names have two specieskeys in the Catalogue of Life. This script
-reads `duplicate_species_lookup.csv` (from
-`backend/exploration/gbif/lookup_duplicate_species_keys.py`) and decides
-which pairs are merged. A pair merges automatically only if:
-
-1. Iron rule: kingdom, phylum, class, order, family, genus and species match
-   letter for letter wherever both keys have a value. The species name must
-   always match exactly.
-2. Empty values: taking both keys together, at most one of those seven
-   levels is empty (on one side or both), and never genus or species.
-3. Both keys were found in the lookup.
-
-Authors and years are not used to decide anything; `author_match` and
-`year_match` columns record them for review. The key kept is the accepted
-one, then the one with more records, then the one that sorts first
-alphabetically. `species_key_merge.csv` keeps the status, record count and
-authorship of both keys, so a merge can be switched or undone;
-`species_key_not_merged.csv` says which rule stopped each pair and, for a
-conflict, the level and the two values.
-
-**The one exception to the iron rule** is a hand-checked row in
-`backend/pipeline/gbif/species_key_merge_manual.csv` (columns `old_key`,
-`kept_key`, `old_name`, `old_authorship`, `kept_name`, `kept_authorship`,
-`col_synonym_id`, `reason`, `checked_by`, `checked_date`). It is accepted only
-if all of these hold, checked by the script against the Catalogue of Life
-file given with `--col-names`:
-
-1. The Catalogue of Life lists the old key's exact name and exact authorship
-   as a synonym (status "synonym", not "ambiguous synonym") whose parent is
-   the kept key, and that synonym's id is `col_synonym_id`. Comparing the
-   synonym's authorship with the old key's keeps out a different species
-   that only shares the name (Lasius niger listed under Tetramorium
-   caespitum with another author). The two keys' own authorships are not
-   compared, since a plant moved to another genus gets a new combining
-   author (Rhytidiadelphus triquetrus (Hedw.) Warnst. and Hylocomiadelphus
-   triquetrus (Hedw.) Ochyra & Stebel).
-2. `reason`, `checked_by` and `checked_date` are filled in.
-3. Both keys are in the Catalogue of Life file, the kept key is accepted
-   there, and the names and authorships in the row are exactly its own.
-
-Any row that fails stops the script with every problem listed. The rules
-are listed once, in `MANUAL_ROW_RULES`, so they are easy to change.
-`build_species_tables.py` checks rule 1 again, with the same code, before it
-merges two keys whose species names differ. A manual row's record counts are
-left blank in `species_key_merge.csv`; `build_species_tables.py` prints the
-records moved. The file holds one row: Cooper's Hawk, `VP2T6` Accipiter
-cooperii (Bonaparte, 1828) into `CVW5J` Astur cooperii (Bonaparte, 1828),
-through synonym `64FV9`.
-
-```
-cd backend
-python pipeline/gbif/make_species_key_merge.py \
-    --lookup ~/bcbn/data/gbif_tables/duplicate_species_lookup.csv \
-    --col-names ~/bcbn/data/col/315557/col_names_315557.parquet
-```
-
-**`backend/pipeline/gbif/build_species_tables.py` -> `species_hex.parquet`, `species_card_gbif.parquet`**
-`species_hex` holds the records per species, year and hexagon (h3_r4 to
-h3_r7). The clean filter keeps only records with a species name, so almost
-every record has a specieskey (1 record in the October 2026 build does not;
-it is kept with specieskey NULL). `species_card_gbif` holds one
-row per species for the species card. With `--key-merge
-species_key_merge.csv`, each old key's records are counted under its kept
-key. The card's name and authorship are the Catalogue of Life's own for the
-(kept) key, from `--col-names`, never the occurrence records' names (which can
-be a subspecies, another spelling or a BOLD id); `name_source` says
-"Catalogue of Life, via GBIF" and `col_release` names the release, so the
-page can label the author. A key missing from that file is a FAIL. As a
-safety check it stops, before building anything, if a merge row's
-two keys do not have exactly one species name each in `bc_occurrence`, and
-the two names are not the same, unless the Catalogue of Life lists the old
-key's name and authorship as a synonym of the kept key (rule 1 above). The
-card's `merged_names` lists each merged key whose Catalogue of Life name is
-not the card's own, with that name and authorship (`key`, `name`,
-`authorship`), and is empty for a same-name merge. Its checks compare the totals with `bc_occurrence`, and, for
-each resolution, the per-hexagon occurrences and distinct specieskey worked
-out straight from the records with `species_hex` grouped the same way.
-
-```
-cd backend
-python pipeline/gbif/build_species_tables.py --tables ~/bcbn/data/gbif_tables \
-    --outdir ~/bcbn/data/gbif_tables/species_merged \
-    --key-merge ~/bcbn/data/gbif_tables/species_key_merge.csv \
-    --col-names ~/bcbn/data/col/315557/col_names_315557.parquet --col-release 315557 \
-    --memory-limit 8GB --threads 8 --temp-dir ~/tmp/duckdb_species
-```
-
-**`backend/pipeline/gbif/build_hex_aggregates.py` -> `bc_hex_r{4..7}.parquet`, `bc_hex_r{4..7}.csv.gz`**
-Counts the records and distinct species in each hexagon at resolutions 4 to
-7 for the overview map, by grouping `species_hex.parquet` on its `h3_r4` to
-`h3_r7` columns: `occurrences` is the sum of the records (including the rare
-record with no specieskey) and `distinct_species` is the number of distinct
-specieskey, after the merge. It computes no H3 itself, so it runs on DuckDB
-0.10.3 and needs no h3 package. The gzipped CSVs are what the map loads.
-Their columns are `h3_cell`, `occurrences` and `distinct_species`, and the
-same data always gives the same bytes. Its checks: each resolution's total
-occurrences equal the total in `species_hex`, one row per hexagon, and each
-CSV holds exactly its parquet's rows.
-
-The pipeline runs on the server, so `--frontend-dir` there is a folder
-outside the repository. The CSVs are copied by hand to the Mac, compared with
-the committed ones, copied into `frontend/public/data` and committed from the
-Mac.
-
-```
-cd backend
-python pipeline/gbif/build_hex_aggregates.py \
-    --species-hex ~/bcbn/data/gbif_tables/species_merged/species_hex.parquet \
-    --outdir ~/bcbn/data/gbif_tables/hex \
-    --frontend-dir ~/bcbn/data/gbif_tables/hex_frontend_csv
-```
-
-On the server, `~/bcbn/data/gbif_tables/hex/` already holds the bc_hex parquet
-files and the two robin test files (`bc_hex_r5_turdus_migratorius.parquet`,
-`bc_hex_r6_turdus_migratorius.parquet`) from the old version of this script.
-`bc_hex_r4.parquet` to `bc_hex_r7.parquet` there are replaced after the checks
-pass. The script no longer writes the robin files, so those two stay there
-until they are deleted by hand.
-
-**Outputs are only replaced when every check passes.** `build_species_tables.py`
-and `build_hex_aggregates.py` write each output under a temporary name in the
-same folder first (`species_hex.tmp.parquet`, `bc_hex_r5.tmp.csv.gz`, ...),
-run all their checks on those, and only then move them onto the real names.
-If a check fails, the previous files are left untouched, the temporary files
-stay for inspection, the script says which files were not replaced, and it
-exits with status 1. The checks are only printed, never written into the
-tables.
+How the GBIF steps build the data from a GBIF download is now in [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md).
 
 ## BCSEE statuses on the species cards
 
-`backend/pipeline/bcsee/build_bcsee_status_display.py` gathers every BCSEE
-entry that points to the same species key into
-`bcsee_status_by_gbif_species.parquet`, one row per species key: entries with
-a shown status (Red, Blue, Yellow, Exotic) and entries that are in BCSEE
-without one (Not Reviewed, Unknown, Accidental, No Status), so the site can
-tell "in BCSEE but no status" from "not in BCSEE". Extinct entries are left
-out, as the GBIF cleaning leaves out extinct taxa, and so is the one Other
-entry for now; the run lists them. `statuses` holds only the shown statuses
-(empty for a species without one), and every entry keeps its own BCSEE value
-as its `status`, so a Not Reviewed subspecies is never mixed up with its
-species' status. Every entry also keeps BCSEE's own `classification_level`
-(Species, Subspecies, Variety or Population), so the card can tell a separate
-BCSEE species from a subspecies. Run it with the same species key merge as
-`build_species_tables.py`, so the statuses join to the species cards:
-
-```
-cd backend
-python pipeline/bcsee/build_bcsee_status_display.py --data-dir ~/bcbn/data \
-    --key-merge ~/bcbn/data/gbif_tables/species_key_merge.csv --col-release 315557
-```
-
-The species names come from GBIF's saved answers; a name not saved yet is
-looked up with GBIF's API. `--col-release` is only needed then: before any
-lookup, the run checks that GBIF's Catalogue of Life checklist still points
-at that release (the one the rest of the data uses), and stops without
-asking or writing anything if not.
-
-With `--key-merge` (off by default), every entry matched to an old key is
-moved to its kept key, right after the hand-checked overrides, so it covers
-both. Each row and each entry keep `matched_species_keys`, the key or keys
-before the merge. Entries that end up the same are combined, keeping all
-their element_codes; entries with different statuses on one kept key are
-kept side by side, never one picked over the other, and the run prints them
-for review. With the current merge list, two shown statuses move
-(Massalongia carnosa, Yellow, from `VL5W8` to `737CH`, and Cooper's Hawk,
-Accipiter cooperii, Yellow, from `VP2T6` to `CVW5J`).
-
-**Extra keys.** GBIF matches each BCSEE entry to one species key. When the
-same species also has a second key under another name, with the records on
-it, a hand-checked row in `backend/pipeline/bcsee/bcsee_extra_keys.csv`
-(tracked in git) says that the BCSEE entry also applies to that key. The
-keys are never merged: the entry stays on its own key, and a copy is added
-on the extra key after the overrides and the key merge, with
-`also_applied_from_key` set to the key it came from (empty on every other
-entry). Columns: `element_code`, `extra_gbif_species_key`,
-`bcsee_scientific_name`, `extra_gbif_scientific_name`, `reason`,
-`checked_by`, `checked_date`. The run stops, listing every problem, if a
-code is not a shown BCSEE entry or its name does not match, the entry is not
-at species level, the extra key is the entry's own key or an old key of the
-merge, already has a BCSEE entry or is named by two rows, or GBIF's name for
-it is not the one in the row; it prints every row applied with both names.
-The list holds only its header now. Its first row, Cooper's Hawk
-(`ABNKC12040` also on `CVW5J`), was removed when the species key merge put
-`VP2T6` into `CVW5J`: the status now follows the merge, and the checks would
-refuse the old row, since the entry is already on `CVW5J`.
-
-`backend/pipeline/bcsee/bcsee_extra_key_candidates.csv` lists 104 more pairs
-found the same way (93 `strong`, 11 `medium`, column `tier`), waiting for
-review, with a `refused_by_current_checks` column for the 13 the checks
-above would refuse. Nothing reads it: a pair takes effect only once its
-first four columns are copied into `bcsee_extra_keys.csv` with a reason and
-who checked it.
-
-Every row also says where the statuses come from, for the front end to show
-next to each status: `status_source` ("BC Species and Ecosystems Explorer
-(BCSEE)"), `status_source_date` (the date the province made the BCSEE export,
-2026-05-05 now) and `status_pulled_on` (the date `pull_bcsee.py` downloaded
-it, 2026-09-26 now).
-
-**Licence.** The BCSEE export that `pull_bcsee.py` downloads
-(`SummaryExportAll.xlsx`) is under the Open Government Licence – British
-Columbia (version 2.0). Evidence, checked 2026-10-15: BCSEE's export page,
-https://a100.gov.bc.ca/pub/eswp/jsp/export.jsp, links "Summary Export All"
-and says "Note: The data contained in the Results Export in BCSEE are
-provided under the Open Government License – BC"; the file's own Metadata
-sheet says "Open Government License– BC" ("Generated May 5 2026"). The BC
-Data Catalogue record "BC Species and Ecosystems Explorer" is marked "Access
-Only", which appears to be about the BCSEE application rather than the
-exported data. As the licence asks, the site shows its attribution statement,
-"Contains information licensed under the Open Government Licence – British
-Columbia.", linked to the licence
-(https://www2.gov.bc.ca/gov/content/data/policy-standards/data-policies/open-data/open-government-licence-bc),
-in the page footer and in the Sources section of every species card.
-
-The BCSEE match and the merge list must use the same Catalogue of Life
-release. Both use 315557 now, but nothing records which release the match
-used, so this is not checked yet: rerun `match_bcsee_gbif.py` and
-`make_species_key_merge.py` together whenever the GBIF download moves to a
-new release.
+How the BCSEE statuses on the species cards are built is now in [backend/pipeline/bcsee/README.md](backend/pipeline/bcsee/README.md).
 
 ## Validation
 
-The clean product holds **38,739,753 records** and **38,218 distinct
-species**. The record count matches the earlier direct-from-S3 count in
-`backend/exploration/gbif_bc_filtered.py`, so the two-step raw-then-clean path gives
-the same answer as filtering in one pass.
-
-Compared species by species against Evan's `for_lucia.csv` (36,156 species):
-about half of the shared species match exactly, and roughly 70% are within
-10%. The main known difference is that this pipeline does **not yet apply
-Evan's `countrycode` filter**, which makes our counts run slightly higher.
-
-These figures predate a fix to the coordinate-issue filter in October 2026.
-GBIF stores a record with no issue flags at all as `issue = NULL`, and the
-old filter dropped those records (60,385 rows in `bc_raw`). The filter now
-keeps them, so a rebuilt clean product will hold somewhat more records.
+The checks of the old snapshot-based data are now in [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md), section 6 ("Validation of the old way").
 
 ## Layout
 
@@ -696,9 +259,9 @@ running them from anywhere else quietly writes to the wrong place.
 | Folder | Contents |
 | --- | --- |
 | `backend/pipeline/` | The production pipeline, one folder per data source (below). These are what runs to produce the dashboard's data. Run them from `backend/`, e.g. `python pipeline/gbif/build_dwca_tables.py`. A script that needs another folder's code adds that folder to its import path itself. |
-| `backend/pipeline/gbif/` | GBIF occurrence data. `request_gbif_download.py` requests a GBIF Darwin Core Archive download inside `bc_boundary_gbif.wkt` and downloads the zip. `build_dwca_tables.py` builds the occurrence, media, dataset and species image tables from that download, using the filter in `build_bc_clean.py` (described above); the species image is picked by `build_species_image.py`, which it calls and which can also run on its own from those tables. `make_species_key_merge.py` decides which duplicate species keys to merge, `build_species_tables.py` builds `species_hex` and the species cards with that merge applied, and `build_hex_aggregates.py` builds the map's hexagon tables from `species_hex`. `build_species_summary.py` (Layer 3) builds the species summary from `bc_occurrence.parquet`. `build_bc_clean.py` (Layer 2) still holds the filter and the boundary code that `build_dwca_tables.py` and `make_gbif_boundary.py` import. `make_gbif_boundary.py` writes BC's boundary as `bc_boundary_gbif.wkt`, a small polygon (266 points) to paste into a GBIF download filter: it takes the same ABMS boundary as `build_bc_clean.py`, pushes it out 2 km and simplifies it, so it still covers all of BC (about 1.2% extra area along the edges, which `build_bc_clean.py` clips away), and writes the points counter-clockwise. `request_gbif_download.py` imports its checklist key from `../bcsee/match_bcsee_gbif.py`. |
+| `backend/pipeline/gbif/` | GBIF occurrence data. `request_gbif_download.py` requests a GBIF Darwin Core Archive download inside `bc_boundary_gbif.wkt` and downloads the zip. `build_dwca_tables.py` builds the occurrence, media, dataset and species image tables from that download, using the filter in `build_bc_clean.py` (see [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md)); the species image is picked by `build_species_image.py`, which it calls and which can also run on its own from those tables. `make_species_key_merge.py` decides which duplicate species keys to merge, `build_species_tables.py` builds `species_hex` and the species cards with that merge applied, and `build_hex_aggregates.py` builds the map's hexagon tables from `species_hex`. `build_species_summary.py` (Layer 3) builds the species summary from `bc_occurrence.parquet`. `build_bc_clean.py` (Layer 2) still holds the filter and the boundary code that `build_dwca_tables.py` and `make_gbif_boundary.py` import. `make_gbif_boundary.py` writes BC's boundary as `bc_boundary_gbif.wkt`, a small polygon (266 points) to paste into a GBIF download filter: it takes the same ABMS boundary as `build_bc_clean.py`, pushes it out 2 km and simplifies it, so it still covers all of BC (about 1.2% extra area along the edges, which `build_bc_clean.py` clips away), and writes the points counter-clockwise. `request_gbif_download.py` imports its checklist key from `../bcsee/match_bcsee_gbif.py`. |
 | `backend/pipeline/gbif/legacy/` | `download_bc_raw.py` (Layer 1), which copied BC's bounding box out of GBIF's S3 snapshot. Replaced by `request_gbif_download.py` and no longer used; kept until the Darwin Core Archive path has fully replaced it. |
-| `backend/pipeline/bcsee/` | The BC Species and Ecosystems Explorer (BCSEE). `pull_bcsee.py` downloads the province's "Summary Export All" copy of the BCSEE list and writes `bcsee_status.parquet`, the current conservation status of every species and ecological community; `match_bcsee_gbif.py` matches every BCSEE species name to its GBIF species key using GBIF's name matching service and writes `bcsee_gbif_match.parquet`. It needs `bcsee_status.parquet` from `pull_bcsee.py` first, and its rows should be joined to GBIF observations only where `join_ok` is true; `build_bcsee_status_display.py` gathers every BCSEE entry that points to the same GBIF species (with a Red, Blue, Yellow or Exotic status, or in BCSEE without one) into `bcsee_status_by_gbif_species.parquet` (plus a CSV copy), one row per GBIF species with a list of status entries for the front end. It needs `bcsee_gbif_match.parquet` from `match_bcsee_gbif.py` first, applies the hand-checked keys in `bcsee_gbif_overrides.csv` if that file exists, adds the BCSEE entries listed in `bcsee_extra_keys.csv` (next to the script) to their extra keys, and with `--key-merge` moves statuses from merged-away species keys to the kept key (see "BCSEE statuses on the species cards" below); `build_bcsee_history.py` turns BCSEE's yearly archives on the BC Data Catalogue into `bcsee_history.parquet`, one row per species or community per year from 2011. |
+| `backend/pipeline/bcsee/` | The BC Species and Ecosystems Explorer (BCSEE). `pull_bcsee.py` downloads the province's "Summary Export All" copy of the BCSEE list and writes `bcsee_status.parquet`, the current conservation status of every species and ecological community; `match_bcsee_gbif.py` matches every BCSEE species name to its GBIF species key using GBIF's name matching service and writes `bcsee_gbif_match.parquet`. It needs `bcsee_status.parquet` from `pull_bcsee.py` first, and its rows should be joined to GBIF observations only where `join_ok` is true; `build_bcsee_status_display.py` gathers every BCSEE entry that points to the same GBIF species (with a Red, Blue, Yellow or Exotic status, or in BCSEE without one) into `bcsee_status_by_gbif_species.parquet` (plus a CSV copy), one row per GBIF species with a list of status entries for the front end. It needs `bcsee_gbif_match.parquet` from `match_bcsee_gbif.py` first, applies the hand-checked keys in `bcsee_gbif_overrides.csv` if that file exists, adds the BCSEE entries listed in `bcsee_extra_keys.csv` (next to the script) to their extra keys, and with `--key-merge` moves statuses from merged-away species keys to the kept key (see [backend/pipeline/bcsee/README.md](backend/pipeline/bcsee/README.md)); `build_bcsee_history.py` turns BCSEE's yearly archives on the BC Data Catalogue into `bcsee_history.parquet`, one row per species or community per year from 2011. |
 | `backend/pipeline/lunaris/` | Lunaris dataset metadata. `lunaris_harvest_only.py` harvests dataset metadata over OAI-PMH, `lunaris_keywords.py` is the finalized biodiversity keyword filter, `build_lunaris_candidates.py` applies it to the harvest, and `build_lunaris_taxa.py` adds the taxon columns (both described below). |
 | `backend/api/` | The species search API the front end calls (see "Running the species API" below). `settings.py` reads the data folder and the (not yet implemented) sensitive-species setting from environment variables, `db.py` checks and opens the data files with DuckDB, `species.py` builds the species card, `search.py` runs species search (`rank_search.py` the ranks), `hexes.py` builds the species map, `overview.py` the overview map, `cells.py` a hexagon's species, `ranks.py` the rank card and map, `species_list.py` the filters, order and pages of those species lists, `sensitive.py` says which species they hide, `datasets.py` lists and shows the Lunaris datasets, `area.py` runs the area search (the species in the hexagons under a box), `reserves.py` serves the reserve outlines and names the reserves chosen hexagons touch, `export.py` makes the CSV downloads of the Datasets list and the species lists (an area's included), `gbif_links.py` builds the hexagon's GBIF search link exactly as `frontend/src/gbifLinks.js` does, `images.py` decides whether an image can be shown with full credit, and `main.py` is the FastAPI app. |
 | `backend/shared/` | Code used by both the API and the pipeline. `image_credit.py` is the one definition of when a species image can be shown (image URL, link to the original, creator, readable licence), in Python for the API and as SQL for `build_species_image.py`. |
@@ -923,21 +486,7 @@ gitignored, because it is regenerable at no cost.
 
 ## Running environment
 
-The pipeline runs on the **ZCU cluster**. DuckDB is pinned there to **0.10.3**
-for glibc compatibility, and the scripts are written to that version's limits:
-no named (`$name`) parameters, and the BC boundary is stored as WKT text
-rather than a `GEOMETRY` column, because 0.10.3 reads a `GEOMETRY` written to
-parquet back as an unusable BLOB. Keep new code inside those constraints, or
-the cluster run will fail even though it works locally.
-
-DuckDB's h3 extension only exists from DuckDB 1.0 on, so
-`build_dwca_tables.py` computes H3 cells with the `h3` Python package
-instead. It wraps the same H3 library, and the cells came out identical on
-the test download. `build_species_tables.py` and `build_hex_aggregates.py`
-only group by those stored cells, so they need neither the extension nor the
-package.
-
-Python dependencies: `duckdb`, `geopandas`, `shapely`, `requests`, `pandas`, `openpyxl`, `pyarrow`, `h3`.
+The server (mank03), its DuckDB version and the Python packages the pipeline needs are now in [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md), section 5.
 
 ## Running the species API
 
@@ -1079,7 +628,7 @@ hexagon). Measured on the Mac, through HTTP with gzip, best of three:
 | 6 | 0.16 s, 110 KB | 0.08 s, 33 KB | 0.13 s, 77 KB |
 | 7 | 0.36 s, 351 KB | 0.10 s, 63 KB | 0.24 s, 211 KB |
 
-The same SQL on DuckDB 0.10.3 (the cluster's version) gives the same answers
+The same SQL on DuckDB 0.10.3 (the version on the server, mank03) gives the same answers
 in 0.08 to 0.27 s once the file has been read once. So no precomputed table is
 needed. The page still uses the shipped files for all years and calls this
 endpoint only when a year range is set (see "Running the front end").
@@ -2867,7 +2416,7 @@ that tiles still draw.
 
 **Data lives outside git.** The parquet products are tens of millions of rows
 and are regenerated by the pipeline, so `data/` and `*.parquet` are
-gitignored. On the cluster they live under `~/bcbn/data/`. Never commit them.
+gitignored. On the server (mank03) they live under `~/bcbn/data/`. Never commit them.
 The Layer-3 species summary CSV is the exception - it's small enough to share.
 
 The Lunaris products follow the same rule: `lunaris_full_harvest.parquet`,

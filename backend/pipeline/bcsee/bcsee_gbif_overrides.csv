@@ -2,7 +2,6 @@ element_code,gbif_species_key,source,note
 NLT0000020,GZCY,provisional_duplicates_review,"Same name, author and genus. Only the higher classification differs."
 NBHEP0Q0T0,5XK7H,provisional_duplicates_review,"Same species. Author written differently (Schiffn. vs Schiffn. ex Loeske), 'ex' only adds who formally published it."
 NBHEP0Q0W0,9JYYH,provisional_duplicates_review,"Different authors for the combination (Warnst. vs Schiffn.). Same name and genus, so treated as the same species, but less certain than the others."
-IIHEMK7040,VF86D,provisional_duplicates_review,"The provisional key is filed under genus Kleidocerys even though its name is Cymus, so it looks misplaced. The accepted key is under Cymus."
 NLT0000030,33PQ2,provisional_duplicates_review,"Same species. Author spelling differs (Twaites vs Thwaites), same person."
 NLLEC0Y030,36P2F,provisional_duplicates_review,"Same name, author and genus. Only the higher classification differs."
 NFPOL03010,6JWYZ,provisional_duplicates_review,"Same species. Author written differently (Curtis: Fr. vs Curtis), the ': Fr.' only marks that Fries sanctioned the name."

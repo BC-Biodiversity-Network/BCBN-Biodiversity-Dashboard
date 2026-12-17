@@ -378,8 +378,7 @@ left blank in `species_key_merge.csv`; step 6 prints the records moved.
   answer only from that same release. A key not in that release gets "not
   in this Catalogue of Life release", and step 5 then keeps its pair apart.
   The release it uses is printed when it starts: compare it with
-  `col_release` in `download_info.json`. (The script headers of 4a and 4b
-  still call 4b "step 4".)
+  `col_release` in `download_info.json`.
 - **Step 2 writes over its outputs with no checks first.** Steps 3, 4a, 6
   and 7 (and `build_species_image.py`) write under temporary names such as
   `species_hex.tmp.parquet`, check, and only then replace the real files;

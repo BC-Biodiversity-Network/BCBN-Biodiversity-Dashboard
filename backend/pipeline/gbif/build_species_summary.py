@@ -32,7 +32,8 @@ validate against Evan's numbers.
 The result is small (tens of thousands of rows, a few MB), so unlike the
 occurrence parquet it's fine to commit and share.
 
-Only plain SQL is used, so it runs on the cluster's DuckDB 0.10.3.
+Only plain SQL is used, so it runs on DuckDB 0.10.3 on the lab server
+(mank03).
 
 Run:
     python build_species_summary.py --occurrence ~/bcbn/data/dwca/bc_occurrence.parquet --out ~/bcbn/data/bc_species_summary.csv

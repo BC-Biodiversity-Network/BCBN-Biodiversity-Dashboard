@@ -70,7 +70,7 @@ With --key-merge it also prints how many species have an image after the
 key merge, which is the number of species cards with an image once
 build_species_tables.py has been rerun.
 
-Plain SQL only, so this runs on the cluster's DuckDB 0.10.3.
+Plain SQL only, so this runs on DuckDB 0.10.3 on the lab server (mank03).
 
 Run (from backend/, on the server):
     python pipeline/gbif/build_species_image.py --tables ~/bcbn/data/gbif_tables \\

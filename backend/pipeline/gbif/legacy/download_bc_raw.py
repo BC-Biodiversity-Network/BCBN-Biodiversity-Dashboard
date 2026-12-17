@@ -37,8 +37,8 @@ Monthly refresh: GBIF publishes a new full snapshot each month. Pass the
 snapshot date on the command line to download a new one, e.g.
     python download_bc_raw.py --snapshot 2026-09-01
 
-DuckDB note: written to work on the cluster's DuckDB 0.10.3. No named
-($name) parameters, no newer-only syntax.
+DuckDB note: written to work on DuckDB 0.10.3 on the lab server
+(mank03). No named ($name) parameters, no newer-only syntax.
 
 Run:
     python download_bc_raw.py --snapshot 2026-08-01 --out /home/songyanf/bcbn/data/bc_raw.parquet

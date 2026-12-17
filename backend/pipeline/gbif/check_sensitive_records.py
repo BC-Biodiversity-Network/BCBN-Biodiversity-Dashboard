@@ -115,7 +115,7 @@ Usage:
 The script needs only duckdb (0.10.3 or later) and the standard library, so
 it can run from any folder.
 
-Plain SQL only, so this runs on the cluster's DuckDB 0.10.3.
+Plain SQL only, so this runs on DuckDB 0.10.3 on the lab server (mank03).
 """
 
 import argparse

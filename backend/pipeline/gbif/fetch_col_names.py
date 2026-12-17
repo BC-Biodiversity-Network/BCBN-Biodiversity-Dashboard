@@ -64,10 +64,18 @@ The parquet is written to a temporary name first and only replaces the real
 file when it has been checked: it has rows, every id is filled in and no id
 appears twice. If a check fails, the previous file is left as it was.
 
-Run order (this step is only needed once per Catalogue of Life release):
-    request_gbif_download.py -> build_dwca_tables.py -> fetch_col_names.py
-        -> make_species_key_merge.py -> build_species_tables.py --key-merge
-        -> build_hex_aggregates.py
+Run order (the steps of the monthly update; this one, step 3, is only
+needed once per Catalogue of Life release):
+    1  request_gbif_download.py
+    2  build_dwca_tables.py
+    3  fetch_col_names.py (only when the download uses a new Catalogue of
+       Life release)
+    4a find_duplicate_species_names.py
+    4b lookup_duplicate_species_keys.py (in backend/exploration/gbif/)
+    5  make_species_key_merge.py
+    6  build_species_tables.py --key-merge --col-names
+    7  build_hex_aggregates.py
+    then the BCSEE steps 8 to 10 (backend/pipeline/bcsee/)
 
 Run (from backend/):
     python pipeline/gbif/fetch_col_names.py --release 315557 --outdir ~/bcbn/data/col

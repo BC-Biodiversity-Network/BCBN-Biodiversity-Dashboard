@@ -4,7 +4,7 @@ What it does: Decides which pairs of species keys that share one species
 When to run: Every month, step 5 of the monthly update.
 Input:
   - duplicate_species_lookup.csv (--lookup): one row per key. Written by
-    lookup_duplicate_species_keys.py (step 4).
+    lookup_duplicate_species_keys.py (step 4b).
   - species_key_merge_manual.csv (--manual, next to this script): pairs
     checked by hand. Hand-kept, in git; it may hold only its header.
   - col_names_<release>.parquet (--col-names): the Catalogue of Life
@@ -145,12 +145,17 @@ How author_match normalises the authors (the same normalising used before):
     "L." = "Linnaeus"), and a name of several words matches its first word
     ("Nees von Esenbeck" = "Nees").
 
-Run order:
-    request_gbif_download.py -> build_dwca_tables.py
-        -> fetch_col_names.py (once per Catalogue of Life release)
-        -> make_species_key_merge.py
-        -> build_species_tables.py --key-merge --col-names
-        -> build_hex_aggregates.py
+Run order (the steps of the monthly update):
+    1  request_gbif_download.py
+    2  build_dwca_tables.py
+    3  fetch_col_names.py (only when the download uses a new Catalogue of
+       Life release)
+    4a find_duplicate_species_names.py
+    4b lookup_duplicate_species_keys.py (in backend/exploration/gbif/)
+    5  make_species_key_merge.py
+    6  build_species_tables.py --key-merge --col-names
+    7  build_hex_aggregates.py
+    then the BCSEE steps 8 to 10 (backend/pipeline/bcsee/)
 
 Run (from backend/):
     python pipeline/gbif/make_species_key_merge.py \\

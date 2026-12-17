@@ -109,8 +109,8 @@ How the occurrence table is built:
   3. The H3 cells are computed straight from the coordinates, the same way
      build_hex_aggregates.py bins records, once per resolution. This uses the
      h3 Python package, which wraps the same H3 library as duckdb's h3
-     extension, because that extension does not exist for the cluster's
-     DuckDB 0.10.3. The cells are added in batches while bc_occurrence is
+     extension, because that extension does not exist for DuckDB 0.10.3,
+     the version on the lab server (mank03). The cells are added in batches while bc_occurrence is
      written.
 
 Disk and memory: DuckDB cannot read inside a zip, so only occurrence.txt and
@@ -124,7 +124,7 @@ occurrence.txt about 50 GB) plan on roughly 60 GB free in --workdir and
 --memory-limit 8GB to 10GB; the script prints how much temporary space it
 used at the end.
 
-Works on DuckDB 0.10.3 (the cluster's version) and newer.
+Works on DuckDB 0.10.3 (mank03's version) and newer.
 
 Run:
     python build_dwca_tables.py --zip ~/bcbn/data/gbif_dwca/0009771-260928105237408.zip --outdir ~/bcbn/data/gbif_tables --workdir ~/bcbn/data/tmp_dwca --memory-limit 8GB

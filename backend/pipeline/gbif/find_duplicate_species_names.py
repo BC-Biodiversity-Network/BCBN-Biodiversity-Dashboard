@@ -3,7 +3,7 @@ What it does: Lists the species names that have more than one species
   key in the BC records, with each key's classification and record
   count.
 When to run: Every month, step 4a of the monthly update, before
-  lookup_duplicate_species_keys.py (step 4).
+  lookup_duplicate_species_keys.py (step 4b).
 Input:
   - bc_occurrence.parquet (--occurrence): one row per record. Written by
     build_dwca_tables.py (step 2).
@@ -11,7 +11,7 @@ Output:
   - duplicate_species_names.csv (--out): one row per species name and
     key, with columns species, specieskey, kingdom, phylum, class,
     order, family, genus and record_count. Read by
-    backend/exploration/gbif/lookup_duplicate_species_keys.py (step 4).
+    backend/exploration/gbif/lookup_duplicate_species_keys.py (step 4b).
 Rules:
   1. A record with no specieskey, or no species name, is left out
      (empty or only spaces counts as none).
@@ -30,7 +30,7 @@ Rules:
   6. Rows are sorted by species, then record_count from most to fewest,
      then specieskey.
   7. Writes to a temporary file first and replaces the real file only
-     if every check passes: the columns step 4 needs are all there, no
+     if every check passes: the columns step 4b needs are all there, no
      specieskey is empty, every name has at least two keys, no
      (species, specieskey) appears twice, and the record counts add up
      to the records of those names. Otherwise the real file is left as
@@ -39,12 +39,12 @@ Details: below.
 
 Why this step exists: some species names are carried by two (rarely more)
 Catalogue of Life keys in GBIF's records, for example a name that came
-into the Catalogue of Life twice from two source checklists. Step 4 looks
+into the Catalogue of Life twice from two source checklists. Step 4b looks
 up each such key, and step 5 (make_species_key_merge.py) decides which
 pairs are the same species. Until this script, the list was made by hand
 on the server (October 13, 2026) and the query was not kept.
 
-What step 4 and step 5 need from this file, from their code:
+What step 4b and step 5 need from this file, from their code:
   - lookup_duplicate_species_keys.py stops unless the file has species,
     specieskey, kingdom, phylum and record_count. It reads record_count
     as a number (an empty cell counts as 0), and copies class, order,
@@ -88,7 +88,7 @@ from safe_outputs import (clear_temporary, replace_outputs, report_not_replaced,
                           temporary_path)
 
 # The output columns, in order. The same as the file made by hand in
-# October 2026, and the first nine columns of step 4's own output.
+# October 2026, and the first nine columns of step 4b's own output.
 COLUMNS = ["species", "specieskey", "kingdom", "phylum", "class", "order",
            "family", "genus", "record_count"]
 
@@ -214,7 +214,7 @@ def expected_record_total(con, occurrence_path, names):
 
 
 def read_written(path):
-    """Read the written CSV back the way step 4 reads it, and return its
+    """Read the written CSV back the way step 4b reads it, and return its
     header and its rows as dicts."""
     with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)

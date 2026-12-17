@@ -69,10 +69,11 @@ leaves out the rows with no specieskey. Records with no cell at a resolution
 have no hexagon to draw and are left out (build_dwca_tables.py keeps only
 records with coordinates, so there should be none).
 
-No H3 is computed here, so this runs on the cluster's DuckDB 0.10.3, which has
-no h3 extension, and needs no h3 package either. The browser draws the
-hexagons from the cell ids itself, with h3-js. build_dwca_tables.py bins each
-resolution directly from decimallatitude/decimallongitude; do NOT derive a
+No H3 is computed here, so this runs on DuckDB 0.10.3 on the lab server
+(mank03), which has no h3 extension, and needs no h3 package either. The
+browser draws the hexagons from the cell ids itself, with h3-js.
+build_dwca_tables.py bins each resolution directly from
+decimallatitude/decimallongitude; do NOT derive a
 coarse resolution by calling h3_cell_to_parent on a finer one: H3's hexagons
 only nest approximately, and measured on this data 5.96% of records land in a
 different res-5 cell under a res-7 rollup than under direct binning.
@@ -88,12 +89,17 @@ there, and moved onto the real names only if nothing failed. If a check
 fails, the previous files are left untouched, the temporary files stay for
 inspection, and the script exits with status 1.
 
-Run order:
-    request_gbif_download.py -> build_dwca_tables.py
-        -> fetch_col_names.py (once per Catalogue of Life release)
-        -> make_species_key_merge.py
-        -> build_species_tables.py --key-merge --col-names
-        -> build_hex_aggregates.py
+Run order (the steps of the monthly update):
+    1  request_gbif_download.py
+    2  build_dwca_tables.py
+    3  fetch_col_names.py (only when the download uses a new Catalogue of
+       Life release)
+    4a find_duplicate_species_names.py
+    4b lookup_duplicate_species_keys.py (in backend/exploration/gbif/)
+    5  make_species_key_merge.py
+    6  build_species_tables.py --key-merge --col-names
+    7  build_hex_aggregates.py
+    then the BCSEE steps 8 to 10 (backend/pipeline/bcsee/)
 
 Run (from backend/):
     python pipeline/gbif/build_hex_aggregates.py \\

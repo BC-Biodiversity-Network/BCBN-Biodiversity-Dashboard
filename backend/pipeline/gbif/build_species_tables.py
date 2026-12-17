@@ -165,14 +165,20 @@ only if nothing failed. If a check fails, the previous real files are left
 untouched, the temporary files stay for inspection, and the script exits
 with status 1.
 
-Run order:
-    request_gbif_download.py -> build_dwca_tables.py
-        -> fetch_col_names.py (once per Catalogue of Life release)
-        -> make_species_key_merge.py
-        -> build_species_tables.py --key-merge --col-names
-        -> build_hex_aggregates.py
+Run order (the steps of the monthly update):
+    1  request_gbif_download.py
+    2  build_dwca_tables.py
+    3  fetch_col_names.py (only when the download uses a new Catalogue of
+       Life release)
+    4a find_duplicate_species_names.py
+    4b lookup_duplicate_species_keys.py (in backend/exploration/gbif/)
+    5  make_species_key_merge.py
+    6  build_species_tables.py --key-merge --col-names
+    7  build_hex_aggregates.py
+    then the BCSEE steps 8 to 10 (backend/pipeline/bcsee/)
 
-Only plain SQL is used, so this runs on the cluster's DuckDB 0.10.3.
+Only plain SQL is used, so this runs on DuckDB 0.10.3 on the lab server
+(mank03).
 
 Run (from backend/, on the server):
     python pipeline/gbif/build_species_tables.py --tables ~/bcbn/data/gbif_tables \\

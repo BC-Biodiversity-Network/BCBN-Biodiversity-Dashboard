@@ -46,8 +46,8 @@ What it does:
 This reads the LOCAL raw file, not S3, so it's fast and can be re-run
 cheaply whenever the filter rules change (no re-download needed).
 
-DuckDB note: written for the cluster's DuckDB 0.10.3. The boundary is
-stored as WKT text and converted with ST_GeomFromText on read, because
+DuckDB note: written for DuckDB 0.10.3 on the lab server (mank03). The
+boundary is stored as WKT text and converted with ST_GeomFromText on read, because
 0.10.3 reads a GEOMETRY column back from parquet as an unusable BLOB.
 
 Run:

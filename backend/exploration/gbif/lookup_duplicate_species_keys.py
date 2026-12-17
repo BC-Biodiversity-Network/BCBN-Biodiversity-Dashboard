@@ -1,7 +1,7 @@
 """
 What it does: Looks up in the Catalogue of Life every species key of
   the species names that have more than one key in our records.
-When to run: Every month, step 4 of the monthly update.
+When to run: Every month, step 4b of the monthly update.
 Input:
   - duplicate_species_names.csv (--input): one row per species name and
     key, with the classification and record count, for the names with

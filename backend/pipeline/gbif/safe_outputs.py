@@ -2,8 +2,9 @@
 What it does: Helps a step write its outputs under temporary names and
   replace the real files only when every check has passed.
 When to run: Never on its own: fetch_col_names.py (step 3),
-  build_species_tables.py (step 6), build_hex_aggregates.py (step 7)
-  and build_species_image.py use it.
+  find_duplicate_species_names.py (step 4a), build_species_tables.py
+  (step 6), build_hex_aggregates.py (step 7) and build_species_image.py
+  use it.
 Input: None: it only renames or deletes the calling step's files.
 Output: None of its own: the calling step's real files, put in place.
 Rules:
@@ -26,7 +27,8 @@ left exactly as they were, and the temporary files stay where they are so
 they can be looked at.
 
 Used by build_species_tables.py, build_hex_aggregates.py,
-build_species_image.py and fetch_col_names.py.
+build_species_image.py, fetch_col_names.py and
+find_duplicate_species_names.py.
 """
 
 import os

@@ -14,7 +14,11 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND / "pipeline" / "lunaris"))
 import compare_filter2_35b as cmp  # noqa: E402
-from build_bc_filter_rules import FAILED_IN_FULL_RUN  # noqa: E402
+
+# The 3 records whose 4b answer failed in the 2026-10-20 full run, kept by hand on 2026-10-21.
+FAILED_IN_FULL_RUN = ["oai:datadryad.org:doi:10.5061/dryad.dm690",
+                      "oai:borealisdata.ca-dataverse-ubc:152582_150149",
+                      "oai:open.canada.ca:219b17c5-0f12-437b-ab82-7f3cfb75ad8e"]
 
 MANITOBA = "oai:borealisdata.ca-dataverse-manitoba:700505_703695_703696"
 

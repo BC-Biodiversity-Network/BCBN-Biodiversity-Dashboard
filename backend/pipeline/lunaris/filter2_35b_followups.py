@@ -9,6 +9,9 @@ When to run: Not part of the update: a one-off comparison from October
   filter3_union_sample.py.
 Where it runs: the Mac.
 Input:
+  (The default paths come from lunaris_settings.py: the filter 2 runs and
+  test runs, FILTER3_FINAL_DIR, HARVEST_DIR, TEST_SET_LABELS; --set
+  NAME=value changes one for a run.)
   - The two full runs' and the two test900 runs' merged CSVs. Written
     by merge_results.py (L3c).
   - filter2_hand_decisions.csv next to this script. Hand-kept, in git.
@@ -58,7 +61,7 @@ Outputs:
 Run, from backend/:
     python pipeline/lunaris/filter2_35b_followups.py \\
         --out data/lunaris_llm_runs/filter2_35b_compare/followups \\
-        --results /Users/lucia/Desktop/BCBN/Results/filter2_35b_compare_2026-10-27
+        --results <Results>/filter2_35b_compare_2026-10-27
 """
 
 import argparse
@@ -75,8 +78,9 @@ from build_bc_filter_rules import read_records  # noqa: E402
 from check_harvest import source_of  # noqa: E402
 from filter3_checks import as_harvested  # noqa: E402
 from score_trial import score, weights_for  # noqa: E402
+import lunaris_settings as settings  # noqa: E402
 
-TEST900_4B = "data/lunaris_llm_runs/fir_test900/trial_qwen3.5-4b-fir_v6_test900.csv"
+TEST900_4B = settings.FILTER2_TEST_4B_CSV  # from lunaris_settings.py
 SAMPLE_SIZE = 40
 # What a reader of sample40_records.txt sees, in this order: (label, harvest field).
 RECORD_FIELDS = [("title", "title"), ("subjects", "subjects"), ("abstract", "abstract"), ("places", "places")]
@@ -224,7 +228,7 @@ def report(path, fair, disagree, split, sample_count, dropped_count, results_dir
         return f"{x:.1%}"
 
     lines = ["# Filter 2 with qwen3.6:35b-a3b: follow-ups", "",
-             "## Fair score on the reviewed records in the 2026-10-20 harvest", "",
+             f"## Fair score on the reviewed records in the {settings.HARVEST_DATE} harvest", "",
              f"Every run on exactly the same {fair['records'].iloc[0]} reviewed records, scored as score_table.py "
              "scores (decide(), the reviewed weights). The full runs are scored by their keep sets (decide() plus "
              "the hand decisions), as filter 3 uses them: the one reviewed record the 4b full run failed on "
@@ -266,6 +270,7 @@ def main():
     parser.add_argument("--labels", default=cmp.LABELS)
     parser.add_argument("--out", required=True)
     parser.add_argument("--results", required=True)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     out = {name: fresh_path(os.path.join(args.out, name)) for name in
            ["fair_scores_249.csv", "full_runs_disagree_249.csv", "bc_data_dropped_by_35b_split.csv",

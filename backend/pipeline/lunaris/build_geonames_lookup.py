@@ -283,6 +283,9 @@ def write_codes(con, folder, path):
 
 def main():
     """Build the lookup table and write the build notes."""
+    # lunaris_settings.py is read here, not at the top, because other scripts
+    # import this file where the settings are not needed (on Fir, or DataONE's).
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     parser.add_argument("--geonames", default=GEONAMES, help="the folder with the GeoNames files")
     parser.add_argument("--out", default=os.path.join(GEONAMES, "geonames_lookup.parquet"))
@@ -293,6 +296,7 @@ def main():
     # large ones in reading more rows than needed.
     parser.add_argument("--row-group-size", type=int, default=100000,
                         help="rows per parquet row group (see the timings above)")
+    settings.add_set_option(parser)
     args = parser.parse_args()
 
     import duckdb

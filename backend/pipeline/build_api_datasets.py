@@ -9,8 +9,9 @@ When to run: Every month, the last step before deploying, after both
   data/api/.
 Where it runs: the Mac.
 Input:
-  - data/lunaris_export/lunaris_datasets.parquet and
-    dataset_species_links.parquet. Written by export_lunaris_datasets.py
+  - lunaris_datasets.parquet and dataset_species_links.parquet in the
+    Lunaris export folder (EXPORT_DIR in lunaris/lunaris_settings.py, now
+    data/lunaris_export). Written by export_lunaris_datasets.py
     (L9) and export_dataset_species_links.py (L11c).
   - data/dataone/export/dataone_datasets.parquet and
     dataone_lunaris_copies.parquet. Written by export_dataone_datasets.py
@@ -42,9 +43,8 @@ Rules:
   5. Each catalogue's harvest date in datasets_info.json is read from
      its harvest folder's name: for DataONE from HARVEST_NAME in
      dataone/dataone_settings.py (now harvest_2026_11_18); for Lunaris
-     from export_lunaris_datasets.py's default harvest, still written
-     into that code (harvest_2026_10_20): a new Lunaris harvest needs it
-     changed.
+     from HARVEST_DIR in lunaris/lunaris_settings.py (now
+     harvest_2026_10_20).
 Details: below.
 
 Merges the Lunaris and DataONE dataset tables into the files the API will
@@ -94,9 +94,9 @@ Writes, to data/api_build/ for now (OUT_DIR; not data/api/ yet):
   dataset_species_links.parquet  the Lunaris links, then the DataONE links,
                          the same columns.
   datasets_info.json     each catalogue's harvest date and rows: Lunaris's
-                         from the harvest folder export_lunaris_datasets.py
-                         reads (DEFAULT_HARVEST, where the API's
-                         LUNARIS_HARVEST_DATE comes from); DataONE's from the
+                         from the harvest folder in lunaris_settings.py
+                         (HARVEST_DIR, the one export_lunaris_datasets.py
+                         reads); DataONE's from the
                          harvest folder its export reads.
 
 Checks; the script stops with a message listing the problems if one fails,
@@ -134,12 +134,14 @@ for folder in ("pipeline/dataone", "pipeline/lunaris", "pipeline/lunaris/llm", "
 import copy_groups as cg  # noqa: E402
 import export_dataone_datasets as dataone_export  # noqa: E402
 import export_lunaris_datasets as lunaris_export  # noqa: E402
+import lunaris_settings  # noqa: E402
 import source_links  # noqa: E402
 from api.db import REQUIRED_COLUMNS  # noqa: E402
 
 DATA = os.path.join(BACKEND, "data")
-LUNARIS = os.path.join(DATA, "lunaris_export", "lunaris_datasets.parquet")
-LUNARIS_LINKS = os.path.join(DATA, "lunaris_export", "dataset_species_links.parquet")
+# The Lunaris export folder, from lunaris/lunaris_settings.py.
+LUNARIS = lunaris_settings.in_backend(lunaris_settings.EXPORT_DATASETS)
+LUNARIS_LINKS = lunaris_settings.in_backend(lunaris_settings.EXPORT_LINKS)
 # The DataONE export folder, from dataone/dataone_settings.py.
 DATAONE = os.path.join(dataone_export.settings.EXPORT, "dataone_datasets.parquet")
 DATAONE_COPIES = os.path.join(dataone_export.settings.EXPORT, "dataone_lunaris_copies.parquet")
@@ -404,7 +406,7 @@ def build(lunaris_path=LUNARIS, dataone_path=DATAONE, copies_path=DATAONE_COPIES
     links = pa.concat_tables([lunaris_links, dataone_links])
     run_checks(merged, schema, lunaris_rows, copies, links.to_pylist())
     info = {"catalogues": {
-        LUNARIS_NAME: {"harvest_date": harvest_date(lunaris_export.DEFAULT_HARVEST), "datasets": lunaris.num_rows},
+        LUNARIS_NAME: {"harvest_date": harvest_date(lunaris_settings.HARVEST_DIR), "datasets": lunaris.num_rows},
         DATAONE_NAME: {"harvest_date": harvest_date(dataone_export.HARVEST), "datasets": dataone.num_rows,
                        "copies_of_lunaris_datasets": len(copies)}}}
     return pa.Table.from_pylist(merged, schema=schema), links, info

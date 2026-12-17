@@ -411,30 +411,57 @@ def write_llm_results(path, rows):
     return path
 
 
-def test_biodiversity_ids_apply_decide_and_keep_listed_failures(tmp_path):
-    """Answered records go through decide(); a failed record counts only if it is listed."""
+def test_biodiversity_ids_apply_decide_and_the_hand_decisions_of_failures(tmp_path):
+    """Answered records go through decide(); a failed record follows its hand decision."""
     path = write_llm_results(tmp_path / "trial.csv", [
         llm_row("a"),                                  # organisms: biodiversity
         llm_row("b", topic="administrative"),          # government record: not
         llm_row("c", topic="physical_environment"),    # physical measurements: not
         llm_row("d", living=False),                    # nothing living: not
         llm_row("e", error="reply was not valid JSON"),
+        llm_row("f", error="timeout"),
     ])
-    ids, answered_yes, failed_kept = build.biodiversity_ids(path, failed_ids=["e"])
+    ids, answered_yes, failed_kept = build.biodiversity_ids(path, decisions={"e": "yes", "f": "no"})
     assert (ids, answered_yes, failed_kept) == ({"a", "e"}, 1, 1)
 
 
-def test_an_unlisted_failed_record_stops_the_run(tmp_path):
+def test_a_hand_decision_on_an_answered_record_does_not_change_step_1(tmp_path):
+    """L4 keeps decide()'s answer for answered records; L8 applies those hand decisions."""
+    path = write_llm_results(tmp_path / "trial.csv", [llm_row("a"), llm_row("b", topic="administrative")])
+    ids, _, _ = build.biodiversity_ids(path, decisions={"a": "no", "b": "yes"})
+    assert ids == {"a"}
+
+
+def test_a_failed_record_with_no_hand_decision_stops_the_run(tmp_path):
     """A failed record nobody has looked at is never kept or dropped silently."""
     path = write_llm_results(tmp_path / "trial.csv", [llm_row("a"), llm_row("z", error="timeout")])
-    with pytest.raises(SystemExit, match="not in FAILED_IN_FULL_RUN"):
-        build.biodiversity_ids(path, failed_ids=["e"])
+    with pytest.raises(SystemExit, match="no hand decision"):
+        build.biodiversity_ids(path, decisions={"e": "yes"})
 
 
-def test_the_listed_failed_records_are_the_three_from_the_full_run():
-    """The hand-kept list holds exactly the 3 records whose answer failed on 2026-10-20."""
-    assert sorted(build.FAILED_IN_FULL_RUN) == sorted([
-        "oai:datadryad.org:doi:10.5061/dryad.dm690",
-        "oai:borealisdata.ca-dataverse-ubc:152582_150149",
-        "oai:open.canada.ca:219b17c5-0f12-437b-ab82-7f3cfb75ad8e",
-    ])
+def test_another_harvest_with_more_failures_passes_when_each_is_decided(tmp_path):
+    """No count of failed records is written in the code: 5 decided failures pass."""
+    rows = [llm_row(f"ok{i}") for i in range(7)] + [llm_row(f"bad{i}", error="timeout") for i in range(5)]
+    path = write_llm_results(tmp_path / "trial.csv", rows)
+    decisions = {f"bad{i}": "yes" if i < 2 else "no" for i in range(5)}
+    ids, answered_yes, failed_kept = build.biodiversity_ids(path, decisions=decisions)
+    assert (len(ids), answered_yes, failed_kept) == (9, 7, 2)
+
+
+def test_the_full_run_failures_are_kept_by_the_hand_decision_file():
+    """The 3 records whose answer failed on 2026-10-20 are yes in filter2_hand_decisions.csv."""
+    decisions = build.failed_decisions()
+    for record_id in ("oai:datadryad.org:doi:10.5061/dryad.dm690",
+                      "oai:borealisdata.ca-dataverse-ubc:152582_150149",
+                      "oai:open.canada.ca:219b17c5-0f12-437b-ab82-7f3cfb75ad8e"):
+        assert decisions[record_id] == "yes"
+
+
+def test_hand_decisions_say_yes_or_no_once(tmp_path):
+    path = tmp_path / "hand.csv"
+    path.write_text("record_id,kept\na,maybe\n")
+    with pytest.raises(SystemExit, match="yes or no"):
+        build.failed_decisions(path)
+    path.write_text("record_id,kept\na,yes\na,no\n")
+    with pytest.raises(SystemExit, match="twice"):
+        build.failed_decisions(path)

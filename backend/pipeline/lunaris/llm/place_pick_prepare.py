@@ -84,9 +84,14 @@ def size_lines(lines):
 
 def main():
     """Read stage 1's items, build and fingerprint every prompt, and write the input folder."""
+    # lunaris_settings.py is read here, not at the top, because other scripts
+    # import this file where the settings are not needed (on Fir, or DataONE's).
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     parser.add_argument("--items", required=True, help="stage 1's model_items.jsonl")
     parser.add_argument("--out", required=True, help="the input folder to write")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if os.path.exists(args.out):
         raise SystemExit(f"ERROR: {args.out} already exists; move it aside first")

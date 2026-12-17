@@ -5,6 +5,7 @@ the plural and common-name rules, the GBIF rules for scientific spellings
 
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -159,4 +160,25 @@ def test_scientific_rows_use_the_name_as_written_and_the_kingdom(tmp_path):
                                {"lithobates catesbianus": "Lithobates catesbianus"}, cache)
     assert "name=Lithobates+catesbianus" in asked[0] and "kingdom=Animalia" in asked[0]
     assert (checked[0]["status"], checked[0]["checked_by"], checked[0]["checked_date"]) == (
-        "confirmed", "Lucia", "2026-10-29")
+        "confirmed", "Lucia", date.today().isoformat())
+
+
+def test_a_new_result_gets_the_run_day_and_an_unchanged_one_keeps_its_date(tmp_path):
+    """No date is written in the code: a same result keeps its own date, a changed one gets the run day."""
+    cache = ck.GbifCache(str(tmp_path / "cache.json"),
+                         opener=lambda url: {"results": []} if "datasetKey" in url else
+                         {"matchType": "FUZZY", "species": "Lithobates catesbeianus"})
+    written = {"lithobates catesbianus": "Lithobates catesbianus"}
+    first, _ = ck.check_rows([row("lithobates catesbianus", "FROG")], FACTS, written, cache, today="2027-01-05")
+    assert first[0]["checked_date"] == "2027-01-05"
+    again, _ = ck.check_rows([{**first[0], "checked_by": "Someone"}], FACTS, written, cache, today="2027-02-01")
+    assert (again[0]["checked_by"], again[0]["checked_date"]) == ("Someone", "2027-01-05")
+    changed, _ = ck.check_rows([{**first[0], "evidence": "older evidence"}], FACTS, written, cache,
+                               today="2027-02-01")
+    assert (changed[0]["checked_by"], changed[0]["checked_date"]) == ("Lucia", "2027-02-01")
+
+
+def test_gbif_requests_carry_the_project_contact():
+    """The User-Agent names the project and its contact address."""
+    assert ck.settings.HEADERS == {
+        "User-Agent": "BCBN-Dashboard (BC Biodiversity Network, UBC; bcbn@biodiversity.ubc.ca)"}

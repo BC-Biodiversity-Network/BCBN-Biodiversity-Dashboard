@@ -8,21 +8,24 @@ When to run: With a new Lunaris harvest, step L8a (how often is not
   "compare", but build_filter3_union.py (L8c) needs two of its outputs.
 Where it runs: the Mac.
 Input:
-  - --answers-4b and --answers-35b: the two filter 2 runs' merged CSVs.
-    Written by merge_results.py (L3c).
+  - --answers-4b and --answers-35b: the two filter 2 runs' merged CSVs
+    (FILTER2_RUN_4B_CSV and _35B_CSV in lunaris_settings.py). Written by
+    merge_results.py (L3c).
   - --hand: filter2_hand_decisions.csv next to this script. Hand-kept,
     in git.
-  - --filter3: filter3_final/filter3_merged.csv. Written by
+  - --filter3: filter3_merged.csv in FILTER3_FINAL_DIR. Written by
     build_filter3_final.py (L7).
-  - --rules-v2: rules_2026_10_v2.csv. Written by
-    build_bc_filter_rules.py (L4).
-  - --harvest: lunaris_full_harvest.parquet. Written by
+  - --rules-v2: the rules file RULES (now rules_2026_10_v2.csv). Written
+    by build_bc_filter_rules.py (L4).
+  - --harvest: lunaris_full_harvest.parquet in HARVEST_DIR. Written by
     lunaris_harvest_only.py (L1).
-  - --bc-boundary: bc_boundary_gbif.wkt. Written by
-    pipeline/gbif/make_gbif_boundary.py.
-  - --labels: exploration/llm/test_set_reviewed_harvest_2026_10.csv and
-    --test900-35b: the 35b run on the 900 test records, for the score
-    check. Written by hand and by merge_results.py.
+  - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
+    setting BC_BOUNDARY). Written by pipeline/gbif/make_gbif_boundary.py.
+  - --labels: TEST_SET_LABELS (now
+    exploration/llm/test_set_reviewed_harvest_2026_10.csv) and
+    --test900-35b: FILTER2_TEST_35B_CSV, the 35b run on the 900 test
+    records, for the score check. Written by hand and by
+    merge_results.py.
 Output: in --out, which must be empty or new.
   - rules_newly_kept_35b.csv: the rules on the records only 35b keeps.
     Read by build_filter3_union.py (L8c) and filter2_35b_check_new.py.
@@ -34,8 +37,8 @@ Output: in --out, which must be empty or new.
     reviewed_compare.csv and filter2_35b_compare_report.md: for a
     person to read; read by no script.
 Rules:
-  1. 4b keep set: decide() yes, plus the 3 failed records counted by
-     hand (build_bc_filter_rules.biodiversity_ids). It must be exactly
+  1. 4b keep set: decide() yes, plus the failed records with a hand
+     "yes" (build_bc_filter_rules.biodiversity_ids). It must be exactly
      the records of filter3_merged.csv, or the run stops.
   2. 35b keep set: decide() yes, then each hand decision applied as
      written (yes adds, no removes).
@@ -45,9 +48,8 @@ Rules:
   4. The rules on the newly kept records are the same code as rules v2;
      the 4b records are run again and compared with rules v2.
   5. Samples: 30 records from each changed group, seed 20261027.
-  6. Reads harvest_2026_10_20, the 2026-10-20 runs of both models,
-     filter3_final and rules_2026_10_v2.csv by default, written into
-     the code: a new harvest needs these changed or given.
+  6. Every default input comes from lunaris_settings.py (the names in
+     brackets above).
 Details: below.
 
 Compare filter 2's keep set from the qwen3.6:35b-a3b full run with the
@@ -61,7 +63,7 @@ stops if --out already holds files.
 How the two keep sets are made:
   4b   exactly as filter 3's step 1 made it: biodiversity_ids() from
        build_bc_filter_rules.py (decide() on every answered record, plus the
-       3 failed records counted as yes by hand). It must hold the same
+       failed records with a hand "yes"; 3 in the 2026-10-20 run). It must hold the same
        record ids as filter3_merged.csv, or the script stops.
   35b  the same decide() on every answered record, then the hand decisions
        in filter2_hand_decisions.csv: a record decided by hand is kept or
@@ -104,7 +106,6 @@ Outputs, in --out:
 
 Run, from backend/:
     python pipeline/lunaris/compare_filter2_35b.py \\
-        --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt \\
         --out data/lunaris_llm_runs/filter2_35b_compare
 """
 
@@ -131,16 +132,18 @@ from filter3_checks import as_harvested, excel_safe  # noqa: E402
 from score_table import table as score_rows  # noqa: E402
 from score_trial import decide  # noqa: E402
 
-RUN_4B = "data/lunaris_llm_runs/harvest_2026_10_20/trial_qwen3.5-4b-fir_v6_harvest_2026_10_20.csv"
-RUN_35B = ("data/lunaris_llm_runs/fir_harvest_2026_10_20_qwen3.6-35b-a3b_nofa/"
-           "trial_qwen3.6-35b-a3b-fir-nofa_v6_harvest_2026_10_20_qwen3.6-35b-a3b_nofa.csv")
-TEST900_35B = ("data/lunaris_llm_runs/fir_test900_qwen3.6-35b-a3b_nofa/"
-               "trial_qwen3.6-35b-a3b-fir-nofa_v6_test900_qwen3.6-35b-a3b_nofa.csv")
+import lunaris_settings as settings  # noqa: E402
+
+# The inputs of the comparison, from lunaris_settings.py. Several other
+# scripts (build_filter3_union.py and the follow-up checks) read these too.
+RUN_4B = settings.FILTER2_RUN_4B_CSV
+RUN_35B = settings.FILTER2_RUN_35B_CSV
+TEST900_35B = settings.FILTER2_TEST_35B_CSV
 HAND_CSV = os.path.join(HERE, "filter2_hand_decisions.csv")
-FILTER3 = "data/lunaris_bc_filter/filter3_final/filter3_merged.csv"
-RULES_V2 = "data/lunaris_bc_filter/rules_2026_10_v2.csv"
-HARVEST = "exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet"
-LABELS = "exploration/llm/test_set_reviewed_harvest_2026_10.csv"
+FILTER3 = settings.FILTER3_MERGED
+RULES_V2 = settings.RULES
+HARVEST = settings.HARVEST
+LABELS = settings.TEST_SET_LABELS
 PREPARE = os.path.join(HERE, "llm", "geo_filter_prepare.py")
 
 # The columns of a step 1 rules file, in the order build_bc_filter_rules.py
@@ -576,7 +579,7 @@ def write_report(path, facts):
               markdown(["bc_class", "records"], [[name, f"{s1.get(name, 0):,}"]
                                                  for name in ["bc", "not_bc", "needs_llm"]]), "",
               f"Same code check: rerunning the rules on all {f['rules_check_records']:,} records of rules v2 "
-              f"gives {f['rules_check_differences']} records that differ from `rules_2026_10_v2.csv` in any "
+              f"gives {f['rules_check_differences']} records that differ from `{os.path.basename(RULES_V2)}` in any "
               f"column.", "",
               f"Fir input folder for the needs_llm records, made by geo_filter_prepare.py exactly as the first "
               f"run (`--rules-class needs_llm`, rules file above): `{f['fir_input']}`, "
@@ -585,7 +588,7 @@ def write_report(path, facts):
               f"from the JSON copy. Nothing was submitted.", "",
               "## 4. The reviewed test records", "",
               f"{f['reviewed_total']} records were reviewed by hand; {f['reviewed_in_full']} of them are in the "
-              f"2026-10-20 harvest and so in the full run (the other {f['reviewed_total'] - f['reviewed_in_full']} "
+              f"{settings.HARVEST_DATE} harvest and so in the full run (the other {f['reviewed_total'] - f['reviewed_in_full']} "
               "are not in that harvest). Scored exactly as score_table.py (decide(), weighted to the corpus):", ""]
     for title, scored, rows in f["scores"]:
         lines += [f"{title} ({scored} records):", "", score_table_md(rows), ""]
@@ -620,10 +623,12 @@ def main():
     parser.add_argument("--filter3", default=FILTER3)
     parser.add_argument("--rules-v2", default=RULES_V2)
     parser.add_argument("--harvest", default=HARVEST)
-    parser.add_argument("--bc-boundary", required=True, help="BC's outline as WKT (bc_boundary_gbif.wkt)")
+    parser.add_argument("--bc-boundary", default=settings.BC_BOUNDARY_PATH,
+                        help="BC's outline as WKT (bc_boundary_gbif.wkt)")
     parser.add_argument("--labels", default=LABELS)
     parser.add_argument("--test900-35b", default=TEST900_35B)
     parser.add_argument("--out", required=True)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     # Never write over earlier results.
     if os.path.exists(args.out) and os.listdir(args.out):

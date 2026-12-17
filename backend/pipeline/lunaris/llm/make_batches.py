@@ -186,6 +186,10 @@ def records_from_harvest(path):
 
 def main():
     """Write the run folder: run.json and one gzipped JSON lines file per batch."""
+    # lunaris_settings.py is read here, not at the top, because other scripts
+    # import this file where the settings are not needed (on Fir, or DataONE's).
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--records", help="the labelled test set CSV")
@@ -197,6 +201,7 @@ def main():
                         help=f"the model as Ollama names it (default {DEFAULT_MODEL})")
     parser.add_argument("--label", default=DEFAULT_LABEL,
                         help=f"what the merged CSV puts in its model column (default {DEFAULT_LABEL})")
+    settings.add_set_option(parser)
     args = parser.parse_args()
 
     run_dir = Path(args.run_dir)

@@ -34,7 +34,7 @@ writing.
 
 Usage (on Fir):
 
-    python ~/lunaris_llm/code/status.py ~/scratch/lunaris_llm/runs/test900
+    python /scratch/$USER/lunaris_llm/code/status.py /scratch/$USER/lunaris_llm/runs/test900
 """
 
 import argparse

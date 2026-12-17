@@ -7,6 +7,8 @@ When to run: Every month, step L11c: it must follow every GBIF update,
   species_card_gbif.parquet. Run after match_dataset_species.py (L11a).
 Where it runs: the Mac.
 Input:
+  (The default paths come from lunaris_settings.py: EXPORT_DIR; --set
+  NAME=value changes one for a run.)
   - --matches: data/lunaris_species_match/
     dataset_species_matches.parquet. Written by
     match_dataset_species.py (L11a).
@@ -83,9 +85,10 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import match_dataset_species as ms  # noqa: E402
+import lunaris_settings as settings  # noqa: E402
 
 DEFAULT_MATCHES = ms.DEFAULT_OUT
-DEFAULT_OUT = "data/lunaris_export/dataset_species_links.parquet"
+DEFAULT_OUT = settings.EXPORT_LINKS  # from lunaris_settings.py (EXPORT_DIR)
 
 # The statuses that link a name to a species: the exact matches, and the
 # confirmed rows of the hand-checked list ("manual").
@@ -186,6 +189,7 @@ def main():
     parser.add_argument("--datasets", default=ms.DEFAULT_DATASETS)
     parser.add_argument("--species", default=ms.DEFAULT_SPECIES)
     parser.add_argument("--out", default=DEFAULT_OUT)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if os.path.exists(args.out):
         raise SystemExit(f"ERROR: {args.out} already exists; move it away first")

@@ -5,6 +5,9 @@ When to run: Not part of the update: a one-off check after
   build_filter3_union.py (no date given); kept for the record.
 Where it runs: the Mac.
 Input:
+  (The default paths come from lunaris_settings.py: FILTER3_UNION_DIR,
+  FILTER2_RUN_35B_CSV, HARVEST_DIR; --set NAME=value changes one for a
+  run.)
   - --union: filter3_final_union/filter3_merged.csv. Written by
     build_filter3_union.py (L8c).
   - The 35b full run's merged CSV. Written by merge_results.py (L3c).
@@ -37,7 +40,7 @@ files and stops if either already exists:
 
 Run, from backend/:
     python pipeline/lunaris/filter3_union_sample.py \\
-        --results /Users/lucia/Desktop/BCBN/Results/filter2_35b_compare_2026-10-27
+        --results <Results>/filter2_35b_compare_2026-10-27
 """
 
 import argparse
@@ -52,8 +55,9 @@ import compare_filter2_35b as cmp  # noqa: E402
 import filter2_35b_check_new as chk  # noqa: E402
 import filter2_35b_followups as fu  # noqa: E402
 from build_bc_filter_rules import read_records  # noqa: E402
+import lunaris_settings as settings  # noqa: E402
 
-DEFAULT_UNION = "data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv"
+DEFAULT_UNION = settings.UNION_MERGED  # from lunaris_settings.py (FILTER3_UNION_DIR)
 SAMPLE_SIZE = 30
 # The filter 3 columns that say how a record was placed in BC, with the names
 # they get in the answers file.
@@ -97,6 +101,7 @@ def main():
     parser.add_argument("--hand", default=cmp.HAND_CSV)
     parser.add_argument("--harvest", default=cmp.HARVEST)
     parser.add_argument("--results", required=True)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     paths = {name: fu.fresh_path(os.path.join(args.results, name)) for name in
              ["sample30_union_new_bcdata_records.txt", "sample30_union_new_bcdata_answers.csv"]}

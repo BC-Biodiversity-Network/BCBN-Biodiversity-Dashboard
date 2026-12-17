@@ -5,23 +5,26 @@ What it does: Puts filter 3's rule results and the geography run
 When to run: With a new Lunaris harvest, step L7 (how often is not
   decided yet), once the L6b run is copied back from Fir.
 Where it runs: the Mac.
-Input:
-  - --rules (default data/lunaris_bc_filter/rules_2026_10_v2.csv).
+Input: the defaults come from lunaris_settings.py (names in brackets).
+  - --rules (RULES, now data/lunaris_bc_filter/rules_2026_10_v2.csv).
     Written by build_bc_filter_rules.py (L4).
-  - --run (default data/lunaris_bc_filter/fir_runs/
+  - --run (GEO_RUN, now data/lunaris_bc_filter/fir_runs/
     needs_llm_qwen3.6-35b-a3b_nofa): pass1/answers.jsonl,
     pass2/answers.jsonl and run.json. Written by geo_filter_run.py
     (L6b) and copied back.
-  - --harvest: lunaris_full_harvest.parquet. Written by
+  - --harvest (HARVEST_DIR): lunaris_full_harvest.parquet. Written by
     lunaris_harvest_only.py (L1).
-  - --labels: the checked label set (in the Results folder) and
-    --label-run: the earlier 150-record Fir run, for the accuracy check.
-    Written by hand and by geo_filter_run.py.
-  - --bc-boundary: bc_boundary_gbif.wkt. Written by
-    pipeline/gbif/make_gbif_boundary.py.
+  - --labels: the checked label set, outside the repository
+    (RESULTS_DIR/LABELS_FINAL; it stops, saying how to give it, if
+    missing) and --label-run (GEO_LABEL_RUN): the earlier 150-record Fir
+    run, for the accuracy check. Written by hand and by
+    geo_filter_run.py.
+  - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
+    setting BC_BOUNDARY). Written by pipeline/gbif/make_gbif_boundary.py.
   - bc_filter_sources.csv next to this script. Hand-kept, in git.
   - --previous: an earlier filter3_merged.csv, if given.
-Output: in --out (default data/lunaris_bc_filter/filter3_final).
+Output: in --out (FILTER3_FINAL_DIR, now
+  data/lunaris_bc_filter/filter3_final).
   - filter3_merged.csv: one row per record. Read by
     compare_filter2_35b.py (L8a), build_filter3_union.py (L8c) and
     filter2_35b_followups.py.
@@ -51,10 +54,9 @@ Rules:
      needs_llm records, or one has no class, or --out is inside the run
      folder.
   8. Samples in the checks use the seed 20261027.
-  9. Reads harvest_2026_10_20, rules_2026_10_v2.csv,
-     needs_llm_qwen3.6-35b-a3b_nofa and label150_qwen3.6-35b-a3b_nofa by
-     default, written into the code: a new harvest needs these changed
-     or given.
+  9. Every default input and the output folder come from
+     lunaris_settings.py; the checked labels need RESULTS_DIR filled in
+     (or --labels).
 Details: below.
 
 The last step of the Lunaris BC filter (filter 3): put the step 1 rule
@@ -125,8 +127,7 @@ Outputs (--out, ignored by git):
   filter3_final_report.md     the report: counts, checks and accuracy
 
 Run, from backend/:
-    python pipeline/lunaris/build_filter3_final.py \\
-        --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt
+    python pipeline/lunaris/build_filter3_final.py
 """
 
 import argparse
@@ -143,12 +144,17 @@ from bc_filter_rules import ELSEWHERE, as_text, bc_mentions, read_bc_places, rea
 from build_label_sample import UUID_AT_END, dataset_keys  # noqa: E402
 from geo_pass2_classes import CLASSES  # noqa: E402
 
-DEFAULT_RULES = "data/lunaris_bc_filter/rules_2026_10_v2.csv"
-DEFAULT_RUN = "data/lunaris_bc_filter/fir_runs/needs_llm_qwen3.6-35b-a3b_nofa"
-DEFAULT_HARVEST = "exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet"
-DEFAULT_LABELS = "/Users/lucia/Desktop/BCBN/Results/label_set_2026_10/label_set_final_2026-10-26.csv"
-DEFAULT_LABEL_RUN = "data/lunaris_bc_filter/fir_runs/label150_qwen3.6-35b-a3b_nofa"
-DEFAULT_OUT = "data/lunaris_bc_filter/filter3_final"
+import lunaris_settings as settings  # noqa: E402
+
+# The inputs and the output folder, from lunaris_settings.py. The checked
+# labels are outside the repository (RESULTS_DIR and LABELS_FINAL); None
+# while RESULTS_DIR is not filled in.
+DEFAULT_RULES = settings.RULES
+DEFAULT_RUN = settings.GEO_RUN
+DEFAULT_HARVEST = settings.HARVEST
+DEFAULT_LABELS = settings.LABELS_FINAL_PATH
+DEFAULT_LABEL_RUN = settings.GEO_LABEL_RUN
+DEFAULT_OUT = settings.FILTER3_FINAL_DIR
 
 # The front end group of each class (decided with the supervisor).
 FRONTEND_GROUP = {
@@ -726,10 +732,13 @@ def main():
     parser.add_argument("--harvest", default=DEFAULT_HARVEST)
     parser.add_argument("--labels", default=DEFAULT_LABELS)
     parser.add_argument("--label-run", default=DEFAULT_LABEL_RUN)
-    parser.add_argument("--bc-boundary", required=True, help="bc_boundary_gbif.wkt, to measure box shares")
+    parser.add_argument("--bc-boundary", default=settings.BC_BOUNDARY_PATH,
+                        help="bc_boundary_gbif.wkt, to measure box shares")
     parser.add_argument("--out", default=DEFAULT_OUT)
     parser.add_argument("--previous", help="an earlier filter3_merged.csv, to report what changed")
+    settings.add_set_option(parser)
     args = parser.parse_args()
+    args.labels = settings.require_results(args.labels, "The checked label set (final_label)", "--labels")
     if os.path.abspath(args.out).startswith(os.path.abspath(args.run)):
         raise SystemExit("ERROR: --out must not be inside the run folder; the run folder is only read")
 

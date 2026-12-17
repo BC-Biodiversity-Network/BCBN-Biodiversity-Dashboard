@@ -7,11 +7,12 @@ When to run: With a new Lunaris harvest, step L8c (how often is not
   decided yet), once the L8b Fir run is copied back.
 Where it runs: the Mac.
 Input:
-  - --old: filter3_final/filter3_merged.csv. Written by
+  The defaults come from lunaris_settings.py (names in brackets).
+  - --old: filter3_merged.csv in FILTER3_FINAL_DIR. Written by
     build_filter3_final.py (L7).
-  - --rules-new: rules_newly_kept_35b.csv. Written by
-    compare_filter2_35b.py (L8a).
-  - --run: the Fir run folder for the new needs_llm records
+  - --rules-new: rules_newly_kept_35b.csv in FILTER2_COMPARE_DIR.
+    Written by compare_filter2_35b.py (L8a).
+  - --run (GEO_RUN_NEW): the Fir run folder for the new needs_llm records
     (pass1/ and pass2/answers.jsonl, run.json, flash_attention.txt).
     Written by geo_filter_run.py (L8b) and copied back.
   - --answers-4b and --answers-35b: the two filter 2 runs' merged CSVs.
@@ -21,7 +22,8 @@ Input:
   - --harvest: lunaris_full_harvest.parquet. Written by
     lunaris_harvest_only.py (L1).
   - bc_filter_sources.csv next to this script. Hand-kept, in git.
-Output: in --out (default data/lunaris_bc_filter/filter3_final_union),
+Output: in --out (FILTER3_UNION_DIR, now
+  data/lunaris_bc_filter/filter3_final_union),
   which must be empty or new.
   - filter3_merged.csv: the union table. Read by
     export_lunaris_datasets.py (L9), filter3_union_sample.py, and
@@ -48,14 +50,14 @@ Rules:
   5. Self-check before writing: those steps on the reused rows alone
      must give filter3_merged.csv again, value for value, or it stops.
   6. Stops if the Fir run's answers are not exactly the new needs_llm
-     records once each, if run.json is not qwen3.6:35b-a3b with prompts
-     v3 and C4, or if flash attention was not off.
+     records once each, or if its run.json and flash_attention.txt do
+     not match the GEO_RUN_ settings of lunaris_settings.py (now
+     qwen3.6:35b-a3b, prompts v3 and C4, flash attention off).
   7. Stops if rules_newly_kept_35b.csv does not hold exactly the records
      only the 35b run keeps (hand "no" records aside).
-  8. Reads filter3_final, rules_newly_kept_35b.csv and the Fir run
-     needs_llm_new35b_qwen3.6-35b-a3b_nofa by default, written into the
-     code (its error message also names the Fir account and path): a new
-     harvest needs these changed or given.
+  8. Every default input and the output folder come from
+     lunaris_settings.py; the report's counts (rows reused, records
+     added) are worked out from the files read.
 Details: below.
 
 Filter 3 for the union keep set: a record is kept by filter 2 if the 4b run
@@ -132,14 +134,18 @@ sys.path.insert(0, HERE)
 import build_filter3_final as f3  # noqa: E402
 import compare_filter2_35b as cmp  # noqa: E402
 
-DEFAULT_OLD = "data/lunaris_bc_filter/filter3_final/filter3_merged.csv"
-DEFAULT_RULES_NEW = "data/lunaris_llm_runs/filter2_35b_compare/rules_newly_kept_35b.csv"
-DEFAULT_RUN = "data/lunaris_bc_filter/fir_runs/needs_llm_new35b_qwen3.6-35b-a3b_nofa"
-DEFAULT_OUT = "data/lunaris_bc_filter/filter3_final_union"
-RUN_NAME = "needs_llm_new35b_qwen3.6-35b-a3b_nofa"
-# What the Fir run must have been run with, as the first full run.
-EXPECTED_RUN = {"model": "qwen3.6:35b-a3b", "pass1_prompt": "v3", "pass2_prompt": "C4"}
-EXPECTED_FLASH_ATTENTION = "off"
+import lunaris_settings as settings  # noqa: E402
+
+# The inputs and the output folder, from lunaris_settings.py.
+DEFAULT_OLD = settings.FILTER3_MERGED
+DEFAULT_RULES_NEW = settings.RULES_NEWLY_KEPT
+DEFAULT_RUN = settings.GEO_RUN_NEW
+DEFAULT_OUT = settings.FILTER3_UNION_DIR
+# What the Fir run must have been run with, as the first full run (the
+# GEO_RUN_ settings in lunaris_settings.py).
+EXPECTED_RUN = {"model": settings.GEO_RUN_MODEL, "pass1_prompt": settings.GEO_RUN_PASS1_PROMPT,
+                "pass2_prompt": settings.GEO_RUN_PASS2_PROMPT}
+EXPECTED_FLASH_ATTENTION = settings.GEO_RUN_FLASH_ATTENTION
 # The columns worked out over the whole set; every other column of a reused
 # row is kept as it is.
 WHOLE_SET_COLUMNS = ["final_class", "decided_by", "note", "dup_group_id", "dup_group_size", "before_hand",
@@ -166,9 +172,10 @@ def check_run(run_dir, needs_ids):
     off. Read only.
     """
     expected = len(needs_ids)
-    copy_back = (f"Copy it back when the run is done (Mac, from backend/):\n    scp -r "
-                 f"'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/runs/{RUN_NAME}' "
-                 f"data/lunaris_bc_filter/fir_runs/")
+    run_dir = os.path.normpath(run_dir)
+    copy_back = (f"Copy it back when the run is done (Mac, from backend/, with your own Fir username):\n"
+                 f"    scp -r '<your Fir username>@fir.alliancecan.ca:/scratch/<your Fir username>/lunaris_llm/"
+                 f"bcf/runs/{os.path.basename(run_dir)}' {os.path.dirname(run_dir)}/")
     if not os.path.isdir(run_dir):
         raise SystemExit(f"STOP: the Fir run folder {run_dir} is not there yet.\n{copy_back}")
     for part in ["pass1", "pass2"]:
@@ -347,15 +354,15 @@ def split_table(table, column, order):
     return cmp.markdown([column] + SOURCES + ["all"], rows)
 
 
-def report(table, changes, rules_new, about, inputs, n_conflict, removed=None, applied=None):
-    """Return the union report as Markdown."""
+def report(table, changes, rules_new, about, inputs, n_conflict, removed=None, applied=None, n_old=None):
+    """Return the union report as Markdown. n_old is the number of filter3_final rows reused."""
     shown = table[table["dup_show"]]
     lines = ["# Filter 3 for the union keep set (4b or 35b)", "",
-             "Built by build_filter3_union.py: the 18,440 filter 3 rows reused, the 1,928 records only the 35b run "
-             "keeps added (step 1 rules, and the Fir run for their needs_llm records), less the records a filter 2 "
+             f"Built by build_filter3_union.py: the {n_old:,} filter 3 rows reused, the {len(rules_new):,} records "
+             "only the 35b run keeps added (step 1 rules, and the Fir run for their needs_llm records), less the records a filter 2 "
              "hand \"no\" leaves out, then copy groups, hand checks (with the later filter 3 hand decisions), front "
              "end groups and shown copies worked out again over the whole union, as in build_filter3_final.py. "
-             "Self-check passed: the same steps on the 18,440 alone, without the later hand decisions, give "
+             f"Self-check passed: the same steps on the {n_old:,} alone, without the later hand decisions, give "
              "filter3_final/filter3_merged.csv again, value for value.", "", "## Inputs", ""]
     lines += [f"- {name}: `{value}`" for name, value in inputs.items()]
     lines += [f"- Fir run: model {about.get('model')} ({about.get('model_digest', '')[:12]}), Ollama "
@@ -373,7 +380,7 @@ def report(table, changes, rules_new, about, inputs, n_conflict, removed=None, a
               split_table(table, "decided_by", sorted(table["decided_by"].unique())), "",
               f"Copy groups whose members differ in class or front end group: {n_conflict[0]:,} in class, "
               f"{n_conflict[1]:,} in front end group (`duplicate_conflicts.csv`).", "",
-              f"## The 18,440 against filter3_final", "",
+              f"## The {n_old:,} against filter3_final", "",
               f"{len(changes):,} of them differ from filter3_final in {', '.join(COMPARED)} "
               f"(`changes_vs_filter3_final.csv`)."]
     if len(changes):
@@ -407,6 +414,7 @@ def main():
     parser.add_argument("--out", default=DEFAULT_OUT)
     parser.add_argument("--self-check-only", action="store_true",
                         help="only rebuild filter3_final from its own rows and compare; needs no Fir run")
+    settings.add_set_option(parser)
     args = parser.parse_args()
 
     rules_new = f3.read_rules(args.rules_new)
@@ -464,7 +472,7 @@ def main():
     changes.to_csv(out("changes_vs_filter3_final.csv"), index=False, encoding="utf-8")
     removed.to_csv(out("removed_by_hand_no.csv"), index=False, encoding="utf-8")
     applied.to_csv(out("filter3_hand_applied.csv"), index=False, encoding="utf-8")
-    text = report(table, changes, rules_new, about, inputs, (n_class, n_group), removed, applied)
+    text = report(table, changes, rules_new, about, inputs, (n_class, n_group), removed, applied, n_old=len(old))
     with open(out("filter3_union_report.md"), "w", encoding="utf-8") as handle:
         handle.write(text)
     print(text)

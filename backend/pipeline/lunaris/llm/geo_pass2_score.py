@@ -241,6 +241,10 @@ def compare_lines(labels, runs, pass1_runs):
 
 def main():
     """Read the labels and the runs, and write the report."""
+    # lunaris_settings.py is read here, not at the top, because other scripts
+    # import this file where the settings are not needed (on Fir, or DataONE's).
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     parser.add_argument("--labels", required=True, help="the checked labels (final_label column)")
     parser.add_argument("--group", default="needs_llm", help="only the label rows of this group are scored")
@@ -249,6 +253,7 @@ def main():
     parser.add_argument("--model-run", action="append", default=[],
                         help="NAME=FOLDER of a geo_filter_run.py run folder (pass1/ and pass2/ inside)")
     parser.add_argument("--out", required=True)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if not args.run and not args.model_run:
         sys.exit("give at least one --run or --model-run")

@@ -8,8 +8,9 @@ Where it runs: the Mac.
 Input:
   - --candidates (default data/lunaris_biodiv_candidates.parquet).
     Written by build_lunaris_candidates.py.
-  - --species (default Results/bc_species_summary.csv, an absolute
-    path on the Mac): the BC species list. Written by
+  - --species (default BC_SPECIES_SUMMARY in RESULTS_DIR, from
+    lunaris_settings.py; the file is outside the repository, in the
+    Results folder): the BC species list. Written by
     pipeline/gbif/build_species_summary.py.
 Output:
   - --out (default data/lunaris_taxa.parquet): the same records with
@@ -71,9 +72,13 @@ import argparse
 import collections
 import os
 import re
+import sys
 import time
 
 import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lunaris_settings as settings  # noqa: E402
 
 
 # A capitalised word that could be a genus, family or higher rank. Three letters
@@ -604,8 +609,8 @@ def main():
         "--candidates", default="data/lunaris_biodiv_candidates.parquet",
         help="Path to the biodiversity candidates.")
     parser.add_argument(
-        "--species", default="/Users/lucia/Desktop/BCBN/Results/bc_species_summary.csv",
-        help="Path to the BC species summary.")
+        "--species", default=settings.BC_SPECIES_SUMMARY_PATH,
+        help="Path to the BC species summary (default: BC_SPECIES_SUMMARY in RESULTS_DIR).")
     parser.add_argument(
         "--out", default="data/lunaris_taxa.parquet",
         help="Where to write the annotated records.")
@@ -615,7 +620,10 @@ def main():
     parser.add_argument(
         "--none-out", default="data/lunaris_no_taxon.csv",
         help="Where to write the records that matched nothing.")
+    settings.add_set_option(parser)
     args = parser.parse_args()
+    args.species = settings.require_results(args.species, "The BC species summary (bc_species_summary.csv)",
+                                            "--species")
 
     started = time.perf_counter()
     print(f"Candidates: {args.candidates}")

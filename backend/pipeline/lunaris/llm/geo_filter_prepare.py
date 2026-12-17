@@ -7,13 +7,14 @@ When to run: With a new Lunaris harvest, step L6a (how often is not
   (L8a) also runs it, for the records the second filter 2 run adds.
 Where it runs: the Mac; the folder is then copied to Fir.
 Input:
-  - --rules (default data/lunaris_bc_filter/rules_2026_10_v2.csv): the
-    rules file. Written by build_bc_filter_rules.py (L4).
+  - --rules (default RULES in lunaris_settings.py, now
+    data/lunaris_bc_filter/rules_2026_10_v2.csv): the rules file.
+    Written by build_bc_filter_rules.py (L4).
   - --records: instead of a rules class, a CSV with a record_id column
     (such as the label set), for a test.
-  - --harvest: lunaris_full_harvest.parquet. Written by
-    lunaris_harvest_only.py (L1).
-  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+  - --harvest (default HARVEST_DIR): lunaris_full_harvest.parquet.
+    Written by lunaris_harvest_only.py (L1).
+  - --bc-boundary (default BC_BOUNDARY): bc_boundary_gbif.wkt. Written by
     pipeline/gbif/make_gbif_boundary.py.
 Output: in --out.
   - sample.csv, records.jsonl.gz and input.json. Read by
@@ -24,8 +25,9 @@ Rules:
   2. Stops if a record is listed twice or is not in the harvest.
   3. Every pass 1 prompt is built twice, from the harvest row and from
      its JSON copy; if any differ, nothing is written.
-  4. Reads rules_2026_10_v2.csv and harvest_2026_10_20 by default,
-     written into the code: a new harvest needs these changed or given.
+  4. The defaults come from lunaris_settings.py (RULES, HARVEST_DIR,
+     BC_BOUNDARY); a new harvest changes them there or with --set
+     NAME=value.
 Details: below.
 
 Make the input folder for a BC filter LLM run (geo_filter_run.py), on the
@@ -56,7 +58,7 @@ needs_llm, in the rules file's order, for the full run).
 Run, from backend/:
     python pipeline/lunaris/llm/geo_filter_prepare.py \
         --records data/lunaris_bc_filter/label_set_2026_10/needs_llm_150.csv \
-        --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt \
+        --bc-boundary ../frontend/src/geo/bc_boundary_gbif.wkt \
         --out data/lunaris_bc_filter/fir_inputs/label150
 """
 
@@ -73,6 +75,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
+import lunaris_settings as settings  # noqa: E402
 from bc_filter_rules import load_bc_shape  # noqa: E402
 import geo_pass2_prompt_c4  # noqa: E402
 import geo_prompt_v3  # noqa: E402
@@ -129,10 +132,11 @@ def main():
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument("--records", help="a CSV with a record_id column")
     choice.add_argument("--rules-class", help="every record of this class in the rules file, such as needs_llm")
-    parser.add_argument("--rules", default="data/lunaris_bc_filter/rules_2026_10_v2.csv")
-    parser.add_argument("--harvest", default="exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet")
-    parser.add_argument("--bc-boundary", required=True, help="bc_boundary_gbif.wkt")
+    parser.add_argument("--rules", default=settings.RULES)
+    parser.add_argument("--harvest", default=settings.HARVEST)
+    parser.add_argument("--bc-boundary", default=settings.BC_BOUNDARY_PATH, help="bc_boundary_gbif.wkt")
     parser.add_argument("--out", required=True)
+    settings.add_set_option(parser)
     args = parser.parse_args()
 
     rules = pd.read_csv(args.rules, keep_default_na=False)

@@ -10,8 +10,9 @@ Input:
     build_filter2_union.py (D7c).
   - dataone_lunaris_match.parquet in the harvest folder (HARVEST_NAME in
     dataone_settings.py). Written by match_lunaris.py (D6).
-  - The Lunaris filter 3 table (LUNARIS_FILTER3 in dataone_settings.py,
-    now data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv).
+  - The Lunaris filter 3 table (FILTER3_UNION_DIR in
+    lunaris/lunaris_settings.py, now
+    data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv).
     Written by build_filter3_union.py (L8c).
   - The records' fields and boxes, through filter3_records.py (D2, D3
     and D4 outputs).

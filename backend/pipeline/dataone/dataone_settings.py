@@ -21,7 +21,11 @@ Rules:
      Results folders) are under RESULTS_DIR, which is empty until a
      person fills it in; a step that needs one of them stops with a
      message saying which file and how to give it.
-  4. --set accepts only the names below, and stops on any other.
+  4. --set accepts the names below and those of
+     pipeline/lunaris/lunaris_settings.py (read by this file), and stops
+     on any other.
+  5. The three Lunaris files DataONE reads come from
+     pipeline/lunaris/lunaris_settings.py, not from here.
 Details: below.
 
 How a value is given, in order (the last one wins):
@@ -103,16 +107,11 @@ FILTER3_FIR_RUN = "dataone_needs_llm_qwen3.6-35b-a3b_nofa"
 # dataone_node_list.py --fetch; read by dataone_node_list.py.
 NODE_LIST_DATE = "2026-11-30"
 
-# The Lunaris files DataONE reads, relative to backend/. The Lunaris
-# harvest is written by lunaris_harvest_only.py (L1) and read by
-# match_lunaris.py (D6), build_filter2_union.py (D7c) and
-# build_filter3_final.py (D8d); the Lunaris filter 3 table is written by
-# build_filter3_union.py (L8c) and read by D6, build_filter3_rules.py (D8a)
-# and D8d; the Lunaris export is written by export_lunaris_datasets.py (L9)
-# and read by export_dataone_datasets.py (D9).
-LUNARIS_HARVEST = "exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet"
-LUNARIS_FILTER3 = "data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv"
-LUNARIS_EXPORT = "data/lunaris_export/lunaris_datasets.parquet"
+# The Lunaris files DataONE reads (the Lunaris harvest, its filter 3 table
+# and its export) are not set here: they come from
+# pipeline/lunaris/lunaris_settings.py (HARVEST_DIR, FILTER3_UNION_DIR and
+# EXPORT_DIR), so each is written in one place only. See LUNARIS_HARVEST_PATH
+# and the two next to it at the bottom of this file.
 
 # BC's outline, relative to the repository root. Written by
 # pipeline/gbif/make_gbif_boundary.py (a copy is kept here for the map).
@@ -160,7 +159,7 @@ DOCUMENT_MAX_404 = 20
 
 # The User-Agent of every request to DataONE (D1, D3 and
 # dataone_node_list.py --fetch): the project and a contact, as DataONE asks.
-USER_AGENT = "BCBN-Dashboard (BC Biodiversity Network, UBC; songyanf@student.ubc.ca)"
+USER_AGENT = "BCBN-Dashboard (BC Biodiversity Network, UBC; bcbn@biodiversity.ubc.ca)"
 
 # The group counts of the 2026-11-19 report, before the sign check on
 # single-box records. build_dataone_groups.py (D5) only prints them beside
@@ -175,6 +174,11 @@ LAST_GROUP_COUNTS = {"no_box": 246_155, "west_gt_east": 11_824, "inside_bc": 2_0
 
 SET_OPTION = "--set"
 _NAMES = [name for name in list(globals()) if name.isupper() and name not in ("BACKEND", "REPO", "SET_OPTION")]
+
+# The Lunaris settings file, which this one reads (and whose --set names
+# are therefore accepted too; it reads its own).
+sys.path.insert(0, os.path.join(BACKEND, "pipeline", "lunaris"))
+import lunaris_settings  # noqa: E402
 
 
 class SettingsError(SystemExit):
@@ -196,9 +200,10 @@ def _value_of(name, text):
 
 def overrides_from(argv):
     """
-    Return the --set NAME=VALUE pairs in argv as {name: value}, or stop
-    with a message for a name that is not a setting or a pair without "=".
-    Both "--set NAME=VALUE" and "--set=NAME=VALUE" are read.
+    Return the --set NAME=VALUE pairs in argv that name a value of this
+    file, as {name: value}. A name of pipeline/lunaris/lunaris_settings.py
+    is left to it; any other name, or a pair without "=", stops with a
+    message. Both "--set NAME=VALUE" and "--set=NAME=VALUE" are read.
     """
     found = {}
     for index, word in enumerate(argv):
@@ -212,6 +217,8 @@ def overrides_from(argv):
         if not sep:
             raise SettingsError(f"STOPPED: {SET_OPTION} needs NAME=VALUE, not {pair!r}")
         if name not in _NAMES:
+            if name in lunaris_settings._NAMES:
+                continue
             raise SettingsError(f"STOPPED: {SET_OPTION} {name}: there is no setting called {name} "
                                 f"(see pipeline/dataone/dataone_settings.py)")
         found[name] = _value_of(name, text)
@@ -277,9 +284,10 @@ FILTER3_RUN = os.path.join(DATA, "filter3_runs", FILTER3_FIR_RUN)
 EXPORT = os.path.join(DATA, "export")
 NODE_LIST = os.path.join(DATA, "node_list")
 
-LUNARIS_HARVEST_PATH = in_backend(LUNARIS_HARVEST)
-LUNARIS_FILTER3_PATH = in_backend(LUNARIS_FILTER3)
-LUNARIS_EXPORT_PATH = in_backend(LUNARIS_EXPORT)
+# The three Lunaris files, from pipeline/lunaris/lunaris_settings.py.
+LUNARIS_HARVEST_PATH = lunaris_settings.in_backend(lunaris_settings.HARVEST)
+LUNARIS_FILTER3_PATH = lunaris_settings.in_backend(lunaris_settings.UNION_MERGED)
+LUNARIS_EXPORT_PATH = lunaris_settings.in_backend(lunaris_settings.EXPORT_DATASETS)
 BC_BOUNDARY_PATH = os.path.normpath(os.path.join(REPO, BC_BOUNDARY))
 
 

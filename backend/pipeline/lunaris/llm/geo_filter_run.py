@@ -148,7 +148,7 @@ Run, from backend/ (the Mac test):
     python pipeline/lunaris/llm/geo_filter_run.py \
         --input data/lunaris_bc_filter/fir_inputs/label150 \
         --out data/lunaris_bc_filter/fir_mac_test/label150_qwen3.5-4b \
-        --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt \
+        --bc-boundary ../frontend/src/geo/bc_boundary_gbif.wkt \
         --model qwen3.5:4b --limit 2 --allow-cpu
 """
 

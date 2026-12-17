@@ -21,7 +21,7 @@ Details: below.
 
 The files of one cluster run, and the small helpers that read and write them.
 
-A run is one folder, for example ~/scratch/lunaris_llm/runs/test900 on Fir or
+A run is one folder, for example /scratch/$USER/lunaris_llm/runs/test900 on Fir or
 data/lunaris_llm_runs/test900 on the Mac. Inside it:
 
   run.json                  what the run is: source file, model, label,

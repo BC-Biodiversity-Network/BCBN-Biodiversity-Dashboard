@@ -9,11 +9,13 @@ When to run: Not part of the update: a trial (no date given; its output
   build_label_sample.py, so the file must stay.
 Where it runs: the Mac.
 Input:
-  - --rules (default data/lunaris_bc_filter/rules_2026_10.csv). Written
+  - --rules (default RULES_FIRST in lunaris_settings.py, now
+    data/lunaris_bc_filter/rules_2026_10.csv). Written
     by build_bc_filter_rules.py (L4).
-  - --harvest: lunaris_full_harvest.parquet (harvest_2026_10_20).
+  - --harvest (default HARVEST_DIR in lunaris_settings.py, now
+    harvest_2026_10_20): lunaris_full_harvest.parquet.
     Written by lunaris_harvest_only.py (L1).
-  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+  - --bc-boundary (default BC_BOUNDARY): bc_boundary_gbif.wkt. Written by
     pipeline/gbif/make_gbif_boundary.py.
   - --sample: a CSV of record ids to run instead, if given.
   - --compare-with: earlier trial folders, if given.
@@ -75,7 +77,7 @@ Output (--out), all ignored by git:
 
 Run, from backend/:
     python pipeline/lunaris/llm/geo_pass1_trial.py \
-        --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt \
+        --bc-boundary ../frontend/src/geo/bc_boundary_gbif.wkt \
         --compare-with data/lunaris_bc_filter/pass1_trial \
         --compare-with data/lunaris_bc_filter/pass1_trial_v2
 """
@@ -358,10 +360,13 @@ def write_comparison(path, sample, before, before_prompts, after, after_prompts)
 
 def main():
     """Draw the sample, run pass 1 on it, write the outputs, and compare with an earlier run if asked."""
+    # Imported here, not at the top: geo_filter_run.py imports this file on
+    # Fir, where lunaris_settings.py is not needed.
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
-    parser.add_argument("--rules", default="data/lunaris_bc_filter/rules_2026_10.csv")
-    parser.add_argument("--harvest", default="exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet")
-    parser.add_argument("--bc-boundary", required=True, help="bc_boundary_gbif.wkt")
+    parser.add_argument("--rules", default=settings.RULES_FIRST)
+    parser.add_argument("--harvest", default=settings.HARVEST)
+    parser.add_argument("--bc-boundary", default=settings.BC_BOUNDARY_PATH, help="bc_boundary_gbif.wkt")
     parser.add_argument("--out", default=DEFAULT_OUT)
     parser.add_argument("--compare-with", action="append", default=[],
                         help="an earlier run's output folder, to compare with; may be given more than once")
@@ -370,6 +375,7 @@ def main():
     parser.add_argument("--seed", type=int, default=20261022)
     parser.add_argument("--sample", help="a CSV with a record_id column: run these records, in this order, "
                                          "instead of drawing the trial sample")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     out = args.out
 

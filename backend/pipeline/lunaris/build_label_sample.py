@@ -9,21 +9,23 @@ When to run: Not part of the update: a one-off sample from October 2026
   DataONE's copy_groups.py, so the file must stay.
 Where it runs: the Mac.
 Input:
-  - --population: rules_2026_10_v2.csv. Written by
-    build_bc_filter_rules.py (L4).
-  - --harvest: lunaris_full_harvest.parquet (harvest_2026_10_20).
-    Written by lunaris_harvest_only.py (L1).
+  - --population (default RULES in lunaris_settings.py, now
+    rules_2026_10_v2.csv). Written by build_bc_filter_rules.py (L4).
+  - --harvest (default HARVEST_DIR, now harvest_2026_10_20):
+    lunaris_full_harvest.parquet. Written by lunaris_harvest_only.py (L1).
   - --trial-sample: pass1_trial_v3/sample.csv. Written by
     geo_pass1_trial.py.
-  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+  - --bc-boundary (default BC_BOUNDARY): bc_boundary_gbif.wkt. Written by
     pipeline/gbif/make_gbif_boundary.py.
-Output: in --out (default data/lunaris_bc_filter/label_set_2026_10).
+Output: in --out (default LABEL_SAMPLE_DIR, now
+  data/lunaris_bc_filter/label_set_2026_10; files there are written over).
   - index.csv, records.txt and README.md. Filled in by hand; the checked
     labels were then read by geo_pass2_score.py and
     build_filter3_final.py (L7, as the label set in Results).
 Rules:
-  1. Stops unless all 40 trial records are found in the population;
-     they and any copy of them are left out.
+  1. Stops unless every trial record of --trial-sample (40 in October
+     2026) is found in the population; they and any copy of them are
+     left out.
   2. Copies: the same UUID at the end of the id, or the same title and
      the same non-empty abstract (case and spacing ignored), linked into
      groups; at most one record per group is drawn, the lowest id.
@@ -70,9 +72,9 @@ Output (--out, ignored by git):
                instructions and no place list
   README.md    the seed, population file, exclusions, counts, how to rerun
 
-Run, from backend/:
-    python pipeline/lunaris/build_label_sample.py \
-        --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt
+Run, from backend/ (--out defaults to the existing label set folder, and the
+files in it are written over: give a new --out):
+    python pipeline/lunaris/build_label_sample.py --out <new folder>
 """
 
 import argparse
@@ -87,6 +89,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "llm"))
 from bc_filter_rules import load_bc_shape  # noqa: E402
+import lunaris_settings as settings  # noqa: E402
 from geo_pass1_trial import read_harvest  # noqa: E402
 from geo_record_text import record_text  # noqa: E402
 
@@ -155,6 +158,12 @@ def read_population(rules_path, harvest_path):
 def read_trial_ids(trial_sample):
     """Return the record ids of the pass 1 and pass 2 trials, from the pass 1 trial's sample.csv."""
     return set(pd.read_csv(trial_sample, keep_default_na=False)["record_id"])
+
+
+def check_trials_found(found, trial_ids, trial_sample):
+    """Stop unless every trial record (however many the trial sample holds) is in the population."""
+    if found != len(trial_ids):
+        sys.exit(f"expected all {len(trial_ids)} trial records of {trial_sample} in the population, found {found}")
 
 
 def draw_sample(population, trial_ids, seed):
@@ -288,7 +297,7 @@ def write_readme(path, args, figures, sample, characters):
         "",
         "```",
         "python pipeline/lunaris/build_label_sample.py \\",
-        "    --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt",
+        "    --bc-boundary <bc_boundary_gbif.wkt>",
         "```",
         "",
         "The same seed and the same input files give the same 200 records.",
@@ -300,20 +309,20 @@ def write_readme(path, args, figures, sample, characters):
 def main():
     """Draw the sample and write index.csv, records.txt and README.md."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
-    parser.add_argument("--population", default="data/lunaris_bc_filter/rules_2026_10_v2.csv")
-    parser.add_argument("--harvest", default="exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet")
+    parser.add_argument("--population", default=settings.RULES)
+    parser.add_argument("--harvest", default=settings.HARVEST)
     parser.add_argument("--trial-sample", default="data/lunaris_bc_filter/pass1_trial_v3/sample.csv",
                         help="the trials' sample.csv, whose records are left out")
-    parser.add_argument("--bc-boundary", required=True, help="bc_boundary_gbif.wkt")
-    parser.add_argument("--out", default="data/lunaris_bc_filter/label_set_2026_10")
+    parser.add_argument("--bc-boundary", default=settings.BC_BOUNDARY_PATH, help="bc_boundary_gbif.wkt")
+    parser.add_argument("--out", default=settings.LABEL_SAMPLE_DIR)
     parser.add_argument("--seed", type=int, default=SEED)
+    settings.add_set_option(parser)
     args = parser.parse_args()
 
     population = read_population(args.population, args.harvest)
     trial_ids = read_trial_ids(args.trial_sample)
     figures = counts(population, trial_ids)
-    if figures["trial_found"] != 40:
-        sys.exit(f"expected the 40 trial records in the population, found {figures['trial_found']}")
+    check_trials_found(figures["trial_found"], trial_ids, args.trial_sample)
     sample = draw_sample(population, trial_ids, args.seed)
 
     os.makedirs(args.out, exist_ok=True)

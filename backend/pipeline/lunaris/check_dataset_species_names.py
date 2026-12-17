@@ -43,9 +43,12 @@ Rules:
      its match goes to our species; otherwise deferred.
   5. Names are compared without subgenus and without case.
   6. New GBIF calls wait 1 second apart; --offline uses only the cache.
-  7. Every row it confirms or rejects gets checked_by "Lucia" and
-     checked_date 2026-10-29, written into the code: a later run stamps
-     that same date.
+  7. A row it confirms or rejects for the first time, or with a result
+     different from the one the list holds, gets checked_by "Lucia" and
+     checked_date the day of the run; a row whose status and evidence come
+     out the same keeps its own checked_by and checked_date.
+  8. Requests carry the User-Agent of lunaris_settings.py (USER_AGENT:
+     the project and a contact).
 Details: below.
 
 Checks the rows of the hand-checked name list for species matching
@@ -101,6 +104,7 @@ import sys
 import time
 import unicodedata
 import urllib.parse
+from datetime import date
 import urllib.request
 
 import pandas as pd
@@ -108,11 +112,11 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import match_dataset_species as ms  # noqa: E402
+import lunaris_settings as settings  # noqa: E402
 
 DEFAULT_MATCHES = ms.DEFAULT_OUT
 DEFAULT_CACHE = "data/lunaris_species_match/gbif_name_checks.json"
 CHECKED_BY = "Lucia"
-CHECKED_DATE = "2026-10-29"
 
 GBIF_MATCH = "https://api.gbif.org/v1/species/match"
 GBIF_NAMES = "https://api.gbif.org/v1/species"
@@ -341,7 +345,7 @@ class GbifCache:
     @staticmethod
     def fetch(url):
         """Return the JSON answer of one GBIF request."""
-        request = urllib.request.Request(url, headers={"User-Agent": "BCBN dashboard name check"})
+        request = urllib.request.Request(url, headers=settings.HEADERS)
         with urllib.request.urlopen(request, timeout=30) as response:
             return json.load(response)
 
@@ -370,8 +374,15 @@ def gbif_answers(cache, written, kingdom):
 
 # --- The whole list --------------------------------------------------------
 
-def check_rows(rows, facts, written, cache):
-    """Return the rows with status, evidence, checked_by and checked_date filled, and the kind of each row."""
+def check_rows(rows, facts, written, cache, today=None):
+    """
+    Return the rows with status, evidence, checked_by and checked_date
+    filled, and the kind of each row. A confirmed or rejected row whose
+    status and evidence come out as the list already holds them keeps its
+    checked_by and checked_date; a new or changed result gets CHECKED_BY
+    and today (the day of the run, unless given).
+    """
+    today = today or date.today().isoformat()
     checked, kinds = [], []
     for row in rows:
         name, species = row["name_as_written"], facts[row["specieskey"]]
@@ -387,8 +398,9 @@ def check_rows(rows, facts, written, cache):
             match, exact = gbif_answers(cache, form, species["kingdom"])
             status, evidence = check_scientific(name, form, species["col_name"], match, exact)
         done = status != "deferred"
-        checked.append({**row, "status": status, "evidence": evidence,
-                        "checked_by": CHECKED_BY if done else "", "checked_date": CHECKED_DATE if done else ""})
+        same = (row["status"], row["evidence"]) == (status, evidence) and row["checked_date"]
+        by, on = ((row["checked_by"], row["checked_date"]) if same else (CHECKED_BY, today)) if done else ("", "")
+        checked.append({**row, "status": status, "evidence": evidence, "checked_by": by, "checked_date": on})
         kinds.append(kind)
     return checked, kinds
 
@@ -400,6 +412,7 @@ def main():
     parser.add_argument("--matches", default=DEFAULT_MATCHES, help="the match table, for the names as written")
     parser.add_argument("--cache", default=DEFAULT_CACHE)
     parser.add_argument("--offline", action="store_true", help="use only cached GBIF answers")
+    settings.add_set_option(parser)
     args = parser.parse_args()
 
     con = ms.open_species(ms.DEFAULT_SPECIES, ms.DEFAULT_BCSEE)

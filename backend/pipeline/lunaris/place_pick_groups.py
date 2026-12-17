@@ -8,6 +8,8 @@ When to run: Not part of the update: a statistics-only look at the place lookup
   record.
 Where it runs: the Mac.
 Input:
+  (The default paths come from lunaris_settings.py: EXPORT_DIR; --set
+  NAME=value changes one for a run.)
   - --stage3: hand_check.csv and names.csv. Written by
     place_pick_checks.py.
   - --run: answers.jsonl. Written by place_pick_run.py.
@@ -78,6 +80,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import place_pick_checks as checks  # noqa: E402
+import lunaris_settings as settings  # noqa: E402
 
 # The smallest group the report calls "not tiny".
 MIN_GROUP = 15
@@ -165,8 +168,9 @@ def main():
     parser.add_argument("--stage3", required=True, help="stage 3's folder (hand_check.csv and names.csv)")
     parser.add_argument("--run", required=True, help="the run folder (answers.jsonl), read only")
     parser.add_argument("--input", required=True, help="the input folder (items.jsonl.gz)")
-    parser.add_argument("--datasets", default="data/lunaris_export/lunaris_datasets.parquet")
+    parser.add_argument("--datasets", default=settings.EXPORT_DATASETS)
     parser.add_argument("--out", required=True)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if os.path.exists(args.out):
         raise SystemExit(f"ERROR: {args.out} already exists; move it aside first")

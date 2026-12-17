@@ -48,7 +48,8 @@ def test_a_complete_run_passes(tmp_path):
 def test_a_missing_run_folder_says_how_to_copy_it_back(tmp_path):
     with pytest.raises(SystemExit, match="is not there yet") as stop:
         un.check_run(str(tmp_path / "nothing"), {"a"})
-    assert "scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/runs/" in str(stop.value)
+    assert ("scp -r '<your Fir username>@fir.alliancecan.ca:/scratch/<your Fir username>/lunaris_llm/bcf/runs/nothing'"
+            in str(stop.value))
 
 
 def test_missing_merged_files_stop(tmp_path):

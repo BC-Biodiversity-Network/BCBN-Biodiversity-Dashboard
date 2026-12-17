@@ -208,6 +208,7 @@ runs" means a laptop with the repository (section 5).
 
 | Script | What it is, and why it is kept |
 |---|---|
+| `lunaris_settings.py` | Every folder and file name of one harvest and its runs, the files outside the repository (`RESULTS_DIR`) and the User-Agent of web requests. Read by every Mac script, by DataONE's settings and by `build_api_datasets.py`; never run on its own. |
 | `bc_filter_rules.py` | The BC rules of filter 3 (boxes, points, BC-only catalogues). Used by L4, L6a, L6b, L7, L8a, L9 and DataONE's filter 3 and export. |
 | `geonames_lookup.py` | The GeoNames lookup: up to 10 places a name can mean. Used by L6b and L5; run on its own only for the geography trials. |
 | `filter3_checks.py` | The counts and samples L7 writes for a person to read; its helpers are used by L8a and DataONE. |
@@ -235,7 +236,7 @@ so each list has to be checked against the new data.
 |---|---|---|---|
 | `bc_filter_sources.csv` | A catalogue (`source`) that holds only BC data (`bc`) or only another province's or town's data (`not_bc`). | L4 (and every script using `bc_filter_rules.py`), L7 and L8c (the 16 BC-only catalogues); DataONE D8a | New catalogues in the harvest (L2 lists them) that hold only BC data, or only another province's. |
 | `bc_places.csv` | A BC place name and whether its mention counts as BC (`yes`, `no`, or `special` for Vancouver). Used only for cross-check columns, never to decide. | `bc_filter_rules.py` (L4); DataONE D8b and the label sets | Nothing needed: it decides nothing. |
-| `filter2_hand_decisions.csv` | A record kept (`yes`) or left out (`no`) by hand in filter 2, whatever the models said, with the reason, who and when. | L8a, L8c and the follow-up checks | That every id is still in the harvest and still needs the decision; failed records of the new runs need new rows. |
+| `filter2_hand_decisions.csv` | A record kept (`yes`) or left out (`no`) by hand in filter 2, whatever the models said, with the reason, who and when. | L4 (only for records whose answer failed), L8a, L8c and the follow-up checks | That every id is still in the harvest and still needs the decision; failed records of the new runs need new rows. |
 | `filter3_hand_decisions.csv` | A record's filter 3 class set by hand, passed on to its whole copy group. | L8c | That every id is still in the harvest, and the class still holds for the new text. |
 | `dataset_species_names_manual.csv` | An organism name as written in the datasets, the species it is, why, and how it was checked (`status` confirmed, deferred or rejected). Only confirmed rows link. | L11a, L11c (and DataONE D10 through them); L11b fills the status columns | New names the matcher cannot link; and, every month, that each confirmed row's species key still has a card (L11a stops if not). |
 | `lunaris_catalogue_names.csv` | A catalogue id and the readable name the site shows. | L9 | L9 stops if a catalogue has no name: add new catalogues. |
@@ -259,22 +260,39 @@ with the repository and its `.venv`, not only Lucia's Mac. "Fir" means the
 Alliance cluster Fir. Run the scripts from inside `backend/`: several take
 paths relative to where they are run from.
 
-**Folder names and fixed values written into the code.** A new harvest
-needs each of these changed or given on the command line:
+**Folder names and dates: `lunaris_settings.py`.** Every folder or file
+name that belongs to one harvest and its runs (the harvest folder, the
+filter 2 run CSVs, the two rules files, the Fir geography runs and their
+expected model and prompts, `filter3_final`, `filter3_final_union`,
+`filter2_35b_compare`, the export folder) is written once, with a comment,
+in `lunaris_settings.py`, and every Mac script takes its defaults from
+there. For a new harvest, change them there (and commit), or give one for
+a single run with `--set NAME=value`, which every Mac script accepts (for
+example `--set HARVEST_DIR=exploration/lunaris/harvest_2027_03_01`). DataONE
+reads its three Lunaris paths, and `build_api_datasets.py` the Lunaris
+harvest date, from the same file. The scripts that run on Fir do not read
+it: their folders are given on the command line by the submit scripts.
+
+**Files outside the repository.** The checked label set (L7), the source
+check (L10) and the BC species list (`build_lunaris_taxa.py`) are not in
+the repository. They are found under `RESULTS_DIR` (empty in
+`lunaris_settings.py`; give it with `--set RESULTS_DIR=<folder>` or the
+environment variable `BCBN_RESULTS_DIR`). A step that needs one stops with
+a message naming the file and how to give it.
+
+**What is still written into the code.** These are facts of past hand
+checks, not names of a harvest:
 
 | File | What is written in | What it stands for |
 |---|---|---|
-| `build_bc_filter_rules.py` (L4) | `harvest_2026_10_20` (default `--harvest`); `rules_2026_10.csv` (default `--out`) | The current harvest; the first rules file. |
-| `build_bc_filter_rules.py` (L4) | `FAILED_IN_FULL_RUN`: 3 record ids | The 3 records whose filter 2 answer failed in the 2026-10-20 run, kept as biodiversity data by hand. Any other failed record stops L4. |
-| `llm/geo_filter_prepare.py` (L6a) | `rules_2026_10_v2.csv`, `harvest_2026_10_20` | The rules file and harvest of the current build. |
-| `build_filter3_final.py` (L7) | `harvest_2026_10_20`, `rules_2026_10_v2.csv`, `needs_llm_qwen3.6-35b-a3b_nofa`, `label150_qwen3.6-35b-a3b_nofa`, `label_set_final_2026-10-26.csv` in Results | The harvest, rules, geography run, earlier label run and label set of the current build. |
 | `build_filter3_final.py` (L7) | The 7 DFO trawl series datasets (by UUID) and 3 Hakai records, with their hand-checked classes (2026-10-27) | Hand checks written into the code, not in `filter3_hand_decisions.csv`. |
-| `compare_filter2_35b.py` (L8a) | `harvest_2026_10_20`; the two 2026-10-20 merged CSVs (`RUN_4B`, `RUN_35B`); `fir_test900_qwen3.6-35b-a3b_nofa`; `filter3_final`; `rules_2026_10_v2.csv`; `test_set_reviewed_harvest_2026_10.csv` | The inputs of the current comparison. Several other scripts read these same constants. |
-| `build_filter3_union.py` (L8c) | `filter3_final`, `rules_newly_kept_35b.csv`, the run `needs_llm_new35b_qwen3.6-35b-a3b_nofa` (its error message also names the Fir account and path); the run must be qwen3.6:35b-a3b, prompts v3 and C4, flash attention off | The second geography run of the current build. |
-| `export_lunaris_datasets.py` (L9) | `harvest_2026_10_20` (main and raw XML); the two geography runs; the two 2026-10-20 filter 2 CSVs | The current export. |
-| `export_dataset_source_checks.py` (L10) | `Results/lunaris_source_check_2026-11/` (an absolute path); checked on 2026-11-02 (and 2026-11-03 for some hand checks) | The November 2026 source check. |
-| `check_dataset_species_names.py` (L11b) | `checked_by` "Lucia" and `checked_date` 2026-10-29 | Every row it confirms or rejects gets that date, even on a later run. |
-| `../build_api_datasets.py` | `harvest_2026_10_20` (through L9's default) and DataONE's `harvest_2026_11_18` | The harvest dates in `datasets_info.json`, read from the folder names. |
+| `check_dataset_species_names.py` (L11b) | `checked_by` "Lucia" | The name written on a row whose result is new or changed; that row's `checked_date` is the day of the run, and an unchanged row keeps its own. |
+| `export_dataset_source_checks.py` (L10) | The catalogues checked by hand and the access each gets | The November 2026 source check's hand checks; the check dates are settings (`SOURCE_CHECK_DATE`, `SOURCE_CHECK_HAND_DATE`). |
+
+**Failed filter 2 answers (L4).** A record whose filter 2 answer failed is
+kept or left out by its row in `filter2_hand_decisions.csv` (kept yes or
+no); a failed record with no row there stops L4. In the 2026-10-20 run
+three records failed, and they are the three "yes" rows of 2026-10-21.
 
 **The order of L8 is historical.** Filter 3 was first built on the 4b
 filter 2 run alone (L4 to L7). The 35b run came later, and L8 merged its
@@ -294,16 +312,16 @@ near BC's bounding rectangle (`BC_RECTANGLE_MARGIN = 1.0` in
 **The source check is not in the repository (L10).** The November 2026
 check of the original catalogues was done with three scripts that are not
 in the repo: `source_check_fetch.py`, `source_check_compare.py` and
-`source_check_common.py`, in `~/Desktop/BCBN/Results/lunaris_source_check_2026-11/`
-with its `README.txt`, plus Lucia's hand checks. L10 only turns that
+`source_check_common.py`, in the folder `lunaris_source_check_2026-11/` of
+the Results folder (`SOURCE_CHECK_DIR` under `RESULTS_DIR`), with its
+`README.txt`, plus Lucia's hand checks. L10 only turns that
 check into the site's file. A new harvest needs the check run again.
 
-**The BC boundary.** Several steps need `--bc-boundary`
-(`bc_boundary_gbif.wkt`, written by `pipeline/gbif/make_gbif_boundary.py`).
-There are two copies: `frontend/src/geo/bc_boundary_gbif.wkt` in the
-repository, and one in `~/Desktop/BCBN/Results/` that the examples in the
-headers point to. They were identical on 2026-12-16. Use
-`frontend/src/geo/bc_boundary_gbif.wkt`.
+**The BC boundary.** Several steps read `bc_boundary_gbif.wkt` (written
+by `pipeline/gbif/make_gbif_boundary.py`). Their `--bc-boundary` default
+is the copy in the repository, `frontend/src/geo/bc_boundary_gbif.wkt`
+(`BC_BOUNDARY` in `lunaris_settings.py`). The copy in the Results folder
+that earlier runs used was identical on 2026-12-16.
 
 **Outputs are not written over by accident.** Most steps stop if their
 output is already there (L1, L8a, L8c, L9 unless `--replace`, L10, L11a,

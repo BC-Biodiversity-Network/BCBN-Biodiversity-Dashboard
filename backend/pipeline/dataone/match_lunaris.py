@@ -9,10 +9,10 @@ Input:
   - dataone_groups.parquet and dataone_full_harvest_versions.parquet in
     the harvest folder (HARVEST_NAME in dataone_settings.py). Written by
     build_dataone_groups.py (D5) and mark_versions.py (D2).
-  - The Lunaris harvest (LUNARIS_HARVEST in dataone_settings.py, now
+  - The Lunaris harvest (HARVEST_DIR in lunaris/lunaris_settings.py, now
     exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet).
     Written by lunaris_harvest_only.py (L1).
-  - The Lunaris filter 3 table (LUNARIS_FILTER3, now
+  - The Lunaris filter 3 table (FILTER3_UNION_DIR in lunaris_settings.py, now
     data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv).
     Written by build_filter3_union.py (L8c).
 Output:
@@ -128,7 +128,7 @@ import dataone_settings as settings  # noqa: E402
 GROUPS = settings.GROUPS
 OUT = settings.MATCH
 # The Lunaris harvest and filter 3 table DataONE is matched against, from
-# dataone_settings.py (LUNARIS_HARVEST, LUNARIS_FILTER3).
+# lunaris/lunaris_settings.py through dataone_settings.py.
 LUNARIS_HARVEST = settings.LUNARIS_HARVEST_PATH
 LUNARIS_RESULTS = settings.LUNARIS_FILTER3_PATH
 MIN_TITLE = 25          # shorter titles ("Water quality") are too generic to match

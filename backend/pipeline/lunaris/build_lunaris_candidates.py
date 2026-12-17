@@ -115,6 +115,9 @@ def build_candidates(harvest_path, out_path):
 
 
 def main():
+    # lunaris_settings.py is read here, not at the top, because other scripts
+    # import this file where the settings are not needed (on Fir, or DataONE's).
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(
         description="Apply the biodiversity keyword filter to the Lunaris harvest."
     )
@@ -128,6 +131,7 @@ def main():
         default="data/lunaris_biodiv_candidates.parquet",
         help="Where to write the biodiversity candidates.",
     )
+    settings.add_set_option(parser)
     args = parser.parse_args()
 
     print(f"Harvest: {args.harvest}")

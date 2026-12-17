@@ -37,6 +37,8 @@ Rules:
   6. The identifier is the DOI, else the URL identifier.
   7. A box missing one of its four edges is skipped.
   8. --limit N stops after N records, for a test.
+  9. Its requests carry the User-Agent of lunaris_settings.py
+     (USER_AGENT: the project and a contact).
 Details: below.
 
 Harvest ALL Lunaris records once and save to a local parquet, so every
@@ -311,10 +313,14 @@ def main():
     is already there, so a finished harvest is never re-fetched by accident.
     --limit stops after that many records, for a quick test run.
     """
+    # lunaris_settings.py is read here, not at the top, because other scripts
+    # import this file where the settings are not needed (on Fir, or DataONE's).
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(description="Harvest all Lunaris records to parquet.")
     parser.add_argument("--outdir", default="harvest")
     parser.add_argument("--limit", type=int, default=None,
                         help="stop after this many records (for testing); default: all")
+    settings.add_set_option(parser)
     args = parser.parse_args()
 
     shard_dir = os.path.join(args.outdir, "shards")
@@ -351,7 +357,7 @@ def main():
     # Start asking Lunaris for records. It usually also reports how many there
     # are in total, which is only used to print progress, so don't give up if
     # that number is missing.
-    sickle = Sickle(LUNARIS_OAI)
+    sickle = Sickle(LUNARIS_OAI, headers=settings.HEADERS)  # User-Agent: the project and a contact
     records = sickle.ListRecords(metadataPrefix="oai_datacite")
     try:
         total = int(records.resumption_token.complete_list_size)

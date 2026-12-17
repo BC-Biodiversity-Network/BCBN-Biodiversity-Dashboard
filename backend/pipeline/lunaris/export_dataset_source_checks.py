@@ -8,14 +8,16 @@ When to run: With a new Lunaris harvest, step L10 (how often is not
 Where it runs: the Mac.
 Input:
   - --table and --not-checked: source_check_table.csv and
-    not_checked.csv in Results/lunaris_source_check_2026-11/, from the
-    November 2026 source check. That check was done with three scripts
-    that are NOT in this repo: source_check_fetch.py,
-    source_check_compare.py and source_check_common.py, in that same
-    folder, with its README.txt.
-  - --hand: hand_check_2026-11-02.csv in the same folder: Lucia's hand
-    checks, part of the same source check.
-  - --datasets: data/lunaris_export/lunaris_datasets.parquet. Written by
+    not_checked.csv in the source check folder (SOURCE_CHECK_DIR in
+    RESULTS_DIR, lunaris_settings.py; now lunaris_source_check_2026-11
+    in the Results folder, outside the repository), from the November
+    2026 source check. That check was done with three scripts that are
+    NOT in this repo: source_check_fetch.py, source_check_compare.py and
+    source_check_common.py, in that same folder, with its README.txt.
+  - --hand: the hand checks in the same folder (SOURCE_CHECK_HAND_FILE,
+    now hand_check_2026-11-02.csv): Lucia's hand checks, part of the same
+    source check.
+  - --datasets: lunaris_datasets.parquet in EXPORT_DIR. Written by
     export_lunaris_datasets.py (L9).
 Output:
   - --out (default data/api/dataset_source_checks.parquet): one row per
@@ -34,13 +36,15 @@ Rules:
      shown dataset matches.
   6. FRDR, Water Hub and PANGAEA hand checks must say Open, or it stops;
      a hand check from a catalogue it does not know stops it.
-  7. Checked on 2026-11-02; the FRDR, Water Hub and PANGAEA hand checks
-     2026-11-03.
+  7. checked_on is SOURCE_CHECK_DATE (now 2026-11-02); for the FRDR,
+     Water Hub and PANGAEA hand checks SOURCE_CHECK_HAND_DATE (now
+     2026-11-03). The files hold no date, so these are settings.
   8. Zenodo's licence id is replaced by the name and link of Zenodo's
      own DataCite record when that names the same licence.
-  9. Reads Results/lunaris_source_check_2026-11 (an absolute path on
-     the Mac) by default, written into the code: a new source check
-     needs this changed or given.
+  9. Stops with a message naming the file when a source check file is
+     not there (RESULTS_DIR empty or the file missing). A new source
+     check changes the SOURCE_CHECK_ settings or gives them with --set
+     NAME=value.
 Details: below.
 
 Writes backend/data/api/dataset_source_checks.parquet: what the November
@@ -50,7 +54,7 @@ filled only when it was actually checked (null otherwise).
 
 What it reads (read only):
   --table     the source check's one-row-per-dataset table
-              (Results/lunaris_source_check_2026-11/source_check_table.csv)
+              (source_check_table.csv in SOURCE_CHECK_DIR)
   --not-checked  its list of the datasets it could not check (not_checked.csv)
   --hand      Lucia's hand checks (hand_check_2026-11-02.csv): the 24
               datasets the API check could not reach (Polar Data Catalogue,
@@ -69,8 +73,9 @@ The columns:
                      dataset's own catalogue, or, for a CanWIN copy of an
                      Open Government Portal or Columbia Basin Water Hub
                      record, that original catalogue
-  checked_on         the day of the check (2026-11-02, or 2026-11-03 for the
-                     FRDR, Water Hub and PANGAEA hand checks). The site shows
+  checked_on         the day of the check (SOURCE_CHECK_DATE, 2026-11-02, or
+                     SOURCE_CHECK_HAND_DATE, 2026-11-03, for the FRDR, Water
+                     Hub and PANGAEA hand checks). The site shows
                      one date for all ("as of 3 November 2026"); this is
                      each row's real one
   checked_how        "source API", "DataCite" (FRDR and DataStream, whose
@@ -94,8 +99,9 @@ The columns:
                      deleted or private), false when it does, null when not
                      checked
 
-Run, from backend/:
-    python pipeline/lunaris/export_dataset_source_checks.py
+Run, from backend/ (RESULTS_DIR is the folder that holds the source check
+folder):
+    python pipeline/lunaris/export_dataset_source_checks.py --set RESULTS_DIR=<folder>
 It stops if the output file exists already (move it aside first).
 """
 
@@ -109,13 +115,17 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-RESULTS = "/Users/lucia/Desktop/BCBN/Results/lunaris_source_check_2026-11"
-DEFAULT_TABLE = os.path.join(RESULTS, "source_check_table.csv")
-DEFAULT_NOT_CHECKED = os.path.join(RESULTS, "not_checked.csv")
-DEFAULT_HAND = os.path.join(RESULTS, "hand_check_2026-11-02.csv")
-DEFAULT_DATASETS = "data/lunaris_export/lunaris_datasets.parquet"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lunaris_settings as settings  # noqa: E402
+
+# The source check's files (outside the repository, in RESULTS_DIR) and the
+# day of the check, from lunaris_settings.py.
+DEFAULT_TABLE = settings.SOURCE_CHECK_TABLE
+DEFAULT_NOT_CHECKED = settings.SOURCE_CHECK_NOT_CHECKED
+DEFAULT_HAND = settings.SOURCE_CHECK_HAND
+DEFAULT_DATASETS = settings.EXPORT_DATASETS
 DEFAULT_OUT = "data/api/dataset_source_checks.parquet"
-CHECKED_ON = "2026-11-02"
+CHECKED_ON = settings.SOURCE_CHECK_DATE
 
 # The access values, and whether each counts as open for the Access filter
 # (every other value counts as restricted). db.py checks the file against
@@ -160,10 +170,11 @@ BY_RECORD_ID = {WATER_HUB: "oai:canwin-datahub.ad.umanitoba.ca:", PANGAEA: "oai:
 # The catalogue a hand check names, when it is not the dataset's own: the
 # CanWIN rows are copies, checked on the Columbia Basin Water Hub.
 HAND_CATALOGUE = {WATER_HUB: "Columbia Basin Water Hub"}
-# The hand checks done on 3 November, FRDR among them (Lucia's notes say
-# 2026-11-03); every other one is CHECKED_ON.
-HAND_CHECKED_ON = {WATER_HUB: "2026-11-03", PANGAEA: "2026-11-03"}
-FRDR_CHECKED_ON = "2026-11-03"
+# The hand checks done on a later day (SOURCE_CHECK_HAND_DATE; 3 November
+# 2026 in the November check, FRDR among them, as Lucia's notes say); every
+# other one is CHECKED_ON.
+HAND_CHECKED_ON = {WATER_HUB: settings.SOURCE_CHECK_HAND_DATE, PANGAEA: settings.SOURCE_CHECK_HAND_DATE}
+FRDR_CHECKED_ON = settings.SOURCE_CHECK_HAND_DATE
 
 LICENCE = pa.struct([("name", pa.string()), ("uri", pa.string())])
 SCHEMA = pa.schema([
@@ -365,7 +376,13 @@ def main():
     parser.add_argument("--hand", default=DEFAULT_HAND)
     parser.add_argument("--datasets", default=DEFAULT_DATASETS)
     parser.add_argument("--out", default=DEFAULT_OUT)
+    settings.add_set_option(parser)
     args = parser.parse_args()
+    args.table = settings.require_results(args.table, "The source check table (source_check_table.csv)", "--table")
+    args.not_checked = settings.require_results(args.not_checked, "The source check's not_checked.csv",
+                                                "--not-checked")
+    args.hand = settings.require_results(args.hand, f"The hand checks ({settings.SOURCE_CHECK_HAND_FILE})",
+                                         "--hand")
     if os.path.exists(args.out):
         raise SystemExit(f"ERROR: {args.out} already exists; move it aside first")
 

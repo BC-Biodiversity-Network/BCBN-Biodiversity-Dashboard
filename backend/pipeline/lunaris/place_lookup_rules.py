@@ -10,6 +10,8 @@ When to run: Not part of the update: stage 1 of the place lookup trial, tried
   place_drawing_rules.py.
 Where it runs: the Mac.
 Input:
+  (The default paths come from lunaris_settings.py: EXPORT_DIR; --set
+  NAME=value changes one for a run.)
   - --datasets: data/lunaris_export/lunaris_datasets.parquet (its
     looked_up_places). Written by export_lunaris_datasets.py (L9).
   - The GeoNames table, data/geonames/geonames_lookup.parquet, and the
@@ -122,13 +124,14 @@ from collections import Counter
 import pandas as pd
 
 from bc_filter_rules import load_bc_shape
+import lunaris_settings as settings
 from export_lunaris_datasets import COUNTRY_CODE_PREFIX, LARGE_AREA_CODES, NOT_DRAWN_FLAGS, box_flags
 from geonames_lookup import (GeoNamesLookup, best_row_per_place, feature_codes_of, is_generic_phrase, is_too_generic,
                              normalise, rank_key, split_comma)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOO_BROAD_CSV = os.path.join(HERE, "place_rules_too_broad.csv")
-DEFAULT_DATASETS = "data/lunaris_export/lunaris_datasets.parquet"
+DEFAULT_DATASETS = settings.EXPORT_DATASETS  # from lunaris_settings.py (EXPORT_DIR)
 DEFAULT_OUT = "data/lunaris_place_lookup/stage1"
 
 # A name with more candidates than MAX_LISTED shows the model every
@@ -502,6 +505,7 @@ def main():
     parser.add_argument("--datasets", default=DEFAULT_DATASETS)
     parser.add_argument("--bc-boundary", required=True, help="BC's outline as WKT (bc_boundary_gbif.wkt)")
     parser.add_argument("--out", default=DEFAULT_OUT)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if os.path.exists(args.out):
         raise SystemExit(f"ERROR: {args.out} already exists; move it aside first")

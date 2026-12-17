@@ -355,47 +355,37 @@ either its own answer or its Lunaris copy's says yes (D8d, 6
 disagreements). D6 reads the current Lunaris build, so it has to run
 again after a new Lunaris harvest too.
 
-### Folder names and fixed counts written into the code
+### Folder names, counts and files outside the repository
 
-A new harvest needs each of these changed. The ones marked **stops** make
-the script stop when the count differs.
+Every folder and file name of one harvest and its runs, the request
+limits and the counts printed for comparison are written once, with a
+comment, in `dataone_settings.py`; the three Lunaris files DataONE reads
+(the harvest, the filter 3 union and the export) come from
+`../lunaris/lunaris_settings.py`. For a new harvest, change them there (and
+commit), or give one for a single run with `--set NAME=value`, which every
+DataONE script accepts. The checks that used to stop on a count written in
+the code now work the count out from the data and print it.
 
-| File | What is written in | What it stands for |
-|---|---|---|
-| `classify_multibox_records.py` (D4) | `HARVEST = harvest_2026_11_18`; `BC_BOUNDARY` in `~/Desktop/BCBN/Results/` | The harvest folder almost every DataONE script (and `build_api_datasets.py`) reads, through this constant; the default BC outline of D4, D5 and D8. |
-| `fetch_multibox_documents.py` (D3) | `harvest_2026_11_18` (no option); `REQUEST_LIMIT = 5400`, at most 20 404s | The harvest folder; the request rules. |
-| `harvest_dataone.py` (D1) | `REQUEST_LIMIT = 200` | Requests per harvest folder. |
-| `mark_versions.py` (D2) | `harvest_2026_11_18` (default `--harvest`) | The harvest folder. |
-| `build_dataone_groups.py` (D5) | `LAST_REPORT`, the group counts of the 2026-11-18 report | Printed beside the new counts; stops nothing. |
-| `match_lunaris.py` (D6) | Lunaris `harvest_2026_10_20` and `filter3_final_union` | The current Lunaris build. |
-| `prepare_filter2_input.py` (D7a) | 248,983 records selected (**stops**), 200 test records (**stops**); `dataone_harvest_2026_11_18`; `dataone_label_set_2026-11-19` | The full run's selection before the no-text records are left out; the first label set. |
-| `build_filter2_union.py` (D7c) | 248,306 records per full run, 260 cut prompts, 25,089 reusing Lunaris, 677 with no text, 274,072 going to filter 2 (all **stop**); a 16,384-token context only; the run folders `fir_dataone_harvest_2026_11_18`, `fir_dataone_cut_rerun_2026_11_23`, `fir_dataone_test200` | The 2026-11-18 harvest and its runs. |
-| `prepare_cut_rerun.py` | 260 records (**stops**); `dataone_cut_rerun_2026_11_23` | The one-off rerun. |
-| `filter2_common.py` | `fir_dataone_test200` (and its 35b twin) | The test runs D7c reads. |
-| `build_filter3_rules.py` (D8a) | The three label sets: `dataone_label_set_2026-11-19`, `dataone_bc_label_set_2026-11-23` and `_strict` | The labels scored in the report. The kept count is read from filter 2's result, not written in. |
-| `prepare_filter3_input.py` (D8b) | 70,521 records going to the model (**stops**) | The llm route of the current build. |
-| `build_filter3_final.py` (D8d) | 6 Lunaris disagreements (**stops**); `dataone_needs_llm_qwen3.6-35b-a3b_nofa`; `dataone_filter3_final_2026-11-24` and `dataone_filter3_test_2026-11-23` in Results | The current build's geography run and results. |
-| `export_dataone_datasets.py` (D9) | `dataone_needs_llm_qwen3.6-35b-a3b_nofa`; the BC outline in `frontend/src/geo/` | The run D9 reads its place names from. |
-| `dataone_node_list.py` | 2026-11-30 | The saved node list's name. |
-| `../build_api_datasets.py` | DataONE `harvest_2026_11_18` and Lunaris `harvest_2026_10_20` | The harvest dates in `datasets_info.json`, read from the folder names. |
+| Setting | What it is |
+|---|---|
+| `HARVEST_NAME`, the run and input folder names | The 2026-11-18 harvest and its runs. |
+| `HARVEST_REQUEST_LIMIT` (200), `DOCUMENT_REQUEST_LIMIT` (5,400), `DOCUMENT_MAX_404` (20) | The request rules of D1 and D3. |
+| `LAST_GROUP_COUNTS` | The group counts of the 2026-11-18 report, printed by D5 beside the new ones; stops nothing. |
+| `NODE_LIST_DATE` | The saved node list's date (`dataone_node_list.py`). |
+| `RESULTS_DIR` and the label set names | The files outside the repository (below). |
 
 ### Other traps
 
-- **D7c will stop on a new harvest.** It requires exactly 260 prompts cut
-  by Ollama in the full runs. A new run records a cut prompt as a
-  `context_full` error and asks it again, so there will be no cut answers
-  and the count will be 0: the code has to be changed before D7c can run
-  on a new harvest.
-- **The label sets are needed.** D7a stops unless it finds the 200-record
-  first label set in Results; D8a, D8b and D8d read the three label sets
-  (`lucia_labels_final_and_comparison.csv`, `claude_bc_labels_first50.csv`,
-  `claude_bc_labels_strict50.csv`). Whether a new harvest needs new label
+- **The label sets are needed.** D7a, D8a, D8b and D8d read the label
+  sets (`lucia_labels_final_and_comparison.csv`,
+  `claude_bc_labels_first50.csv`, `claude_bc_labels_strict50.csv`), which
+  are not in the repository. They are found under `RESULTS_DIR` (empty in
+  `dataone_settings.py`; give it with `--set RESULTS_DIR=<folder>` or the
+  environment variable `BCBN_RESULTS_DIR`); a step that needs one stops
+  with a message naming the file. Whether a new harvest needs new label
   sets is not decided in the code.
-- **Two copies of the BC boundary.** D4, D5, D8a, D8b and D8d default to
-  `~/Desktop/BCBN/Results/bc_boundary_gbif.wkt`; D9 uses
-  `frontend/src/geo/bc_boundary_gbif.wkt`. They were identical on
-  2026-12-16. Use `frontend/src/geo/bc_boundary_gbif.wkt` (give it with
-  `--bc-boundary`).
+- **The BC boundary.** Every DataONE step's default is the copy in the
+  repository, `frontend/src/geo/bc_boundary_gbif.wkt` (`BC_BOUNDARY`).
 - **DataONE's filter order is the simple one.** Both filter 2 models run
   first, their union is built (D7c), and then filter 3 runs once (D8).
   Lunaris did it in a historical order (filter 3 on one model first, the

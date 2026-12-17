@@ -586,7 +586,8 @@ def run_checks(table, rules, pass1, pass2, harvest, catalogues, conflicts, confl
               head, "|---|---|---|---|---|---|---|",
               score_line("full run, model's class (llm_class)", acc["full_llm"]),
               score_line("full run, final_class", acc["full_final"]),
-              score_line("earlier 150-record run (label150_qwen3.6-35b-a3b_nofa)", acc["earlier"]), ""]
+              score_line(f"earlier 150-record run ({os.path.basename(os.path.normpath(inputs['label_run']))})",
+                         acc["earlier"]), ""]
     same, differ = acc["same"], acc["differ"]
     same_prompt_differ = differ[differ["pass2_prompt_same"]] if len(differ) else differ
     lines += [f"Why the two runs differ, on the same {acc['n']} records:", "",
@@ -678,7 +679,7 @@ def run_checks(table, rules, pass1, pass2, harvest, catalogues, conflicts, confl
         for name, frame in sheets.items():
             excel_safe(frame, counter).to_excel(writer, sheet_name=name[:31], index=False)
     lines += ["## Files", "",
-              "In `backend/data/lunaris_bc_filter/filter3_final/` (ignored by git): `filter3_merged.csv`, "
+              f"In `backend/{os.path.normpath(out)}/` (ignored by git): `filter3_merged.csv`, "
               "`bc_catalogue_changes.csv`, `dfo_trawl_handcheck.csv`, `hakai_handcheck.csv`, "
               "`duplicate_conflicts.csv`, `filter3_checks.xlsx` and this report; `hakai_outside_bc_candidates.csv` "
               "is from the previous run, kept as the record of how the Hakai records were found.", "",

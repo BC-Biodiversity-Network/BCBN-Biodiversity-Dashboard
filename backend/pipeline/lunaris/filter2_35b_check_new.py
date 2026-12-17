@@ -7,6 +7,9 @@ When to run: Not part of the update: a one-off check from October 2026
   helpers are used by filter3_union_sample.py.
 Where it runs: the Mac.
 Input:
+  (The default paths come from lunaris_settings.py: the filter 2 runs,
+  FILTER3_FINAL_DIR, FILTER2_COMPARE_DIR, HARVEST_DIR; --set NAME=value
+  changes one for a run.)
   - The two full runs' merged CSVs. Written by merge_results.py (L3c).
   - filter2_hand_decisions.csv next to this script. Hand-kept, in git.
   - filter3_final/filter3_merged.csv. Written by build_filter3_final.py
@@ -46,7 +49,7 @@ Reads only; writes new files, and stops if any of them already exists.
 
 Run, from backend/:
     python pipeline/lunaris/filter2_35b_check_new.py \\
-        --results /Users/lucia/Desktop/BCBN/Results/filter2_35b_compare_2026-10-27
+        --results <Results>/filter2_35b_compare_2026-10-27
 """
 
 import argparse
@@ -62,8 +65,9 @@ import compare_filter2_35b as cmp  # noqa: E402
 import filter2_35b_followups as fu  # noqa: E402
 from build_bc_filter_rules import read_records  # noqa: E402
 from score_trial import decide  # noqa: E402
+import lunaris_settings as settings  # noqa: E402
 
-RULES_NEW = "data/lunaris_llm_runs/filter2_35b_compare/rules_newly_kept_35b.csv"
+RULES_NEW = settings.RULES_NEWLY_KEPT  # from lunaris_settings.py (FILTER2_COMPARE_DIR)
 # How many records to draw from each pool, by step 1 class.
 POOLS = {"bc": 25, "needs_llm": 15}
 POOL_NAMES = {"bc": "step1 bc", "needs_llm": "needs_llm"}
@@ -201,6 +205,7 @@ def main():
     parser.add_argument("--rules-new", default=RULES_NEW, help="rules_newly_kept_35b.csv")
     parser.add_argument("--harvest", default=cmp.HARVEST)
     parser.add_argument("--results", required=True)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     paths = {name: fu.fresh_path(os.path.join(args.results, name)) for name in
              ["sample40_new35b_records.txt", "sample40_new35b_answers.csv", "sample40_answers_full.csv"]}

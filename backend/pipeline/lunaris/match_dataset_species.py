@@ -8,6 +8,8 @@ When to run: Every month, step L11a: it must follow every GBIF update,
   when the datasets change.
 Where it runs: the Mac.
 Input:
+  (The default paths come from lunaris_settings.py: EXPORT_DIR; --set
+  NAME=value changes one for a run.)
   - --datasets: data/lunaris_export/lunaris_datasets.parquet. Written by
     export_lunaris_datasets.py (L9).
   - --species: data/api/species_card_gbif.parquet. Written by
@@ -117,9 +119,11 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 BACKEND = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, BACKEND)
+sys.path.insert(0, HERE)
 from api.search import SEARCH_INDEX_SQL, SEARCH_NORM_MACRO  # noqa: E402
+import lunaris_settings as settings  # noqa: E402
 
-DEFAULT_DATASETS = "data/lunaris_export/lunaris_datasets.parquet"
+DEFAULT_DATASETS = settings.EXPORT_DATASETS  # from lunaris_settings.py (EXPORT_DIR)
 DEFAULT_SPECIES = "data/api/species_card_gbif.parquet"
 DEFAULT_BCSEE = "data/api/bcsee_status_by_gbif_species.parquet"
 DEFAULT_OUT = "data/lunaris_species_match/dataset_species_matches.parquet"
@@ -498,6 +502,7 @@ def main():
     parser.add_argument("--manual", default=DEFAULT_MANUAL, help="the hand-checked name list")
     parser.add_argument("--report-dir", required=True, help="folder for sample30.csv (must not hold one yet)")
     parser.add_argument("--seed", type=int, default=20261029)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if os.path.exists(args.out):
         raise SystemExit(f"ERROR: {args.out} already exists; move it away first")

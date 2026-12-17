@@ -14,12 +14,12 @@ Input:
     pass1/lookup.jsonl. Written by geo_filter_run.py (L6b and L8b).
   - --answers-4b and --answers-35b: the two filter 2 runs' merged CSVs.
     Written by merge_results.py (L3c).
-  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+  - --bc-boundary (default BC_BOUNDARY): bc_boundary_gbif.wkt. Written by
     pipeline/gbif/make_gbif_boundary.py.
   - lunaris_catalogue_names.csv next to this script: each catalogue's
     readable name. Hand-kept, in git.
 Output:
-  - --out (default data/lunaris_export/lunaris_datasets.parquet). Read
+  - --out (default EXPORT_DIR/lunaris_datasets.parquet). Read
     by pipeline/build_api_datasets.py (which makes the file the site
     reads), match_dataset_species.py (L11a),
     export_dataset_source_checks.py (L10),
@@ -50,17 +50,18 @@ Rules:
   8. Stops if the file exists (unless --replace), a record is missing
      from the harvest, an id is there twice, pass 1 places and lookups
      do not line up, or a catalogue has no readable name.
-  9. Reads harvest_2026_10_20, the two Fir runs
-     needs_llm_qwen3.6-35b-a3b_nofa and
-     needs_llm_new35b_qwen3.6-35b-a3b_nofa, and the 2026-10-20 filter 2
-     runs by default, written into the code: a new harvest needs these
-     changed or given.
+  9. The defaults come from lunaris_settings.py: the harvest
+     (HARVEST_DIR), the two Fir runs (GEO_RUN and GEO_RUN_NEW), the two
+     filter 2 runs (FILTER2_RUN_4B_CSV and FILTER2_RUN_35B_CSV), the
+     union (FILTER3_UNION_DIR), the output (EXPORT_DIR) and BC's outline
+     (BC_BOUNDARY). A new harvest changes them there or with --set
+     NAME=value.
 Details: below.
 
 Writes backend/data/lunaris_export/lunaris_datasets.parquet, the Lunaris datasets the
 website's Datasets tab shows: one row per copy group whose best front end
 group is bc_data or pending (the "dropped" groups are left out). Reads the
-filter 3 union table, the 2026-10-20 harvest (parsed and raw XML), the pass
+filter 3 union table, the harvest (parsed and raw XML), the pass
 1 place lookups of both Fir runs, the two filter 2 runs and BC's outline
 (for the BC rectangle flag). Reads only; writes the one file and stops if
 it already exists, unless --replace.
@@ -152,16 +153,18 @@ from check_harvest import source_of
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-DEFAULT_UNION = "data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv"
-DEFAULT_HARVEST = "exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet"
-DEFAULT_RAW_XML = "exploration/lunaris/harvest_2026_10_20/lunaris_raw_xml.parquet"
-DEFAULT_RUNS = ["data/lunaris_bc_filter/fir_runs/needs_llm_qwen3.6-35b-a3b_nofa",
-                "data/lunaris_bc_filter/fir_runs/needs_llm_new35b_qwen3.6-35b-a3b_nofa"]
-DEFAULT_ANSWERS_4B = "data/lunaris_llm_runs/harvest_2026_10_20/trial_qwen3.5-4b-fir_v6_harvest_2026_10_20.csv"
-DEFAULT_ANSWERS_35B = ("data/lunaris_llm_runs/fir_harvest_2026_10_20_qwen3.6-35b-a3b_nofa/"
-                       "trial_qwen3.6-35b-a3b-fir-nofa_v6_harvest_2026_10_20_qwen3.6-35b-a3b_nofa.csv")
+sys.path.insert(0, HERE)
+import lunaris_settings as settings  # noqa: E402
+
+# The inputs and the output, from lunaris_settings.py.
+DEFAULT_UNION = settings.UNION_MERGED
+DEFAULT_HARVEST = settings.HARVEST
+DEFAULT_RAW_XML = settings.RAW_XML
+DEFAULT_RUNS = [settings.GEO_RUN, settings.GEO_RUN_NEW]
+DEFAULT_ANSWERS_4B = settings.FILTER2_RUN_4B_CSV
+DEFAULT_ANSWERS_35B = settings.FILTER2_RUN_35B_CSV
 # Not in data/api/: build_api_datasets.py merges it with DataONE into the file the API reads (2026-11-30).
-DEFAULT_OUT = "data/lunaris_export/lunaris_datasets.parquet"
+DEFAULT_OUT = settings.EXPORT_DATASETS
 NAMES_CSV = os.path.join(HERE, "lunaris_catalogue_names.csv")
 
 # Front end groups, best first; only groups whose best is one of the first
@@ -724,10 +727,11 @@ def main():
     parser.add_argument("--runs", nargs="+", default=DEFAULT_RUNS)
     parser.add_argument("--answers-4b", default=DEFAULT_ANSWERS_4B)
     parser.add_argument("--answers-35b", default=DEFAULT_ANSWERS_35B)
-    parser.add_argument("--bc-boundary", required=True,
+    parser.add_argument("--bc-boundary", default=settings.BC_BOUNDARY_PATH,
                         help="BC's outline as WKT (bc_boundary_gbif.wkt), the one step 1 used")
     parser.add_argument("--out", default=DEFAULT_OUT)
     parser.add_argument("--replace", action="store_true", help="write over an existing output file")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if os.path.exists(args.out) and not args.replace:
         raise SystemExit(f"ERROR: {args.out} already exists; pass --replace to write over it")

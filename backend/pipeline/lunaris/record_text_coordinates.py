@@ -7,6 +7,8 @@ When to run: Not part of the update: a report-only check from
   site.
 Where it runs: the Mac.
 Input:
+  (The default paths come from lunaris_settings.py: EXPORT_DIR; --set
+  NAME=value changes one for a run.)
   - --datasets: data/lunaris_export/lunaris_datasets.parquet. Written by
     export_lunaris_datasets.py (L9).
   - --bc-boundary: bc_boundary_gbif.wkt. Written by
@@ -118,8 +120,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from bc_filter_rules import load_bc_shape  # noqa: E402
 from place_lookup_rules import in_map_scope  # noqa: E402
+import lunaris_settings as settings  # noqa: E402
 
-DEFAULT_DATASETS = "data/lunaris_export/lunaris_datasets.parquet"
+DEFAULT_DATASETS = settings.EXPORT_DATASETS  # from lunaris_settings.py (EXPORT_DIR)
 
 # How far apart (in characters) a latitude and a longitude may be and still
 # make one point.
@@ -486,6 +489,7 @@ def main():
     parser.add_argument("--datasets", default=DEFAULT_DATASETS)
     parser.add_argument("--bc-boundary", required=True, help="BC's outline as WKT (bc_boundary_gbif.wkt)")
     parser.add_argument("--out", required=True)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if os.path.exists(args.out):
         raise SystemExit(f"ERROR: {args.out} already exists; move it aside first")

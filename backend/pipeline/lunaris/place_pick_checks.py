@@ -404,6 +404,9 @@ def report_lines(names, check_rows, lake_list, run, failed=()):
 
 def main():
     """Read the run's answers, check them, and write the stage 3 files."""
+    # lunaris_settings.py is read here, not at the top, because other scripts
+    # import this file where the settings are not needed (on Fir, or DataONE's).
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     parser.add_argument("--input", required=True, help="the input folder from place_pick_prepare.py")
     parser.add_argument("--run", required=True, help="the run folder, copied back from Fir (read only)")
@@ -415,6 +418,7 @@ def main():
                         help="which names go in hand_check.csv: all, or only those that would be drawn")
     parser.add_argument("--drafts", help="Claude's draft readings: dataset_id, name, draft_reading, draft_quote, "
                                          "draft_note")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if os.path.exists(args.out):
         raise SystemExit(f"ERROR: {args.out} already exists; move it aside first")

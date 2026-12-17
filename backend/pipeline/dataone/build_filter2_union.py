@@ -26,7 +26,7 @@ Input:
     prepare_filter2_input.py (D7a).
   - filter2_hand_decisions.csv next to this script (--hand). Hand-kept,
     in git.
-  - The Lunaris harvest (LUNARIS_HARVEST in dataone_settings.py), for
+  - The Lunaris harvest (HARVEST_DIR in lunaris/lunaris_settings.py), for
     the titles in the low-similarity list. Written by lunaris_harvest_only.py (L1).
 Output: in data/dataone/filter2_results/ (stops if a file is there,
   unless --replace).

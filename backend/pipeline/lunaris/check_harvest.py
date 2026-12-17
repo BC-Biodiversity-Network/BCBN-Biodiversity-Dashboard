@@ -29,6 +29,8 @@ Rules:
      file, or when there is no datestamp column (make_batches.py needs
      it).
   6. A warning never stops anything: it is something to look at.
+  7. With --live, its requests carry the User-Agent of
+     lunaris_settings.py (USER_AGENT: the project and a contact).
 Details: below.
 
 Check a finished Lunaris harvest before anything is built from it, and
@@ -164,7 +166,7 @@ def summarise(path):
     return numbers, ids.map(source_of).value_counts()
 
 
-def live_counts():
+def live_counts(headers=None):
     """
     Ask the Lunaris feed how many records it holds, in all and in the Dryad set.
 
@@ -175,7 +177,8 @@ def live_counts():
     def size(query):
         """Return completeListSize for one ListIdentifiers query, or None."""
         try:
-            with urllib.request.urlopen(f"{LUNARIS_OAI}?{query}", timeout=180) as reply:
+            request = urllib.request.Request(f"{LUNARIS_OAI}?{query}", headers=headers or {})
+            with urllib.request.urlopen(request, timeout=180) as reply:
                 text = reply.read().decode("utf-8", errors="replace")
         except OSError as error:
             print(f"  could not ask the feed: {error}")
@@ -193,6 +196,9 @@ def number(value):
 
 def main():
     """Print the checks for the new harvest, and the comparison if one is asked for."""
+    # lunaris_settings.py is read here, not at the top, because other scripts
+    # import this file where the settings are not needed (on Fir, or DataONE's).
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     parser.add_argument("new", help="the harvest to check: its folder or its lunaris_full_harvest.parquet")
     parser.add_argument("--compare", help="an earlier harvest to compare with")
@@ -200,6 +206,7 @@ def main():
                         help="also ask the Lunaris feed for its own record counts")
     parser.add_argument("--all-sources", action="store_true",
                         help="print every source in the table, not only the ones that changed")
+    settings.add_set_option(parser)
     args = parser.parse_args()
 
     new, new_sources = summarise(args.new)
@@ -234,7 +241,7 @@ def main():
         print(line)
 
     if args.live:
-        total, dryad = live_counts()
+        total, dryad = live_counts(settings.HEADERS)
         print()
         print(f"the feed now reports {number(total)} records, {number(dryad)} in the Dryad set")
         if total is not None and new["fetched"] is not None and abs(total - new["fetched"]) > 0.01 * total:

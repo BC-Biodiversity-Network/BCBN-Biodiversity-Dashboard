@@ -49,7 +49,10 @@ the program and the model can move there.
 
 ## 0. Logging in
 
-    ssh songyanf@fir.alliancecan.ca
+    ssh <fir-user>@fir.alliancecan.ca
+
+`<fir-user>` stands for your own Alliance username, everywhere in this file
+(on Fir it is `$USER`, so `$B` and the scripts need no change).
 
 Each `ssh` and `scp` asks for MFA. Optional, **(Mac)** `~/.ssh/config`, to
 reuse one login for 4 hours (this is a direct connection, not a jump host, and
@@ -189,13 +192,13 @@ optional clean-up at the very end of this file.
 
 ## 3. Copy the code and the test input (Mac)
 
-    ssh songyanf@fir.alliancecan.ca 'mkdir -p /scratch/songyanf/lunaris_llm/runs'
-    scp -r pipeline/lunaris/llm songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/code
-    scp -r data/lunaris_llm_runs/test900 songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/
-    scp -r data/lunaris_llm_runs/test900_x4 songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/
+    ssh <fir-user>@fir.alliancecan.ca 'mkdir -p /scratch/<fir-user>/lunaris_llm/runs'
+    scp -r pipeline/lunaris/llm <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/code
+    scp -r data/lunaris_llm_runs/test900 <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/
+    scp -r data/lunaris_llm_runs/test900_x4 <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/
 
 To send a newer copy of the code later, copy the folder's contents instead:
-`scp -r pipeline/lunaris/llm/* songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/code/`.
+`scp -r pipeline/lunaris/llm/* <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/code/`.
 
 On Fir, once after each code copy:
 
@@ -368,8 +371,8 @@ How to read it (kept for any later benchmark):
 
 Copy both runs back:
 
-    scp -r songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/test900 data/lunaris_llm_runs/fir_test900
-    scp -r songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/test900_x4 data/lunaris_llm_runs/fir_test900_x4
+    scp -r <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/test900 data/lunaris_llm_runs/fir_test900
+    scp -r <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/test900_x4 data/lunaris_llm_runs/fir_test900_x4
 
 Score the Fir run on its own:
 
@@ -461,7 +464,7 @@ and 10% since October 9.
     python pipeline/lunaris/llm/make_batches.py \
         --harvest exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet \
         --run-dir data/lunaris_llm_runs/harvest_2026_10_20 --batch-size 3000
-    scp -r data/lunaris_llm_runs/harvest_2026_10_20 songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/
+    scp -r data/lunaris_llm_runs/harvest_2026_10_20 <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/
 
 Expect about 168,050 unique records in about 57 batches (0 to 56), about
 60 MB. The make step prints the exact count and how many prompts may be too
@@ -538,7 +541,7 @@ the modules it needs. Name them in `VLLM_MODULES` when submitting, for example
 
 **Copy the test folder (Mac):**
 
-    scp -r data/lunaris_llm_runs/test900_vllm songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/
+    scp -r data/lunaris_llm_runs/test900_vllm <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/
 
 It holds the same 900 records as one batch. Its model is `Qwen/Qwen3.5-4B` and
 its label `qwen3.5-4b-vllm-bf16`.
@@ -559,7 +562,7 @@ is not accepted, resubmit with your own list, for example
     python $B/code/merge_results.py $B/runs/test900_vllm
 
     # Mac, from backend/
-    scp -r songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/test900_vllm data/lunaris_llm_runs/fir_test900_vllm
+    scp -r <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/test900_vllm data/lunaris_llm_runs/fir_test900_vllm
     python exploration/llm/compare_runs.py \
         --a exploration/llm/trial_qwen3.5-4b_v6_harvest_2026_10.csv \
         --b data/lunaris_llm_runs/fir_test900_vllm/trial_qwen3.5-4b-vllm-bf16_v6_test900_vllm.csv \
@@ -651,17 +654,17 @@ Ollama, stop and tell Claude.
 
     python pipeline/lunaris/llm/geo_filter_prepare.py \
         --records data/lunaris_bc_filter/label_set_2026_10/needs_llm_150.csv \
-        --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt \
+        --bc-boundary ../frontend/src/geo/bc_boundary_gbif.wkt \
         --out data/lunaris_bc_filter/fir_inputs/label150
-    ssh songyanf@fir.alliancecan.ca 'mkdir -p /scratch/songyanf/lunaris_llm/bcf/inputs /scratch/songyanf/lunaris_llm/bcf/geonames /scratch/songyanf/lunaris_llm/bcf/reference /scratch/songyanf/lunaris_llm/bcf/runs'
-    scp -r pipeline/lunaris 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/code'
-    scp data/geonames/geonames_lookup.parquet data/geonames/geonames_codes.json 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/geonames/'
-    scp /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/'
-    scp -r data/lunaris_bc_filter/fir_inputs/label150 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/inputs/'
-    scp -r data/lunaris_bc_filter/pass1_label150 data/lunaris_bc_filter/pass2_label150_c4 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/reference/'
+    ssh <fir-user>@fir.alliancecan.ca 'mkdir -p /scratch/<fir-user>/lunaris_llm/bcf/inputs /scratch/<fir-user>/lunaris_llm/bcf/geonames /scratch/<fir-user>/lunaris_llm/bcf/reference /scratch/<fir-user>/lunaris_llm/bcf/runs'
+    scp -r pipeline/lunaris '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/code'
+    scp data/geonames/geonames_lookup.parquet data/geonames/geonames_codes.json '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/geonames/'
+    scp ../frontend/src/geo/bc_boundary_gbif.wkt '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/'
+    scp -r data/lunaris_bc_filter/fir_inputs/label150 '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/inputs/'
+    scp -r data/lunaris_bc_filter/pass1_label150 data/lunaris_bc_filter/pass2_label150_c4 '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/reference/'
 
 To send newer code later, copy the folder's contents instead:
-`scp -r pipeline/lunaris/* 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/code/'`.
+`scp -r pipeline/lunaris/* '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/code/'`.
 Then, on Fir, once after each code copy:
 
     chmod +x $B/bcf/code/llm/fir/*.sh
@@ -702,10 +705,10 @@ A job that ends with exit 2, 4, 5 or 6 is resubmitted with the same line
 ### E. Copy back and score (Mac, from `backend/`)
 
     mkdir -p data/lunaris_bc_filter/fir_runs
-    scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/runs/label150_qwen3.5-4b' data/lunaris_bc_filter/fir_runs/
-    scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/runs/label150_qwen3.5-9b' data/lunaris_bc_filter/fir_runs/
-    scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/runs/label150_gemma4-e4b' data/lunaris_bc_filter/fir_runs/
-    scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/runs/label150_qwen3.6-35b-a3b' data/lunaris_bc_filter/fir_runs/
+    scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/runs/label150_qwen3.5-4b' data/lunaris_bc_filter/fir_runs/
+    scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/runs/label150_qwen3.5-9b' data/lunaris_bc_filter/fir_runs/
+    scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/runs/label150_gemma4-e4b' data/lunaris_bc_filter/fir_runs/
+    scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/runs/label150_qwen3.6-35b-a3b' data/lunaris_bc_filter/fir_runs/
     diff -r data/lunaris_bc_filter/fir_runs/label150_qwen3.5-4b/pass1/prompts data/lunaris_bc_filter/pass1_label150/prompts && echo "pass 1 prompts identical to the Mac"
     python pipeline/lunaris/llm/geo_pass2_score.py \
         --labels data/lunaris_bc_filter/label_set_2026_10/labels_final.csv \
@@ -728,9 +731,9 @@ record from `timing.csv` to pick PARTS):
 
     # Mac
     python pipeline/lunaris/llm/geo_filter_prepare.py --rules-class needs_llm \
-        --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt \
+        --bc-boundary ../frontend/src/geo/bc_boundary_gbif.wkt \
         --out data/lunaris_bc_filter/fir_inputs/needs_llm
-    scp -r data/lunaris_bc_filter/fir_inputs/needs_llm 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/inputs/'
+    scp -r data/lunaris_bc_filter/fir_inputs/needs_llm '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/inputs/'
     # Fir
     PARTS=16 $B/bcf/code/llm/fir/geo_filter_submit.sh <model> needs_llm
 
@@ -770,8 +773,8 @@ are free. No prompt reaches the 16,384-token context in pass 1 (the longest is
 
 ### A. Copy the code and the two inputs (Mac, from `backend/`)
 
-    scp -r pipeline/lunaris/* 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/code/'
-    scp -r data/lunaris_bc_filter/fir_inputs/longest data/lunaris_bc_filter/fir_inputs/needs_llm 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/inputs/'
+    scp -r pipeline/lunaris/* '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/code/'
+    scp -r data/lunaris_bc_filter/fir_inputs/longest data/lunaris_bc_filter/fir_inputs/needs_llm '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/inputs/'
 
 ### B. The longest-prompt test (Fir)
 
@@ -844,7 +847,7 @@ the last part to finish once every record has a result.
 
 ### D. Copy the run back (Mac, from `backend/`)
 
-    scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/bcf/runs/needs_llm_qwen3.6-35b-a3b_nofa' data/lunaris_bc_filter/fir_runs/
+    scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/bcf/runs/needs_llm_qwen3.6-35b-a3b_nofa' data/lunaris_bc_filter/fir_runs/
 
 ## 10. Filter 2 (prompt v6) with qwen3.6:35b-a3b
 
@@ -868,8 +871,8 @@ runs: the input batches are copied byte for byte (checked by sha1), so the
 
 ### A. Copy the code (Mac, from `backend/`)
 
-    ssh songyanf@fir.alliancecan.ca 'mkdir -p /scratch/songyanf/lunaris_llm/f2code'
-    scp -r pipeline/lunaris/llm/* 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/f2code/'
+    ssh <fir-user>@fir.alliancecan.ca 'mkdir -p /scratch/<fir-user>/lunaris_llm/f2code'
+    scp -r pipeline/lunaris/llm/* '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/f2code/'
 
 ### B. The answer key test: the 900 test records (Fir)
 
@@ -900,11 +903,11 @@ Mac instead, from the identical Mac copy, and send it up:
 
     python pipeline/lunaris/llm/new_model_run.py data/lunaris_llm_runs/test900 \
         data/lunaris_llm_runs/test900_qwen3.6-35b-a3b_nofa --model qwen3.6:35b-a3b --label qwen3.6:35b-a3b-fir-nofa
-    scp -r data/lunaris_llm_runs/test900_qwen3.6-35b-a3b_nofa 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/'
+    scp -r data/lunaris_llm_runs/test900_qwen3.6-35b-a3b_nofa '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/'
 
 Copy back and score (Mac, from `backend/`):
 
-    scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/test900_qwen3.6-35b-a3b_nofa' data/lunaris_llm_runs/fir_test900_qwen3.6-35b-a3b_nofa
+    scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/test900_qwen3.6-35b-a3b_nofa' data/lunaris_llm_runs/fir_test900_qwen3.6-35b-a3b_nofa
     python exploration/llm/score_table.py --reviewed-only \
         --trial "fir 4b run 1=data/lunaris_llm_runs/fir_test900/trial_qwen3.5-4b-fir_v6_test900.csv" \
         --trial "fir 4b x4=data/lunaris_llm_runs/fir_test900_x4/trial_qwen3.5-4b-fir_v6_test900_x4.csv" \
@@ -952,7 +955,7 @@ all done:
 
 Copy back (Mac, from `backend/`):
 
-    scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/runs/harvest_2026_10_20_qwen3.6-35b-a3b_nofa' data/lunaris_llm_runs/fir_harvest_2026_10_20_qwen3.6-35b-a3b_nofa
+    scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/harvest_2026_10_20_qwen3.6-35b-a3b_nofa' data/lunaris_llm_runs/fir_harvest_2026_10_20_qwen3.6-35b-a3b_nofa
 
 ## 11. Place lookup: which place a record means (prompt P1, qwen3.6:35b-a3b)
 
@@ -993,8 +996,8 @@ On Fir, once:
 
 On the Mac, from `backend/`:
 
-    scp -r pipeline/lunaris/* 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/places/code/'
-    scp -r data/lunaris_place_lookup/fir_inputs/places_p1 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/places/inputs/'
+    scp -r pipeline/lunaris/* '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/places/code/'
+    scp -r data/lunaris_place_lookup/fir_inputs/places_p1 '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/places/inputs/'
 
 ### B. A dry run, then a 2-record test (Fir)
 
@@ -1037,9 +1040,9 @@ On Fir, once:
 
 On the Mac, from `backend/` (the three changed code files and the list):
 
-    scp pipeline/lunaris/llm/place_pick_run.py 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/places/code/llm/'
-    scp pipeline/lunaris/llm/fir/place_pick_submit.sh pipeline/lunaris/llm/fir/place_pick.sbatch 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/places/code/llm/fir/'
-    scp data/lunaris_place_lookup/fir_inputs/test_lists/hard_cases.txt 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/places/inputs/test_lists/'
+    scp pipeline/lunaris/llm/place_pick_run.py '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/places/code/llm/'
+    scp pipeline/lunaris/llm/fir/place_pick_submit.sh pipeline/lunaris/llm/fir/place_pick.sbatch '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/places/code/llm/fir/'
+    scp data/lunaris_place_lookup/fir_inputs/test_lists/hard_cases.txt '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/places/inputs/test_lists/'
 
 On Fir, a dry run first, then the test:
 
@@ -1087,11 +1090,11 @@ The last part to finish writes `answers.jsonl`, `failed.csv` and
 ### D. Copy the run back (Mac, from `backend/`)
 
     mkdir -p data/lunaris_place_lookup/fir_runs
-    scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/places/runs/places_p1_qwen3.6-35b-a3b' data/lunaris_place_lookup/fir_runs/
+    scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/places/runs/places_p1_qwen3.6-35b-a3b' data/lunaris_place_lookup/fir_runs/
 
 The test of B2 the same way:
 
-    scp -r 'songyanf@fir.alliancecan.ca:/scratch/songyanf/lunaris_llm/places/runs/places_p1_qwen3.6-35b-a3b_only-hard_cases' data/lunaris_place_lookup/fir_runs/
+    scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/places/runs/places_p1_qwen3.6-35b-a3b_only-hard_cases' data/lunaris_place_lookup/fir_runs/
 
 ## When something goes wrong
 

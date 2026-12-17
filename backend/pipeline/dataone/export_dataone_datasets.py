@@ -34,7 +34,7 @@ Input:
   - pass1/ of the filter 3 Fir run (FILTER3_FIR_RUN in
     dataone_settings.py, now dataone_needs_llm_qwen3.6-35b-a3b_nofa,
     D8c), for the place names.
-  - The Lunaris export (LUNARIS_EXPORT in dataone_settings.py, now
+  - The Lunaris export (EXPORT_DIR in lunaris/lunaris_settings.py, now
     data/lunaris_export/lunaris_datasets.parquet). Written by
     export_lunaris_datasets.py (L9).
   - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the

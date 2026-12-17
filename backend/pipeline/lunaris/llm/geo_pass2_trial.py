@@ -10,9 +10,10 @@ Input:
   - --pass1 (default data/lunaris_bc_filter/pass1_trial_v3):
     sample.csv and answers.jsonl, written by geo_pass1_trial.py, and
     lookup.jsonl, written by geonames_lookup.py --pass1.
-  - --harvest: lunaris_full_harvest.parquet (harvest_2026_10_20).
+  - --harvest (default HARVEST_DIR in lunaris_settings.py, now
+    harvest_2026_10_20): lunaris_full_harvest.parquet.
     Written by lunaris_harvest_only.py (L1).
-  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+  - --bc-boundary (default BC_BOUNDARY): bc_boundary_gbif.wkt. Written by
     pipeline/gbif/make_gbif_boundary.py.
   - The local Ollama server (not with --reclassify or --prompts-only).
 Output: in --out (default data/lunaris_bc_filter/pass2_trial_c4).
@@ -67,7 +68,7 @@ Output (--out), all ignored by git:
 
 Run, from backend/:
     python pipeline/lunaris/llm/geo_pass2_trial.py \
-        --bc-boundary /Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt
+        --bc-boundary ../frontend/src/geo/bc_boundary_gbif.wkt
 """
 
 import argparse
@@ -247,11 +248,14 @@ def reclassify(out, sample, harvest, shape, prompt):
 
 def main():
     """Build the pass 2 prompts for a pass 1 trial's records, ask the model, and write the outputs."""
+    # Imported here, not at the top: geo_filter_run.py imports this file on
+    # Fir, where lunaris_settings.py is not needed.
+    import lunaris_settings as settings
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     parser.add_argument("--pass1", default="data/lunaris_bc_filter/pass1_trial_v3",
                         help="the pass 1 trial folder, with lookup.jsonl from geonames_lookup.py --pass1")
-    parser.add_argument("--harvest", default="exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet")
-    parser.add_argument("--bc-boundary", required=True, help="bc_boundary_gbif.wkt")
+    parser.add_argument("--harvest", default=settings.HARVEST)
+    parser.add_argument("--bc-boundary", default=settings.BC_BOUNDARY_PATH, help="bc_boundary_gbif.wkt")
     parser.add_argument("--out", default=DEFAULT_OUT)
     parser.add_argument("--model", default="qwen3.5:4b")
     parser.add_argument("--ollama-url", default="http://localhost:11434")
@@ -259,6 +263,7 @@ def main():
                         help="only write the prompts, without asking the model")
     parser.add_argument("--reclassify", action="store_true",
                         help="only work out the classes afresh from the answers saved in --out")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     prompt = geo_pass2_prompt_c4
 

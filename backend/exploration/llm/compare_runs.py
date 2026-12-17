@@ -42,11 +42,15 @@ Usage, from backend/:
 """
 
 import argparse
+import os
 import sys
 
 import pandas as pd
 
-from score_trial import decide, score, weights_for
+# score_trial.py lives with the pipeline (moved from this folder on 2026-12-16).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
+                                "pipeline", "lunaris", "llm"))
+from score_trial import decide, score, weights_for  # noqa: E402
 
 # The fact fields compared one by one, in the order they are printed.
 FIELDS = [
@@ -133,7 +137,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--a", required=True, help="the reference run, for example the Mac trial CSV")
     parser.add_argument("--b", required=True, help="the run to check, for example the merged Fir CSV")
-    parser.add_argument("--labels", default="exploration/llm/test_set_reviewed_harvest_2026_10.csv",
+    parser.add_argument("--labels", default="pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv",
                         help="the labelled test set with reviewed_by_hand and is_biodiversity")
     parser.add_argument("--out", required=True, help="CSV to write the records whose yes or no differs")
     args = parser.parse_args()

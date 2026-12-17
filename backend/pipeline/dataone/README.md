@@ -202,8 +202,9 @@ laptop with the repository (section 5).
 
 **The DataONE link step, D10.** DataONE has no link script of its own;
 it runs the Lunaris L11a and L11c scripts with the DataONE files (from
-`backend/`; from the top of
-`exploration/dataone/report_dataone_species_links.py`):
+`backend/`; this is where the two commands are kept, and the check
+report `exploration/dataone/report_dataone_species_links.py` points
+here):
 
 ```
 ../.venv/bin/python pipeline/lunaris/match_dataset_species.py \

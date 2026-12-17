@@ -12,8 +12,8 @@ Input: the merged CSVs and run.json files its callers name. Written by
   merge_results.py (L3c).
 Output: none; it returns tables to its callers.
 Rules:
-  1. decide() is imported from exploration/llm/score_trial.py, never
-     copied.
+  1. decide() is imported from pipeline/lunaris/llm/score_trial.py,
+     never copied.
   2. rule_of gives the rule a to i in decide()'s order; it stops if it
      ever disagrees with decide().
   3. Rows with a model_error are left out; it stops if
@@ -34,10 +34,11 @@ scripts exploration/dataone/score_filter2_test.py and check_duplicates.py,
 which imported these from each other before, check_filter2_repeat.py and
 check_filter3_final.py.
 
-decide() itself is not here. It stays in exploration/llm/score_trial.py,
-the one place the biodiversity rule is written, and is imported from there
-exactly as the Lunaris pipeline does (build_bc_filter_rules.py,
-compare_filter2_35b.py): by adding exploration/llm to the path.
+decide() itself is not here. It stays in pipeline/lunaris/llm/score_trial.py
+(in exploration/llm/ until 2026-12-16), the one place the biodiversity rule
+is written, and is imported from there exactly as the Lunaris pipeline does
+(build_bc_filter_rules.py, compare_filter2_35b.py): by adding
+pipeline/lunaris/llm to the path.
 """
 
 import glob
@@ -50,7 +51,6 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BACKEND = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(BACKEND, "exploration", "llm"))
 sys.path.insert(0, os.path.join(BACKEND, "pipeline", "lunaris", "llm"))
 from merge_results import safe_file_name  # noqa: E402
 from score_trial import decide  # noqa: E402

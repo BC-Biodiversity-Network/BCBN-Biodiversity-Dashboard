@@ -4,9 +4,12 @@ How to run the LLM filter (qwen3.5:4b, prompt v6) on the Alliance cluster Fir,
 one batch of records per GPU job, with Ollama 0.40.0.
 
 The model only reports facts about each record. The yes or no decision is made
-afterwards, on the Mac, by `exploration/llm/score_trial.py`. The cluster's
-merged CSV has exactly the same columns as the Mac's `run_trial.py` output, so
-the Mac tools read it unchanged. Its model column says `qwen3.5:4b-fir`.
+afterwards, on the Mac, by `pipeline/lunaris/llm/score_trial.py` (in
+`exploration/llm/` until 2026-12-16). It is copied to Fir with the rest of `llm/`, with
+`score_table.py`, `scope_criteria.md` and the test set CSV, but nothing on
+Fir runs or imports them. The cluster's merged CSV has exactly the same
+columns as the Mac's `run_trial.py` output, so the Mac tools read it
+unchanged. Its model column says `qwen3.5:4b-fir`.
 
 Every command below is run by hand. Commands marked **(Mac)** run on the Mac
 from `backend/`; everything else runs on Fir. No password, key or token is
@@ -376,8 +379,8 @@ Copy both runs back:
 
 Score the Fir run on its own:
 
-    python exploration/llm/score_trial.py \
-        --labels exploration/llm/test_set_reviewed_harvest_2026_10.csv --reviewed-only \
+    python pipeline/lunaris/llm/score_trial.py \
+        --labels pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv --reviewed-only \
         --trial data/lunaris_llm_runs/fir_test900/trial_qwen3.5-4b-fir_v6_test900.csv
 
 Compare Mac and Fir record by record, then the two Fir runs with each other:
@@ -434,12 +437,13 @@ oai_datacite), so the title, subjects and abstract text match what the test
 set and prompt v6 were validated on.
 
 **(Mac) 1. Harvest.** From `backend/`, in its own folder so the October one
-stays as it is. It takes about 2 h 10 min to 2 h 20 min; `caffeinate` keeps
+stays as it is. (The harvest was made in `exploration/lunaris/` and moved
+to `data/lunaris/` on 2026-12-16; the commands below give the new place.) It takes about 2 h 10 min to 2 h 20 min; `caffeinate` keeps
 the Mac awake.
 
-    mkdir -p exploration/lunaris/harvest_2026_10_20
+    mkdir -p data/lunaris/harvest_2026_10_20
     caffeinate -i ../.venv/bin/python pipeline/lunaris/lunaris_harvest_only.py \
-        --outdir exploration/lunaris/harvest_2026_10_20 2>&1 | tee exploration/lunaris/harvest_2026_10_20/harvest.log
+        --outdir data/lunaris/harvest_2026_10_20 2>&1 | tee data/lunaris/harvest_2026_10_20/harvest.log
 
 If it is interrupted, run the same command again soon, the same day. It
 carries on from the saved batches by fetching and skipping what it already
@@ -448,7 +452,7 @@ gap, start again in a new folder.
 
 **(Mac) 2. Check it** before building anything from it:
 
-    python pipeline/lunaris/check_harvest.py exploration/lunaris/harvest_2026_10_20 \
+    python pipeline/lunaris/check_harvest.py data/lunaris/harvest_2026_10_20 \
         --compare exploration/lunaris/harvest_2026_10 --live
 
 Look for:
@@ -462,7 +466,7 @@ and 10% since October 9.
 **(Mac) 3. Make the batches and copy them.**
 
     python pipeline/lunaris/llm/make_batches.py \
-        --harvest exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet \
+        --harvest data/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet \
         --run-dir data/lunaris_llm_runs/harvest_2026_10_20 --batch-size 3000
     scp -r data/lunaris_llm_runs/harvest_2026_10_20 <fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/
 
@@ -908,12 +912,12 @@ Mac instead, from the identical Mac copy, and send it up:
 Copy back and score (Mac, from `backend/`):
 
     scp -r '<fir-user>@fir.alliancecan.ca:/scratch/<fir-user>/lunaris_llm/runs/test900_qwen3.6-35b-a3b_nofa' data/lunaris_llm_runs/fir_test900_qwen3.6-35b-a3b_nofa
-    python exploration/llm/score_table.py --reviewed-only \
+    python pipeline/lunaris/llm/score_table.py --reviewed-only \
         --trial "fir 4b run 1=data/lunaris_llm_runs/fir_test900/trial_qwen3.5-4b-fir_v6_test900.csv" \
         --trial "fir 4b x4=data/lunaris_llm_runs/fir_test900_x4/trial_qwen3.5-4b-fir_v6_test900_x4.csv" \
         --trial "fir 35b=data/lunaris_llm_runs/fir_test900_qwen3.6-35b-a3b_nofa/trial_qwen3.6-35b-a3b-fir-nofa_v6_test900_qwen3.6-35b-a3b_nofa.csv"
-    python exploration/llm/score_trial.py --reviewed-only \
-        --labels exploration/llm/test_set_reviewed_harvest_2026_10.csv \
+    python pipeline/lunaris/llm/score_trial.py --reviewed-only \
+        --labels pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv \
         --trial data/lunaris_llm_runs/fir_test900_qwen3.6-35b-a3b_nofa/trial_qwen3.6-35b-a3b-fir-nofa_v6_test900_qwen3.6-35b-a3b_nofa.csv \
         --disagreements data/lunaris_llm_runs/fir_test900_qwen3.6-35b-a3b_nofa/disagreements.csv
 

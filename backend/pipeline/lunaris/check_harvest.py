@@ -59,7 +59,7 @@ At the end it lists warnings, such as unreadable records or a source that
 shrank sharply. A warning is something to look at, not necessarily a fault.
 
 Run, from backend/:
-    python pipeline/lunaris/check_harvest.py exploration/lunaris/harvest_2026_10_20 \
+    python pipeline/lunaris/check_harvest.py data/lunaris/harvest_2026_10_20 \
         --compare exploration/lunaris/harvest_2026_10 --live
 """
 

@@ -47,7 +47,7 @@ from run_files import error_kind  # noqa: E402
 
 # BC's outline, kept in git with the front end.
 BOUNDARY = BACKEND.parent / "frontend" / "src" / "geo" / "bc_boundary_gbif.wkt"
-HARVEST = BACKEND / "exploration" / "lunaris" / "harvest_2026_10_20" / "lunaris_full_harvest.parquet"
+HARVEST = BACKEND / "data" / "lunaris" / "harvest_2026_10_20" / "lunaris_full_harvest.parquet"
 SAVED_RULES = [BACKEND / "data" / "lunaris_bc_filter" / "rules_2026_10_v2.csv",
                BACKEND / "data" / "lunaris_llm_runs" / "filter2_35b_compare" / "rules_newly_kept_35b.csv"]
 

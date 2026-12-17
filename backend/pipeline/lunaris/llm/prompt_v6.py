@@ -19,7 +19,7 @@ Rules:
   2. An answer fits only if it has every field and no other, each of
      the right kind, and every fixed-list field uses one of its values.
   3. It does not decide whether a record is biodiversity data: that is
-     decide() in exploration/llm/score_trial.py, run afterwards.
+     decide() in score_trial.py (next to this file), run afterwards.
   4. Changing anything that ends up in the prompt means raising
      PROMPT_VERSION (now 6).
 Details: below.

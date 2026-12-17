@@ -80,7 +80,7 @@ FACTS = ["topic", "concerns_living_things", "about_organisms_themselves", "ecolo
 
 def decide_rule(record):
     """
-    Return the rule of decide() (exploration/llm/score_trial.py) that decided
+    Return the rule of decide() (llm/score_trial.py) that decided
     a model answer, checked in decide()'s own order:
 
       experimental animals    experimental_animals is yes

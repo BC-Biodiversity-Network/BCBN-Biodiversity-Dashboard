@@ -24,7 +24,7 @@ import pandas as pd
 import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
-for folder in ("pipeline/dataone", "pipeline/lunaris/llm", "pipeline/lunaris", "exploration/llm"):
+for folder in ("pipeline/dataone", "pipeline/lunaris/llm", "pipeline/lunaris"):
     sys.path.insert(0, str(BACKEND / folder))
 import build_filter3_final as lunaris_final  # noqa: E402,F401  (the Lunaris one, first, as build_filter3_rules needs)
 import build_filter2_union as bfu  # noqa: E402

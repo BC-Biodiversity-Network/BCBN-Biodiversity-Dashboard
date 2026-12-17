@@ -8,7 +8,10 @@ Input:
   - The Lunaris OAI feed (https://www.lunaris.ca/oai/), downloaded on
     every run.
   - The batch files an interrupted run left in --outdir, if any.
-Output: all in --outdir (default: a folder "harvest" where it is run).
+Output: all in --outdir (default: backend/data/lunaris/harvest_YYYY_MM_DD,
+  the day the run starts; before 2026-12-16 the default was a folder
+  "harvest" where it was run, and the harvests were kept in
+  exploration/lunaris/).
   - shards/harvest_batch_N.parquet and raw_shards/raw_batch_N.parquet:
     one pair per 5,000 records fetched. Read only by this script, to
     resume and to build the two files below.
@@ -39,6 +42,9 @@ Rules:
   8. --limit N stops after N records, for a test.
   9. Its requests carry the User-Agent of lunaris_settings.py
      (USER_AGENT: the project and a contact).
+  10. Without --outdir, the folder is named by the day the run starts,
+      so an interrupted run resumed on a later day must be given the
+      first day's folder with --outdir.
 Details: below.
 
 Harvest ALL Lunaris records once and save to a local parquet, so every
@@ -62,12 +68,13 @@ Output:
     <outdir>/lunaris_full_harvest.parquet        (all batches joined together)
     <outdir>/lunaris_raw_xml.parquet             (all raw batches joined)
 
-Run:
-    python lunaris_harvest_only.py --outdir harvest
-    python lunaris_harvest_only.py --outdir harvest_test --limit 200   (quick test)
+Run, from backend/:
+    python pipeline/lunaris/lunaris_harvest_only.py      (into data/lunaris/harvest_YYYY_MM_DD)
+    python pipeline/lunaris/lunaris_harvest_only.py --outdir data/lunaris/harvest_test --limit 200   (quick test)
 """
 
 import argparse
+import datetime
 import os
 import re
 import glob
@@ -296,6 +303,16 @@ def join_raw_batches(raw_dir, raw_path):
     return n
 
 
+def default_outdir(backend, day=None):
+    """
+    Return the default harvest folder, backend/data/lunaris/harvest_YYYY_MM_DD
+    for the given day (today if none). lunaris_settings.HARVEST_DIR and
+    build_api_datasets.py read the harvest date from a name of this form.
+    """
+    day = day or datetime.date.today()
+    return os.path.join(backend, "data", "lunaris", day.strftime("harvest_%Y_%m_%d"))
+
+
 def batch_number(path):
     """Read the batch number out of a batch file's name.
 
@@ -317,12 +334,16 @@ def main():
     # import this file where the settings are not needed (on Fir, or DataONE's).
     import lunaris_settings as settings
     parser = argparse.ArgumentParser(description="Harvest all Lunaris records to parquet.")
-    parser.add_argument("--outdir", default="harvest")
+    parser.add_argument("--outdir", default=default_outdir(settings.BACKEND),
+                        help="the harvest folder (default: backend/data/lunaris/harvest_YYYY_MM_DD, "
+                             "today's date; to resume an interrupted run on a later day, give the "
+                             "first day's folder)")
     parser.add_argument("--limit", type=int, default=None,
                         help="stop after this many records (for testing); default: all")
     settings.add_set_option(parser)
     args = parser.parse_args()
 
+    print(f"Harvest folder: {args.outdir}")
     shard_dir = os.path.join(args.outdir, "shards")
     raw_dir = os.path.join(args.outdir, "raw_shards")
     os.makedirs(shard_dir, exist_ok=True)

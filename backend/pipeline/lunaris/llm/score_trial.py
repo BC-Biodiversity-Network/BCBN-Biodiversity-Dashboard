@@ -1,4 +1,32 @@
 """
+What it does: Holds decide(), the one place filter 2's yes or no is
+  made from a model's facts, and scores trial CSVs against hand labels.
+When to run: decide() is never run on its own: it is imported by
+  build_bc_filter_rules.py (L4), compare_filter2_35b.py (L8a),
+  build_filter3_union.py (L8c) through L4, DataONE's filter2_common.py
+  (D7c) and the follow-up checks. Run as a script only to score a test
+  run (llm/fir/README.md, part 5).
+Where it runs: either (the Mac in practice; on Fir it is only copied
+  with this folder, and nothing there imports it).
+Input (as a script):
+  - --trial: one or more merged trial CSVs. Written by merge_results.py
+    (L3c) or exploration/llm/run_trial.py.
+  - --labels (default exploration/llm/test_set_labelled_fixed.csv, the
+    first labelled set): a labelled test set; for the reviewed labels
+    give test_set_reviewed_harvest_2026_10.csv next to this script.
+Output (as a script): the scores, printed; --disagreements (default
+  exploration/llm/for_evan_disagreements.csv), the records the models
+  disagree on, when more than one trial is given.
+Rules:
+  1. decide() applies the scope rules of scope_criteria.md (next to this
+     script), in a fixed order: the whole category rules first, then the
+     five criteria.
+  2. Rows with a model_error are left out of the scores.
+  3. Scores are weighted back to the corpus (weights_for), as the test
+     set was drawn by stratum.
+Details: below. (Moved here from exploration/llm/ on 2026-12-16; the code
+did not change.)
+
 Turn the model's facts into a yes or no, then score it against the labels.
 
 run_trial.py only collected facts. This applies the scope rules to those
@@ -20,7 +48,7 @@ figure below is weighted accordingly.
 
 Usage:
 
-    python exploration/llm/score_trial.py \
+    python pipeline/lunaris/llm/score_trial.py \
         --trial exploration/llm/trial_gemini-3.5-flash-lite.csv \
         --trial exploration/llm/trial_gemini-3.1-flash-lite.csv
 """

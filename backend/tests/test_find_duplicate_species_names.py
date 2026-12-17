@@ -172,7 +172,7 @@ def test_step_4b_can_read_the_output(tmp_path, monkeypatch):
     make_parquet(occurrence, records())
     out = tmp_path / "duplicate_species_names.csv"
     assert run(monkeypatch, occurrence, out) == 0
-    path = BACKEND / "exploration" / "gbif" / "lookup_duplicate_species_keys.py"
+    path = BACKEND / "pipeline" / "gbif" / "lookup_duplicate_species_keys.py"
     spec = importlib.util.spec_from_file_location("lookup_duplicate_species_keys", path)
     lookup = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(lookup)

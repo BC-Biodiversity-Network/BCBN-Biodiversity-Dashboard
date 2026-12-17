@@ -71,7 +71,7 @@ needed once per Catalogue of Life release):
     3  fetch_col_names.py (only when the download uses a new Catalogue of
        Life release)
     4a find_duplicate_species_names.py
-    4b lookup_duplicate_species_keys.py (in backend/exploration/gbif/)
+    4b lookup_duplicate_species_keys.py
     5  make_species_key_merge.py
     6  build_species_tables.py --key-merge --col-names
     7  build_hex_aggregates.py

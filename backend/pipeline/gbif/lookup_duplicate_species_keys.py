@@ -75,8 +75,8 @@ a run that stops can be started again without asking for the same key twice.
 Only the standard library is used.
 
 Run (from backend/):
-    python exploration/gbif/lookup_duplicate_species_keys.py
-    python exploration/gbif/lookup_duplicate_species_keys.py --input ~/bcbn/data/gbif_tables/duplicate_species_names.csv
+    python pipeline/gbif/lookup_duplicate_species_keys.py
+    python pipeline/gbif/lookup_duplicate_species_keys.py --input ~/bcbn/data/gbif_tables/duplicate_species_names.csv
 """
 
 import argparse

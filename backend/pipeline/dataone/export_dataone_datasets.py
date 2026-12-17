@@ -16,8 +16,8 @@ When to run: With a new DataONE harvest, step D9 (how often is not
       --matches data/dataone/export/dataone_dataset_species_matches.parquet
       --datasets data/dataone/export/dataone_datasets.parquet
       --out data/dataone/export/dataone_dataset_species_links.parquet
-  (each command on one line; from the top of
-  exploration/dataone/report_dataone_species_links.py).
+  (each command on one line; both are written out in
+  pipeline/dataone/README.md, step D10).
 Where it runs: the Mac.
 Input:
   - data/dataone/filter3/filter3_final.parquet. Written by

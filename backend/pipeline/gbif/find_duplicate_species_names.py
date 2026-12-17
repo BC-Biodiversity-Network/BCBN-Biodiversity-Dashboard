@@ -11,7 +11,7 @@ Output:
   - duplicate_species_names.csv (--out): one row per species name and
     key, with columns species, specieskey, kingdom, phylum, class,
     order, family, genus and record_count. Read by
-    backend/exploration/gbif/lookup_duplicate_species_keys.py (step 4b).
+    lookup_duplicate_species_keys.py (step 4b).
 Rules:
   1. A record with no specieskey, or no species name, is left out
      (empty or only spaces counts as none).

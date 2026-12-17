@@ -5,7 +5,9 @@ A report on the species links of the DataONE export, for Lucia's hand
 check, before the API reads them.
 
 The links were made with the Lunaris code, unchanged, given the DataONE
-files as arguments (run from backend/):
+files as arguments. The two commands are kept in
+pipeline/dataone/README.md (step D10); as run on 2026-11-30, from
+backend/:
     ../.venv/bin/python pipeline/lunaris/match_dataset_species.py \
         --datasets data/dataone/export/dataone_datasets.parquet \
         --out data/dataone/export/dataone_dataset_species_matches.parquet \

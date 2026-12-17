@@ -19,8 +19,8 @@ Input:
     (L7).
   - lunaris_full_harvest.parquet. Written by lunaris_harvest_only.py
     (L1).
-  - exploration/llm/test_set_reviewed_harvest_2026_10.csv: the reviewed
-    test labels.
+  - llm/test_set_reviewed_harvest_2026_10.csv: the reviewed test
+    labels. Hand-kept, in git.
 Output: none of it is read by a script; it is for a person to read.
   - in --out: fair_scores_249.csv, full_runs_disagree_249.csv,
     bc_data_dropped_by_35b_split.csv and followups_report.md.

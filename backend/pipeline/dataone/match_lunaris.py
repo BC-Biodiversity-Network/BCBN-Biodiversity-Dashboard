@@ -10,7 +10,7 @@ Input:
     the harvest folder (HARVEST_NAME in dataone_settings.py). Written by
     build_dataone_groups.py (D5) and mark_versions.py (D2).
   - The Lunaris harvest (HARVEST_DIR in lunaris/lunaris_settings.py, now
-    exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet).
+    data/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet).
     Written by lunaris_harvest_only.py (L1).
   - The Lunaris filter 3 table (FILTER3_UNION_DIR in lunaris_settings.py, now
     data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv).
@@ -45,7 +45,7 @@ Inputs:
   dataone_groups.parquet                 (build_dataone_groups.py) the records
                                          with to_filter2 true
   dataone_full_harvest_versions.parquet  id, seriesId, webUrl, title, dates
-  Lunaris harvest   exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet
+  Lunaris harvest   data/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet
                     (the harvest both filter 2 runs and the export read; an
                     id that appears twice is kept once)
   Lunaris results   data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv

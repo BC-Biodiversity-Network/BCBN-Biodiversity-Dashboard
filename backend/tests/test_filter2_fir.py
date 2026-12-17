@@ -1,7 +1,7 @@
 """What it checks: Filter 2 on Fir is sent with the right GPU slice, memory and
   flash attention, and new runs are set up and scored correctly.
 Tests: backend/pipeline/lunaris/llm/fir/submit.sh, run_batch.py,
-  new_model_run.py; backend/exploration/llm/score_table.py
+  new_model_run.py; backend/pipeline/lunaris/llm/score_table.py
 Test data: made in a temporary folder; Slurm's sbatch is a stand-in.
 Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
   only this file:
@@ -10,7 +10,7 @@ Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
 Tests for running filter 2 (prompt v6) on Fir with qwen3.6:35b-a3b: the v6
 submit script (pipeline/lunaris/llm/fir/submit.sh) with a stand-in for
 sbatch, run_batch.py's flash attention check, new_model_run.py (a new run
-folder with the same input batches), and exploration/llm/score_table.py
+folder with the same input batches), and llm/score_table.py
 (several trials scored side by side, with score_trial.py's own rules).
 
 For qwen3.6 models the submit script picks the 3g.40gb slice, the model's own
@@ -32,7 +32,6 @@ BACKEND = Path(__file__).resolve().parents[1]
 LLM = BACKEND / "pipeline" / "lunaris" / "llm"
 SUBMIT = LLM / "fir" / "submit.sh"
 sys.path.insert(0, str(LLM))
-sys.path.insert(0, str(BACKEND / "exploration" / "llm"))
 import new_model_run  # noqa: E402
 import run_batch  # noqa: E402
 import score_table  # noqa: E402

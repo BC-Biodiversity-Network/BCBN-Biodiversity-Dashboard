@@ -75,9 +75,9 @@ LOG_PATH = os.path.join(OUT_DIR, "requests_log.csv")
 
 BACKEND = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LUNARIS_HARVEST = os.path.join(
-    BACKEND, "exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet")
+    BACKEND, "data/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet")
 LUNARIS_RAW_XML = os.path.join(
-    BACKEND, "exploration/lunaris/harvest_2026_10_20/lunaris_raw_xml.parquet")
+    BACKEND, "data/lunaris/harvest_2026_10_20/lunaris_raw_xml.parquet")
 BC_PLACES = os.path.join(BACKEND, "pipeline/lunaris/bc_places.csv")
 
 # ---------------------------------------------------------------------------

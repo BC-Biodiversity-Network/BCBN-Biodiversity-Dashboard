@@ -22,7 +22,7 @@ Input:
   - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
     setting BC_BOUNDARY). Written by pipeline/gbif/make_gbif_boundary.py.
   - --labels: TEST_SET_LABELS (now
-    exploration/llm/test_set_reviewed_harvest_2026_10.csv) and
+    llm/test_set_reviewed_harvest_2026_10.csv) and
     --test900-35b: FILTER2_TEST_35B_CSV, the 35b run on the 900 test
     records, for the score check. Written by hand and by
     merge_results.py.
@@ -123,7 +123,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 BACKEND = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(BACKEND, "exploration", "llm"))
+sys.path.insert(0, os.path.join(HERE, "llm"))
 from bc_filter_rules import classify_record, load_rules  # noqa: E402
 from build_bc_filter_rules import biodiversity_ids, read_records  # noqa: E402
 from build_label_sample import dataset_keys  # noqa: E402

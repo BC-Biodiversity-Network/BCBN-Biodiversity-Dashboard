@@ -76,7 +76,7 @@ def test_same_treats_nan_as_equal_at_any_depth():
 
 
 def test_the_harvest_date_comes_from_the_folder_name():
-    assert b.harvest_date("exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet") == "2026-10-20"
+    assert b.harvest_date("data/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet") == "2026-10-20"
     assert b.harvest_date(b.dataone_export.HARVEST) == "2026-11-18"
     with pytest.raises(b.MergeError):
         b.harvest_date("data/no_date_here")

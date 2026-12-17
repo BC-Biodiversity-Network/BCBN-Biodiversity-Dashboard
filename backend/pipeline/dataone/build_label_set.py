@@ -12,7 +12,7 @@ Input: in the harvest folder (HARVEST_NAME in dataone_settings.py).
   - dataone_groups.parquet (D5), dataone_lunaris_match.parquet (D6),
     dataone_full_harvest_versions.parquet (D2) and
     originals_boxes.parquet (D3).
-  - prompt_v6.py and exploration/llm/score_trial.py, whose words are
+  - prompt_v6.py and pipeline/lunaris/llm/score_trial.py, whose words are
     copied into the README (and checked).
 Output: in --out, or RESULTS_DIR/LABEL_SET_FIRST_DIR in
   dataone_settings.py (now dataone_label_set_2026-11-19 in Lucia's
@@ -71,7 +71,7 @@ Outputs, in OUT_DIR (outside the repo):
       definitions in pipeline/lunaris/llm/geo_pass2_classes.py), how to
       label "unsure", what filter 2 counts as biodiversity data (copied from
       prompt v6 in pipeline/lunaris/llm/prompt_v6.py and from decide() in
-      exploration/llm/score_trial.py; the copies are checked against those
+      pipeline/lunaris/llm/score_trial.py; the copies are checked against those
       files before writing), and where the scope rules are.
 --readme-only rewrites README.txt alone.
 The script stops if OUT_DIR already holds files, unless --replace.
@@ -250,7 +250,7 @@ Filter 2 works in two steps, and both are copied below word for word.
    no organisms are named. Answer yes or no for every record.
 
 2. Code turns those facts into yes or no: decide() in
-   backend/exploration/llm/score_trial.py (with out_as_whole_category() in
+   backend/pipeline/lunaris/llm/score_trial.py (with out_as_whole_category() in
    the same file). The rules, checked in this order; the first that applies
    decides. The quoted text is the code's own comments.
 
@@ -289,8 +289,9 @@ Filter 2 works in two steps, and both are copied below word for word.
 
 The scope rules behind these steps
 ----------------------------------
-- backend/exploration/llm/scope_criteria.md (in the repo; last changed
-  2026-10-07 in commit d5ce371). The rules settled with Evan, with criteria
+- backend/pipeline/lunaris/llm/scope_criteria.md (in the repo; its rules
+  last changed 2026-10-07 in commit d5ce371, when it was in
+  backend/exploration/llm/). The rules settled with Evan, with criteria
   1 and 3 reworded on 2026-10-07. decide() follows this version.
 - Results/Claude outputs/scope_criteria.md is an older copy
   (2026-09-23), from before that rewording. Use the repo version.
@@ -302,7 +303,7 @@ The scope rules behind these steps
 # README is written: (source file, text). Spaces and line breaks are
 # ignored in the comparison, and "#" too for the code comments.
 PROMPT_FILE = os.path.join(HERE, "..", "lunaris", "llm", "prompt_v6.py")
-DECIDE_FILE = os.path.join(HERE, "..", "..", "exploration", "llm", "score_trial.py")
+DECIDE_FILE = os.path.join(HERE, "..", "lunaris", "llm", "score_trial.py")
 COPIED = [
     (PROMPT_FILE, "Do not decide whether it belongs in a biodiversity database, that decision is made separately."),
     (PROMPT_FILE, "unless the record actually samples or counts organisms."),

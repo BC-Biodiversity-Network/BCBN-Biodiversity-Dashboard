@@ -28,7 +28,7 @@ Output:
     the earlier rules_2026_10.csv.
 Rules:
   1. A record is kept as biodiversity data if decide() (from
-     exploration/llm/score_trial.py) says yes to its filter 2 answer.
+     llm/score_trial.py) says yes to its filter 2 answer.
   2. A record whose filter 2 answer failed (model_error in the merged
      CSV) is kept if filter2_hand_decisions.csv says yes, left out if it
      says no; a failed record with no hand decision stops the run. (For
@@ -49,7 +49,7 @@ Input:
                  pipeline/lunaris/llm/merge_results.py (one row per record,
                  the model's facts, or model_error for a failed record).
                  Which records are biodiversity data is decided here with
-                 decide() from exploration/llm/score_trial.py, the same rule
+                 decide() from pipeline/lunaris/llm/score_trial.py, the same rule
                  the 900-record test set was scored with (prompt v6).
                  Records whose answer failed count as biodiversity data only
                  if filter2_hand_decisions.csv says yes (no leaves them
@@ -89,9 +89,9 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-# decide() lives with the test-set scoring, so the full run is judged by
-# exactly the rule the test set was scored with.
-sys.path.insert(0, os.path.join(HERE, "..", "..", "exploration", "llm"))
+# decide() lives with the test-set scoring (llm/score_trial.py), so the
+# full run is judged by exactly the rule the test set was scored with.
+sys.path.insert(0, os.path.join(HERE, "llm"))
 from bc_filter_rules import CLASSES, classify_record, load_rules  # noqa: E402
 from score_trial import decide  # noqa: E402
 

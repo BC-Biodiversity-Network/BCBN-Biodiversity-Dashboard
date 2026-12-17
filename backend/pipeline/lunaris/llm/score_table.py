@@ -1,4 +1,24 @@
 """
+What it does: Scores several trial CSVs on the hand labels and prints
+  one table, side by side.
+When to run: When a filter 2 test run is scored (llm/fir/README.md); its
+  table() is also imported by compare_filter2_35b.py (L8a) for its
+  report.
+Where it runs: either (the Mac in practice; on Fir it is only copied
+  with this folder, and nothing there imports it).
+Input:
+  - --trial NAME=path: the merged trial CSVs. Written by merge_results.py
+    (L3c); the .about.json beside each, if there.
+  - --labels (default test_set_reviewed_harvest_2026_10.csv next to this
+    script): the reviewed labels. Hand-kept, in git.
+Output: the table, printed; nothing is written.
+Rules:
+  1. Scored exactly as score_trial.py scores: decide(), weighted to the
+     corpus.
+  2. Only the records every trial answered are scored.
+Details: below. (Moved here from exploration/llm/ on 2026-12-16; the code
+did not change.)
+
 Score several trial files on the answer key and print one table side by side.
 
 score_trial.py prints a block per model and keys trials by their model
@@ -20,8 +40,8 @@ same records.
 
 Usage, from backend/:
 
-    python exploration/llm/score_table.py --reviewed-only \\
-        --labels exploration/llm/test_set_reviewed_harvest_2026_10.csv \\
+    python pipeline/lunaris/llm/score_table.py --reviewed-only \\
+        --labels pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv \\
         --trial "fir 4b run 1=data/lunaris_llm_runs/fir_test900/trial_qwen3.5-4b-fir_v6_test900.csv" \\
         --trial "fir 4b x4=data/lunaris_llm_runs/fir_test900_x4/trial_qwen3.5-4b-fir_v6_test900_x4.csv"
 """
@@ -94,7 +114,7 @@ def table(labels, trials, reviewed_only):
 def main():
     """Read the labels and trials and print the table."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--labels", default="exploration/llm/test_set_reviewed_harvest_2026_10.csv")
+    parser.add_argument("--labels", default="pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv")
     parser.add_argument("--trial", action="append", required=True, help='"NAME=path/to/trial.csv"; give it once per run')
     parser.add_argument("--reviewed-only", action="store_true", help="score only the hand-reviewed records")
     args = parser.parse_args()

@@ -56,7 +56,7 @@ stays as two separate species. Pairs checked by hand can add a key whose
 name the Catalogue of Life lists as a synonym of the kept key (see below).
 
 Input:  duplicate_species_lookup.csv, from
-        backend/exploration/gbif/lookup_duplicate_species_keys.py: one row per
+        lookup_duplicate_species_keys.py (step 4b): one row per
         key, with its classification (kingdom to species), record count, and
         the Catalogue of Life status and authorship.
         species_key_merge_manual.csv (next to this script): pairs checked by
@@ -151,7 +151,7 @@ Run order (the steps of the monthly update):
     3  fetch_col_names.py (only when the download uses a new Catalogue of
        Life release)
     4a find_duplicate_species_names.py
-    4b lookup_duplicate_species_keys.py (in backend/exploration/gbif/)
+    4b lookup_duplicate_species_keys.py
     5  make_species_key_merge.py
     6  build_species_tables.py --key-merge --col-names
     7  build_hex_aggregates.py

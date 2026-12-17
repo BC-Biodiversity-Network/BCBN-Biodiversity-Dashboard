@@ -37,8 +37,8 @@ Output: in data/dataone/filter2_results/ (stops if a file is there,
   - failed_both.csv and lunaris_low_similarity_check.csv: for a person
     to read.
 Rules:
-  1. A record is kept if decide() (exploration/llm/score_trial.py) says
-     yes to either model's answer (keep_source both, 4b_only, 35b_only,
+  1. A record is kept if decide() (pipeline/lunaris/llm/score_trial.py)
+     says yes to either model's answer (keep_source both, 4b_only, 35b_only,
      neither); a record failed in one model takes the other's answer;
      failed in both: keep_union is empty and it is listed.
   2. A record that reuses Lunaris takes the Lunaris filter 2 decision.
@@ -65,7 +65,7 @@ Details: below.
 
 Filter 2's keep set for DataONE, built the way Lunaris's was: a record is
 kept if either model's facts give "yes" under score_trial.decide()
-(exploration/llm/score_trial.py, imported and not changed). Nothing here asks
+(pipeline/lunaris/llm/score_trial.py, imported and not changed). Nothing here asks
 a model anything; every input is only read.
 
 Inputs (backend/, all git-ignored):
@@ -89,7 +89,7 @@ Inputs (backend/, all git-ignored):
   data/dataone/filter2_runs/fir_dataone_test200_qwen3.6-35b-a3b_nofa/
       the test runs of the 200 label set records (filter2_common
       TEST_RUNS), for the run-to-run report; required
-  exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet
+  data/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet
       the Lunaris titles, for lunaris_low_similarity_check.csv
 
 Checks before anything is written (the script stops if one fails):
@@ -133,7 +133,7 @@ came from the rerun; cut_<model> keeps saying the full run's prompt was
 cut. If a rerun folder is not there, the script says so and the cut
 records stay failed (prompt_cut).
 
-decide() (exploration/llm/score_trial.py, as the Lunaris pipeline uses it)
+decide() (pipeline/lunaris/llm/score_trial.py, as the Lunaris pipeline uses it)
 gives yes or no; rule_of() gives the letter of the rule that answered, a to
 i; both are applied by filter2_common.read_trial, which stops if the two
 ever disagree.

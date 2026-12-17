@@ -86,7 +86,7 @@ def test_every_user_agent_names_the_project_contact():
 # --- The settings file --------------------------------------------------------------
 
 def test_todays_values_are_the_2026_10_20_ones():
-    assert settings.HARVEST == "exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet"
+    assert settings.HARVEST == "data/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet"
     assert settings.HARVEST_DATE == "2026-10-20"
     assert settings.RULES.endswith("rules_2026_10_v2.csv") and settings.RULES_FIRST.endswith("rules_2026_10.csv")
     assert settings.UNION_MERGED == "data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv"
@@ -99,9 +99,9 @@ def test_todays_values_are_the_2026_10_20_ones():
 
 
 def test_set_reads_names_and_stops_on_anything_else():
-    assert settings.overrides_from(["x", "--set", "HARVEST_DIR=exploration/lunaris/harvest_2027_03_01",
+    assert settings.overrides_from(["x", "--set", "HARVEST_DIR=data/lunaris/harvest_2027_03_01",
                                     "--set=RULES=data/r.csv"]) == {
-        "HARVEST_DIR": "exploration/lunaris/harvest_2027_03_01", "RULES": "data/r.csv"}
+        "HARVEST_DIR": "data/lunaris/harvest_2027_03_01", "RULES": "data/r.csv"}
     with pytest.raises(SystemExit, match="no setting called HARVEST\\b"):
         settings.overrides_from(["--set", "HARVEST=x"])
     with pytest.raises(SystemExit, match="NAME=VALUE"):
@@ -118,12 +118,12 @@ def test_a_name_of_the_dataone_settings_is_left_to_that_file():
 def test_set_on_the_command_line_moves_every_path_built_from_it():
     code = ("import lunaris_settings as s; print(s.HARVEST); print(s.HARVEST_DATE); print(s.RAW_XML); "
             "print(s.UNION_MERGED); print(s.SOURCE_CHECK_TABLE); print(s.LABELS_FINAL_PATH)")
-    done = run_python(code, "--set", "HARVEST_DIR=exploration/lunaris/harvest_2027_03_01",
+    done = run_python(code, "--set", "HARVEST_DIR=data/lunaris/harvest_2027_03_01",
                       "--set", "FILTER3_UNION_DIR=data/union_2027", "--set", "RESULTS_DIR=/tmp/results")
     assert done.returncode == 0, done.stderr
     out = done.stdout.split("\n")
-    assert out[:4] == ["exploration/lunaris/harvest_2027_03_01/lunaris_full_harvest.parquet", "2027-03-01",
-                       "exploration/lunaris/harvest_2027_03_01/lunaris_raw_xml.parquet",
+    assert out[:4] == ["data/lunaris/harvest_2027_03_01/lunaris_full_harvest.parquet", "2027-03-01",
+                       "data/lunaris/harvest_2027_03_01/lunaris_raw_xml.parquet",
                        "data/union_2027/filter3_merged.csv"]
     assert out[4] == "/tmp/results/lunaris_source_check_2026-11/source_check_table.csv"
     assert out[5] == "/tmp/results/label_set_2026_10/label_set_final_2026-10-26.csv"
@@ -137,15 +137,15 @@ def test_an_unknown_set_name_stops_a_script_at_once():
 def test_dataone_and_the_api_build_read_the_lunaris_paths_from_this_file():
     code = ("import dataone_settings as d; print(d.LUNARIS_HARVEST_PATH); print(d.LUNARIS_FILTER3_PATH); "
             "print(d.LUNARIS_EXPORT_PATH)")
-    done = run_python(code, "--set", "HARVEST_DIR=exploration/lunaris/harvest_2027_03_01",
+    done = run_python(code, "--set", "HARVEST_DIR=data/lunaris/harvest_2027_03_01",
                       "--set", "EXPORT_DIR=data/lunaris_export_2027", cwd=BACKEND / "pipeline" / "dataone")
     assert done.returncode == 0, done.stderr
     out = done.stdout.split("\n")
-    assert out[0] == str(BACKEND / "exploration/lunaris/harvest_2027_03_01/lunaris_full_harvest.parquet")
+    assert out[0] == str(BACKEND / "data/lunaris/harvest_2027_03_01/lunaris_full_harvest.parquet")
     assert out[1] == str(BACKEND / "data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv")
     assert out[2] == str(BACKEND / "data/lunaris_export_2027/lunaris_datasets.parquet")
     done = run_python("import build_api_datasets as b; print(b.harvest_date(b.lunaris_settings.HARVEST_DIR)); "
-                      "print(b.LUNARIS)", "--set", "HARVEST_DIR=exploration/lunaris/harvest_2027_03_01",
+                      "print(b.LUNARIS)", "--set", "HARVEST_DIR=data/lunaris/harvest_2027_03_01",
                       cwd=BACKEND / "pipeline")
     assert done.returncode == 0, done.stderr
     assert done.stdout.split("\n")[:2] == ["2027-03-01", str(BACKEND / "data/lunaris_export/lunaris_datasets.parquet")]

@@ -61,7 +61,8 @@ website uses three of its outputs:
 | `data/lunaris_export/dataset_species_links.parquet` | L11c | Merged with the DataONE links by `build_api_datasets.py` into `dataset_species_links.parquet`: "N datasets mention this species" on a species card, and the links from a dataset to its species. |
 
 The current data come from the **harvest of 2026-10-20**
-(`exploration/lunaris/harvest_2026_10_20/`). The numbers the headers and
+(`data/lunaris/harvest_2026_10_20/`; in `exploration/lunaris/` until
+2026-12-16). The numbers the headers and
 the code give for it: the 4b filter 2 run kept 18,440 records, which
 filter 3's rules split into bc 1,496, not_bc 4,513 and needs_llm 12,431
 (`rules_2026_10_v2.csv`); the 35b filter 2 run kept 1,928 more, of which
@@ -106,6 +107,7 @@ flowchart TD
   L7 --> f3["filter3_final merged CSV"]
   csv2 --> L8a["L8a compare_filter2_35b.py"]
   f2hand["filter2_hand_decisions.csv"] --> L8a
+  testset["llm/test_set_reviewed_harvest_2026_10.csv"] --> L8a
   f3 --> L8a
   L8a --> rnew["rules_newly_kept_35b.csv"]
   L8a --> in8["fir_input_needs_llm"]
@@ -160,7 +162,7 @@ flowchart TD
   class L11a,L11c,api monthly
   class L5,L11b rare
   class feed,harv,raw,run2,csv2,rules,gfiles,gtable,in6,run6,f3,rnew,in8,run8,union,lds,check,matches,links file
-  class examples,sources,ghand,f2hand,f3hand,names,manual hand
+  class examples,sources,ghand,f2hand,f3hand,names,manual,testset hand
   class dsc,apifiles web
   class card,D6,D8,D9,D7b,D8c,D10 other
 ```
@@ -184,7 +186,7 @@ runs" means a laptop with the repository (section 5).
 
 | Step | Script | Where it runs | What it does | Reads | Writes | Read next by |
 |---|---|---|---|---|---|---|
-| L1 | `lunaris_harvest_only.py` | Mac (asks the Lunaris feed) | Downloads every Lunaris record and keeps each record's original XML too. Resumes an interrupted run; never fetches a finished harvest again. | The Lunaris OAI feed, `https://www.lunaris.ca/oai/` | `lunaris_full_harvest.parquet`, `lunaris_raw_xml.parquet` (and their batch files) in `--outdir` | L2, L3a, L4, L6a, L7, L8a, L8c, L9; DataONE D6 and D7c |
+| L1 | `lunaris_harvest_only.py` | Mac (asks the Lunaris feed) | Downloads every Lunaris record and keeps each record's original XML too. Resumes an interrupted run; never fetches a finished harvest again. | The Lunaris OAI feed, `https://www.lunaris.ca/oai/` | `lunaris_full_harvest.parquet`, `lunaris_raw_xml.parquet` (and their batch files) in `--outdir` (default `data/lunaris/harvest_YYYY_MM_DD`, the day it starts) | L2, L3a, L4, L6a, L7, L8a, L8c, L9; DataONE D6 and D7c |
 | L2 | `check_harvest.py` | Mac | Prints the numbers that show whether the harvest is complete, and compares them with an earlier harvest. Warnings never stop anything. | L1's two files; `--compare` an earlier harvest; `--live` two count requests to the feed | Nothing (it prints) | A person |
 | L3a | `llm/make_batches.py` | Mac | Makes the filter 2 run folder: the records in batch files, each with the fingerprint of its prompt (prompt v6). | `lunaris_full_harvest.parquet`; `llm/prompt_examples_v6.json` | `run.json`, `inputs/batch_NNNN.jsonl.gz` and empty `results/`, `errors/`, `logs/` in `--run-dir` | L3b |
 | L3b | `llm/fir/submit.sh`, which runs `llm/fir/llm_array.sbatch`, which runs `llm/run_batch.py`; `llm/new_model_run.py` copies the folder for a second model; `llm/fir/status.sh` (`llm/status.py`) shows progress | Fir | Asks the model the filter 2 question about every record, one batch per GPU job, saving each answer as it comes. | The run folder; the model store on Fir | `results/` and `errors/` in the run folder | L3c |
@@ -213,6 +215,8 @@ runs" means a laptop with the repository (section 5).
 | `geonames_lookup.py` | The GeoNames lookup: up to 10 places a name can mean. Used by L6b and L5; run on its own only for the geography trials. |
 | `filter3_checks.py` | The counts and samples L7 writes for a person to read; its helpers are used by L8a and DataONE. |
 | `llm/prompt_v6.py`, `llm/prompt_variants.py` | The filter 2 question (prompt v6) and its DataONE variant. Used by L3a, L3b, L3c and DataONE D7. |
+| `llm/score_trial.py`, `llm/scope_criteria.md` | `decide()`, the one place filter 2's yes or no is made from the model's facts, and the scope rules it follows (agreed with Evan). Used by L4, L8a (and L8c through it), DataONE D7c and the follow-up checks. Run on its own only to score a test run (`llm/fir/README.md`). Moved here from `backend/exploration/llm/` on 2026-12-16. |
+| `llm/score_table.py` | Scores several test runs side by side on the reviewed labels. Its table is used by L8a's report; run on its own to score test runs. Moved here from `backend/exploration/llm/` on 2026-12-16. |
 | `llm/ollama_client.py`, `llm/vllm_client.py`, `llm/run_files.py` | Talking to the model server (vLLM only for the plan B test), and the names and reading of a run folder's files. Used by L3, L6b and DataONE. |
 | `llm/geo_prompt_v3.py`, `llm/geo_record_text.py`, `llm/geo_answer_checks.py`, `llm/geo_pass2_prompt_c4.py`, `llm/geo_pass2_places.py`, `llm/geo_pass2_classes.py`, `llm/geo_prompt_variants.py` | The two geography prompts (pass 1 v3 and pass 2 C4), the checks on their answers, the class rules and the DataONE variant. Used by L6a, L6b, L7 and DataONE D8. |
 | `llm/fir/job_setup.sh`, `llm/fir/flash_attention.sh` | Shared setup for every Fir job (copy to the node, Python, Ollama), and the flash attention record that keeps one run on one setting. |
@@ -244,6 +248,7 @@ against the new data.
 | `geonames_hand_entries.csv` | A BC region GeoNames lacks, another name for a GeoNames place, or a place that crosses the BC border although GeoNames does not show it. | `geonames_lookup.py` (L6b) | Nothing tied to the harvest; new rows only if a new geography run shows a gap. |
 | `geonames_abbreviations.csv`, `geonames_generic_words.csv`, `geonames_feature_words.csv`, `geonames_contains_bc.csv` | Word lists of the lookup: abbreviations to write out, words too generic to look up, words that say the kind of feature, and the large areas that contain BC. | `geonames_lookup.py` (L6b) | As above. |
 | `place_rules_too_broad.csv`, `place_rules_lakes_never_drawn.csv` | Names too broad to place, and lakes never drawn as one point. | The place lookup trial only | Nothing: the trial is not used. |
+| `llm/test_set_reviewed_harvest_2026_10.csv` | One of the 900 test records (October 2026 text), with its hand label (`is_biodiversity`) and whether a person reviewed it (`reviewed_by_hand`). Moved here from `backend/exploration/llm/` on 2026-12-16. | L8a (`TEST_SET_LABELS`), `llm/score_table.py`, the follow-up checks; `llm/make_batches.py` for a test run | Nothing tied to the harvest; only if the scope rules change. |
 | `llm/prompt_examples_v6.json` | Not a CSV: the worked examples of prompt v6. Changing it changes the prompt. | `llm/prompt_v6.py` (L3) | Nothing, unless the prompt changes (then `PROMPT_VERSION` must go up). |
 
 Two more hand-kept lists, in `backend/api/`, are read by the API when it
@@ -269,7 +274,7 @@ expected model and prompts, `filter3_final`, `filter3_final_union`,
 in `lunaris_settings.py`, and every Mac script takes its defaults from
 there. For a new harvest, change them there (and commit), or give one for
 a single run with `--set NAME=value`, which every Mac script accepts (for
-example `--set HARVEST_DIR=exploration/lunaris/harvest_2027_03_01`). DataONE
+example `--set HARVEST_DIR=data/lunaris/harvest_2027_03_01`). DataONE
 reads its three Lunaris paths, and `build_api_datasets.py` the Lunaris
 harvest date, from the same file. The scripts that run on Fir do not read
 it: their folders are given on the command line by the submit scripts.
@@ -523,7 +528,11 @@ basis.
 ### The LLM check on the keyword filter
 
 `backend/exploration/llm/` is a trial that measures the Lunaris keyword
-filter against a model. Until now the filter has only ever been checked
+filter against a model. The parts the update steps use were moved to
+`pipeline/lunaris/llm/` on 2026-12-16: `score_trial.py` (decide() and the
+scoring), `score_table.py`, `scope_criteria.md` and the reviewed test set
+`test_set_reviewed_harvest_2026_10.csv`; the rest stays in
+`backend/exploration/llm/`. Until now the filter has only ever been checked
 against itself — every review sample was drawn from the records it keeps —
 so recall stayed untested. The trial labels both sides of the split instead.
 

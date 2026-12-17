@@ -22,7 +22,7 @@ It only reads files already on this machine and sends no request:
   - the DataONE versions file (latest version of each record);
   - the site's Lunaris table, backend/data/api/lunaris_datasets.parquet;
   - the raw Lunaris harvest of 2026-10-20 (the XML of each record as Lunaris
-    sent it), backend/exploration/lunaris/harvest_2026_10_20/lunaris_raw_xml.parquet,
+    sent it), backend/data/lunaris/harvest_2026_10_20/lunaris_raw_xml.parquet,
     for the record's identifiers.
 
 Lunaris links: neither the site's table nor the raw harvest has a link to
@@ -83,7 +83,7 @@ DATAONE_VIEW = "https://search.dataone.org/view/"
 SITE = "http://localhost:5173/"
 NOT_IN_RECORD = "(not in the record)"
 # The raw Lunaris harvest that the site's Lunaris table was built from.
-LUNARIS_RAW = os.path.join(check.BACKEND, "exploration", "lunaris", "harvest_2026_10_20", "lunaris_raw_xml.parquet")
+LUNARIS_RAW = os.path.join(check.BACKEND, "data", "lunaris", "harvest_2026_10_20", "lunaris_raw_xml.parquet")
 # Lunaris sends records in the DataCite format; these are its XML names.
 OAI_NS = {"oai": "http://www.openarchives.org/OAI/2.0/", "datacite": "http://datacite.org/schema/kernel-4"}
 

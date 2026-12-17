@@ -107,9 +107,8 @@ flowchart TD
 
 ## 3. The scripts
 
-All in this folder except step 4b, which is still in
-`backend/exploration/gbif/` (section 5). "The website" means the API or
-the overview map.
+All in this folder (step 4b was moved here from `backend/exploration/gbif/`
+on 2026-12-16). "The website" means the API or the overview map.
 
 | Step | Script | What it does | Reads | Writes | Read next by |
 |---|---|---|---|---|---|
@@ -117,7 +116,7 @@ the overview map.
 | 2 | `build_dwca_tables.py` | Turns the zip into tables of the kept BC records, their media, the datasets, one picture per species, and the citation details. | `KEY.zip`, `KEY.download.json`; BC's legal boundary, from the BC Geographic Warehouse | `bc_occurrence.parquet`, `bc_media.parquet`, `bc_datasets.parquet`, `bc_species_image.parquet`, `download_info.json` | Steps 4a and 6; the website (`download_info.json`) |
 | 3 | `fetch_col_names.py` | Downloads one Catalogue of Life release and keeps every name's id, status, rank, name, authorship and classification. **Only when the download uses a new release.** | The release number (`--release`), copied by hand from `col_release` in `download_info.json`; ChecklistBank | `coldp_RELEASE.zip`, `col_names_RELEASE.parquet`, `col_release.json`, in `--outdir/RELEASE/` | Steps 5 and 6 |
 | 4a | `find_duplicate_species_names.py` | Lists the species names that have more than one species key in the BC records, with each key's classification and record count. | `bc_occurrence.parquet` | `duplicate_species_names.csv` | Step 4b |
-| 4b | `backend/exploration/gbif/lookup_duplicate_species_keys.py` | Looks up each of those keys in the Catalogue of Life: status, rank, name, authorship and source. Decides nothing. | `duplicate_species_names.csv`; its own saved answers; GBIF and ChecklistBank | `duplicate_species_lookup.csv`, `duplicate_species_lookup_cache.jsonl`, next to its input | Step 5 |
+| 4b | `lookup_duplicate_species_keys.py` | Looks up each of those keys in the Catalogue of Life: status, rank, name, authorship and source. Decides nothing. | `duplicate_species_names.csv`; its own saved answers; GBIF and ChecklistBank | `duplicate_species_lookup.csv`, `duplicate_species_lookup_cache.jsonl`, next to its input | Step 5 |
 | 5 | `make_species_key_merge.py` | Decides which pairs of keys that share a name are the same species, and lists the keys to merge. | `duplicate_species_lookup.csv`; `species_key_merge_manual.csv`; `col_names_RELEASE.parquet` (only when the manual file has rows); last month's `species_key_merge.csv`, only to print what changed | `species_key_merge.csv`, `species_key_not_merged.csv`, next to the lookup | Step 6 and BCSEE step 10 (the merge); people (the not-merged list) |
 | 6 | `build_species_tables.py` | Builds the two tables behind species search, maps and cards, with each merged pair counted as one species. | `bc_occurrence.parquet`, `bc_species_image.parquet`, `bc_datasets.parquet`, `download_info.json`; `col_names_RELEASE.parquet` and `col_release.json`; `species_key_merge.csv` | `species_hex.parquet`, `species_card_gbif.parquet` | Step 7; the website; also `check_sensitive_records.py`, `pipeline/lunaris/match_dataset_species.py` and BCSEE step 10 (the card table) |
 | 7 | `build_hex_aggregates.py` | Counts the records and species in every hexagon, at four hexagon sizes, for the overview map. | `species_hex.parquet` | `bc_hex_r4.parquet` to `bc_hex_r7.parquet` (`--outdir`); `bc_hex_r4.csv.gz` to `bc_hex_r7.csv.gz` (`--frontend-dir`) | The overview map (the CSVs, once copied into `frontend/public/data/`); nothing reads the parquet files |
@@ -255,7 +254,7 @@ asks one request at a time, with a short pause, and tries a failed request
 again a few times. It decides nothing; step 5 does.
 
 ```
-python exploration/gbif/lookup_duplicate_species_keys.py --input ~/bcbn/data/gbif_tables/duplicate_species_names.csv
+python pipeline/gbif/lookup_duplicate_species_keys.py --input ~/bcbn/data/gbif_tables/duplicate_species_names.csv
 ```
 
 **Step 5, `make_species_key_merge.py`.** A pair of keys is merged
@@ -372,8 +371,7 @@ left blank in `species_key_merge.csv`; step 6 prints the records moved.
 
 - **Step 4a was checked on the server on 2026-12-16** against the
   hand-made list of October 13: the same 694 rows and 347 names.
-- **Step 4b still sits in `backend/exploration/gbif/`**, not in this
-  folder. It asks GBIF which Catalogue of Life release it uses **on the
+- **Step 4b asks GBIF which Catalogue of Life release it uses on the
   day of the run**, not the release the download used, and reuses a saved
   answer only from that same release. A key not in that release gets "not
   in this Catalogue of Life release", and step 5 then keeps its pair apart.

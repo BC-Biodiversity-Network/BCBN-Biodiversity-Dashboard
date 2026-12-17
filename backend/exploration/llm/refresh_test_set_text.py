@@ -29,7 +29,7 @@ Usage:
 
     python exploration/llm/refresh_test_set_text.py \
         --harvest exploration/lunaris/harvest_2026_10/lunaris_full_harvest.parquet \
-        --out exploration/llm/test_set_reviewed_harvest_2026_10.csv
+        --out pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv
 """
 
 import argparse

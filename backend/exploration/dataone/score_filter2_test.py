@@ -19,7 +19,7 @@ Inputs:
   data/dataone/harvest_2026_11_18/dataone_groups.parquet   each record's group
 
 Each model's facts become yes or no through score_trial.decide(), imported
-from exploration/llm/score_trial.py and not changed. The trial CSVs are
+from pipeline/lunaris/llm/score_trial.py and not changed. The trial CSVs are
 read by read_trial (pipeline/dataone/filter2_common.py, shared with the
 pipeline), which leaves out failed rows as score_trial.py does. The decide()
 rule that answered (a to i, as in the label set README) is found by
@@ -31,7 +31,7 @@ and decide() ever disagree.
 
 For comparison, the Lunaris figures are computed again here from the
 Lunaris trial files and the reviewed labels
-(exploration/llm/test_set_reviewed_harvest_2026_10.csv, reviewed_by_hand):
+(pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv, reviewed_by_hand):
 the 259 reviewed records with the test900 runs, and the 249 of them in the
 2026-10-20 harvest with the full runs. Both plain counts and score_trial's
 corpus-weighted precision and recall (weights_for, review_weight) are
@@ -54,7 +54,7 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BACKEND = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(BACKEND, "exploration", "llm"))
+sys.path.insert(0, os.path.join(BACKEND, "pipeline", "lunaris", "llm"))
 sys.path.insert(0, os.path.join(BACKEND, "pipeline", "dataone"))
 # Reading a trial CSV, the rule letter and the test run folders are shared
 # with the pipeline (pipeline/dataone/filter2_common.py).
@@ -70,7 +70,7 @@ OUT_DIR = os.path.expanduser("~/Desktop/BCBN/Results/dataone_filter2_test_2026-1
 OUT = os.path.join(OUT_DIR, "test200_scores.csv")
 EXPECTED = 200
 
-LUNARIS_LABELS = os.path.join(BACKEND, "exploration", "llm", "test_set_reviewed_harvest_2026_10.csv")
+LUNARIS_LABELS = os.path.join(BACKEND, "pipeline", "lunaris", "llm", "test_set_reviewed_harvest_2026_10.csv")
 LUNARIS_RUNS = os.path.join(BACKEND, "data", "lunaris_llm_runs")
 LUNARIS_TRIALS = {
     "test900": {"4b": os.path.join(LUNARIS_RUNS, "fir_test900", "trial_qwen3.5-4b-fir_v6_test900.csv"),

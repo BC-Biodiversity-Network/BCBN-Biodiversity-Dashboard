@@ -11,7 +11,7 @@ When to run: Never run on its own; read by the Lunaris scripts that run
 Where it runs: the Mac.
 Input: none, apart from the command line: any value below can be given
   for one run with --set NAME=VALUE (for example
-  --set HARVEST_DIR=exploration/lunaris/harvest_2027_03_01), and
+  --set HARVEST_DIR=data/lunaris/harvest_2027_03_01), and
   RESULTS_DIR also from the environment variable BCBN_RESULTS_DIR.
 Output: none; it gives the scripts their paths.
 Rules:
@@ -54,7 +54,9 @@ REPO = os.path.dirname(BACKEND)
 # ---------------------------------------------------------------------------
 
 # The harvest folder, relative to backend/. Written by
-# lunaris_harvest_only.py (L1, its --outdir): lunaris_full_harvest.parquet
+# lunaris_harvest_only.py (L1, its --outdir, by default
+# data/lunaris/harvest_YYYY_MM_DD of the day it starts; until 2026-12-16
+# the harvests were kept in exploration/lunaris/): lunaris_full_harvest.parquet
 # and lunaris_raw_xml.parquet (check_harvest.py, L2, is given the folder on
 # its command line). Read by build_bc_filter_rules.py (L4),
 # geo_filter_prepare.py (L6a), build_filter3_final.py (L7),
@@ -63,7 +65,7 @@ REPO = os.path.dirname(BACKEND)
 # match_lunaris.py (D6), build_filter2_union.py (D7c) and
 # build_filter3_final.py (D8d). pipeline/build_api_datasets.py reads the
 # harvest date from this name, so the folder must stay harvest_YYYY_MM_DD.
-HARVEST_DIR = "exploration/lunaris/harvest_2026_10_20"
+HARVEST_DIR = "data/lunaris/harvest_2026_10_20"
 
 # The merged CSVs of the two filter 2 runs on the harvest (qwen3.5:4b and
 # qwen3.6:35b-a3b), relative to backend/. Written on Fir by the L3b scripts
@@ -77,13 +79,14 @@ FILTER2_RUN_35B_CSV = ("data/lunaris_llm_runs/fir_harvest_2026_10_20_qwen3.6-35b
 
 # The merged CSVs of the two models' runs on the 900 test records, and the
 # reviewed labels of those records, relative to backend/. The runs are
-# written on Fir (L3b, L3c); the labels are hand-kept, in git. Read by
+# written on Fir (L3b, L3c); the labels are hand-kept, in git, next to
+# score_trial.py, whose decide() they were scored with. Read by
 # compare_filter2_35b.py (L8a, the 35b run and the labels) and
 # filter2_35b_followups.py (both runs and the labels).
 FILTER2_TEST_4B_CSV = "data/lunaris_llm_runs/fir_test900/trial_qwen3.5-4b-fir_v6_test900.csv"
 FILTER2_TEST_35B_CSV = ("data/lunaris_llm_runs/fir_test900_qwen3.6-35b-a3b_nofa/"
                         "trial_qwen3.6-35b-a3b-fir-nofa_v6_test900_qwen3.6-35b-a3b_nofa.csv")
-TEST_SET_LABELS = "exploration/llm/test_set_reviewed_harvest_2026_10.csv"
+TEST_SET_LABELS = "pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv"
 
 # The rules files of filter 3, step 1, relative to backend/. Written by
 # build_bc_filter_rules.py (L4): RULES_FIRST is its default output; RULES
@@ -263,7 +266,7 @@ def add_set_option(parser):
     """Add --set NAME=VALUE to a script's argparse parser (the values are read when this file is imported)."""
     parser.add_argument(SET_OPTION, action="append", default=[], metavar="NAME=VALUE",
                         help="give a value of pipeline/lunaris/lunaris_settings.py for this run "
-                             "(can be repeated), for example --set HARVEST_DIR=exploration/lunaris/harvest_2027_03_01")
+                             "(can be repeated), for example --set HARVEST_DIR=data/lunaris/harvest_2027_03_01")
 
 
 # ---------------------------------------------------------------------------

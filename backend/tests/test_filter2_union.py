@@ -30,7 +30,6 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND / "pipeline" / "dataone"))
 sys.path.insert(0, str(BACKEND / "pipeline" / "lunaris" / "llm"))
-sys.path.insert(0, str(BACKEND / "exploration" / "llm"))
 import build_filter2_union as bfu  # noqa: E402
 import filter2_common as common  # noqa: E402
 from prompt_variants import instructions_sha1  # noqa: E402

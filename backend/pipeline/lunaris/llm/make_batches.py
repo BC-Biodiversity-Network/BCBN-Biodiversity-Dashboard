@@ -8,7 +8,8 @@ Where it runs: the Mac; the folder is then copied to Fir.
 Input:
   - --harvest: lunaris_full_harvest.parquet. Written by
     lunaris_harvest_only.py (L1). Or --records: the labelled test set
-    CSV (exploration/llm/), for a test run.
+    CSV (test_set_reviewed_harvest_2026_10.csv next to this script),
+    for a test run.
   - prompt_examples_v6.json next to prompt_v6.py: the worked examples.
     Hand-kept, in git.
 Output: in --run-dir, which must not hold a run yet.
@@ -62,7 +63,7 @@ Usage, from backend/:
 
     # the 900-record test set, one batch
     python pipeline/lunaris/llm/make_batches.py \
-        --records exploration/llm/test_set_reviewed_harvest_2026_10.csv \
+        --records pipeline/lunaris/llm/test_set_reviewed_harvest_2026_10.csv \
         --run-dir data/lunaris_llm_runs/test900
 
     # the full October harvest, 4,000 records per batch

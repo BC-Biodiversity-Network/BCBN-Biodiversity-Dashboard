@@ -93,7 +93,11 @@ its steps, and the main [README.md](../README.md) the other folders.
 | `dataone/` | The same for DataONE's datasets. It has its own guide, [pipeline/dataone/README.md](pipeline/dataone/README.md). | By hand; how often is not decided yet (ask Evan). Current harvest: 2026-11-18. |
 | `build_api_datasets.py` | Joins the Lunaris and DataONE results into the three dataset files the API reads. | After either of the two above changes. |
 
-The exploration folder (`exploration/`) is not run as part of any update.
+The exploration folder (`exploration/`) is not run as part of any update,
+and no update step reads from it. The files the steps used from it (filter
+2's `decide()` in `score_trial.py`, `score_table.py`, the scope rules, the
+reviewed test set, and GBIF step 4b) were moved next to the steps on
+2026-12-16, and the Lunaris harvest to `data/lunaris/`.
 
 ## 3. Running the API on your own computer
 

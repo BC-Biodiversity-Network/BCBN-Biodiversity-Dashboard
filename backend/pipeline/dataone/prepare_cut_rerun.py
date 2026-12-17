@@ -12,13 +12,15 @@ Where it runs: the Mac; the folders are then copied to Fir.
 Input:
   - data/dataone/filter2_results/filter2_union.parquet (its cut_4b and
     cut_35b columns). Written by build_filter2_union.py (D7c).
-  - The full run folders' results/ and the input folder
-    data/dataone/filter2_input/dataone_harvest_2026_11_18. Written by
+  - The full run folders' results/ and errors/, and the full run's input
+    folder (FILTER2_FULL_RUN_NAME in dataone_settings.py, now
+    data/dataone/filter2_input/dataone_harvest_2026_11_18). Written by
     the L3b scripts and prepare_filter2_input.py (D7a).
 Output: in data/dataone/filter2_input/.
-  - dataone_cut_rerun_2026_11_23/ and
-    dataone_cut_rerun_2026_11_23_qwen3.6-35b-a3b_nofa/: run.json and
-    one batch. Run on Fir with the L3b scripts.
+  - The two rerun folders (CUT_RERUN_INPUT_4B and _35B in
+    dataone_settings.py, now dataone_cut_rerun_2026_11_23/ and its
+    _qwen3.6-35b-a3b_nofa twin): run.json and one batch. Run on Fir with
+    the L3b scripts.
 Rules:
   1. The records: every record whose prompt was cut in either full run
      (cut_4b or cut_35b), also checked against the run folders' own
@@ -30,9 +32,10 @@ Rules:
      run's, every prompt rebuilt in v6_dataone to its fingerprint.
   4. A folder is only written over with --replace, and only if never
      run.
-  5. 260 records written into the code (it stops if the count differs),
-     and the folder names with 2026_11_23 and the full run
-     dataone_harvest_2026_11_18: a new harvest needs these changed.
+  5. Stops if no prompt was cut, or if a record cut in one run only has
+     no error in the other run (asking it again there would replace a
+     good answer). The counts are printed and written into run.json.
+  6. The folder names come from dataone_settings.py.
 Details: below.
 
 Make the run folders that ask again, with a larger context, the DataONE
@@ -107,12 +110,13 @@ from prompt_variants import build_prompt_for, instructions_sha1, variant_of_run 
 from run_batch import cut_by_ollama  # noqa: E402
 from run_files import batch_numbers, inputs_path, load_run, now_utc, read_jsonl, results_path  # noqa: E402
 
-RERUN_4B = os.path.join(OUT_DIR, "dataone_cut_rerun_2026_11_23")
-RERUN_35B = os.path.join(OUT_DIR, "dataone_cut_rerun_2026_11_23_qwen3.6-35b-a3b_nofa")
+import dataone_settings as settings  # noqa: E402
+
+# The two rerun input folders, from dataone_settings.py.
+RERUN_4B = settings.CUT_RERUN_INPUTS["4b"]
+RERUN_35B = settings.CUT_RERUN_INPUTS["35b"]
 MODEL_35B, LABEL_35B = "qwen3.6:35b-a3b", "qwen3.6:35b-a3b-fir-nofa"
 PROMPT_VARIANT = "v6_dataone"
-EXPECTED = {"4b": 259, "35b": 260}
-EXPECTED_RERUN = 260
 SECOND_PASS_NUM_CTX = 65_536
 
 
@@ -139,10 +143,12 @@ def cut_ids_from_results(run_dir):
 
 def choose_ids():
     """
-    Return the ids to ask again (the cut ones of either run) after checking
-    the union file and the run folders agree, the counts are 259 and 260,
-    and the one record only the 35b run shows cut failed with bad_json in
-    the 4b full run (its last error line there).
+    Return the ids to ask again (the cut ones of either run), the cut count
+    of each run, and the records cut in one run only, after checking: the
+    union file and the run folders agree on which answers were cut, there
+    is at least one, and a record cut in one run only failed in the other
+    (it has an error line there and no answer), so asking both models
+    again replaces no good answer.
     """
     from_union = cut_ids_from_union()
     for name, run_dir in RUN_DIRS.items():
@@ -150,20 +156,21 @@ def choose_ids():
         if from_results != from_union[name]:
             stop(f"{name}: the run folder's cut answers ({len(from_results)}) are not the union file's "
                  f"prompt_cut ones ({len(from_union[name])})")
-        if len(from_union[name]) != EXPECTED[name]:
-            stop(f"{name}: {len(from_union[name])} cut answers, not {EXPECTED[name]}")
-    only_35b = from_union["35b"] - from_union["4b"]
-    if from_union["4b"] - from_union["35b"] or len(only_35b) != 1:
-        stop("the 4b cut records are not the 35b ones less exactly one")
-    errors_4b = last_error_kinds(RUN_DIRS["4b"])
-    if any(errors_4b.get(i) != "bad_json" for i in only_35b):
-        stop("the record cut only in the 35b run did not fail with bad_json in the 4b run")
     ids = from_union["4b"] | from_union["35b"]
-    if len(ids) != EXPECTED_RERUN:
-        stop(f"{len(ids)} records to ask again, not {EXPECTED_RERUN}")
+    if not ids:
+        stop("no prompt was cut in either full run, so there is nothing to ask again")
+    one_side = {}
+    for name, other in (("4b", "35b"), ("35b", "4b")):
+        only = from_union[name] - from_union[other]
+        errors = last_error_kinds(RUN_DIRS[other])
+        answered = {i for i in only if i not in errors}
+        if answered:
+            stop(f"{len(answered)} records cut only in the {name} run have no error in the {other} run, for example "
+                 f"{sorted(answered)[0]}")
+        one_side[name] = {i: errors[i] for i in sorted(only)}
     print(f"records to ask again: {len(ids)} (4b cut {len(from_union['4b'])}, 35b cut {len(from_union['35b'])}; "
-          f"{sorted(only_35b)[0][:24]}... is cut in 35b and bad_json in 4b, asked again in both)")
-    return ids, sorted(only_35b)[0]
+          f"cut in one run only, with their error in the other: {one_side}; all asked again in both)")
+    return ids, {name: len(from_union[name]) for name in ("4b", "35b")}, one_side
 
 
 def raw_lines(run_dir, number):
@@ -192,7 +199,23 @@ def pick_lines(ids):
     return picked
 
 
-def write_rerun(lines, ids, only_35b, replace):
+def one_side_note(one_side):
+    """
+    Return the run.json note on the records cut in one run only, keyed as
+    the 2026-11-23 folders have it: "<error>_in_<other>_cut_in_<run>", with
+    the record id (or a list of ids when there are several).
+    """
+    note = {}
+    for name, other in (("4b", "35b"), ("35b", "4b")):
+        by_error = {}
+        for record_id, error in one_side[name].items():
+            by_error.setdefault(error, []).append(record_id)
+        for error, record_ids in sorted(by_error.items()):
+            note[f"{error}_in_{other}_cut_in_{name}"] = record_ids[0] if len(record_ids) == 1 else record_ids
+    return note
+
+
+def write_rerun(lines, ids, cut_counts, one_side, replace):
     """Write the 4b rerun folder: one batch of the picked lines, and run.json from the full run's. Return run.json."""
     target = Path(RERUN_4B)
     if target.exists():
@@ -220,8 +243,8 @@ def write_rerun(lines, ids, only_35b, replace):
             "reason": "Ollama cut these prompts to num_ctx // 2 + 2 tokens (8,194 at 16,384) without an error",
             "chosen_from": os.path.relpath(OUT_UNION, BACKEND) + " (cut_4b or cut_35b true)",
             "union_sha1": sha1_of(OUT_UNION),
-            "cut_in_4b": EXPECTED["4b"], "cut_in_35b": EXPECTED["35b"],
-            "bad_json_in_4b_cut_in_35b": only_35b,
+            "cut_in_4b": cut_counts["4b"], "cut_in_35b": cut_counts["35b"],
+            **one_side_note(one_side),
             "num_ctx": SECOND_PASS_NUM_CTX,
             "positions": "each line keeps its position in the full run",
         },
@@ -259,14 +282,15 @@ def main():
     """Choose the records, write both rerun folders, read them back and say what they hold."""
     parser = argparse.ArgumentParser(description="Make the DataONE run folders for the cut prompts.")
     parser.add_argument("--replace", action="store_true", help="write the folders again if they never ran")
+    settings.add_set_option(parser)
     args = parser.parse_args()
-    ids, only_35b = choose_ids()
+    ids, cut_counts, one_side = choose_ids()
     lines = pick_lines(ids)
     if Path(RERUN_35B).exists():
         if not args.replace:
             stop(f"{RERUN_35B} already exists; pass --replace to write it again (only if it has never run)")
         remove_unrun(RERUN_35B)
-    run_4b = write_rerun(lines, ids, only_35b, args.replace)
+    run_4b = write_rerun(lines, ids, cut_counts, one_side, args.replace)
     run_35b = make_run(RERUN_4B, RERUN_35B, MODEL_35B, LABEL_35B)
     sha_4b, sha_35b = verify(RERUN_4B, ids, lines), verify(RERUN_35B, ids, lines)
     if sha_4b != sha_35b:

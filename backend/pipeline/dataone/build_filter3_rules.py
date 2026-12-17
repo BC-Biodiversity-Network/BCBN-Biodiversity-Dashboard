@@ -8,17 +8,19 @@ Where it runs: the Mac.
 Input:
   - data/dataone/filter2_results/filter2_union.parquet. Written by
     build_filter2_union.py (D7c).
-  - dataone_lunaris_match.parquet in data/dataone/harvest_2026_11_18/.
-    Written by match_lunaris.py (D6).
-  - data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv.
+  - dataone_lunaris_match.parquet in the harvest folder (HARVEST_NAME in
+    dataone_settings.py). Written by match_lunaris.py (D6).
+  - The Lunaris filter 3 table (LUNARIS_FILTER3 in dataone_settings.py,
+    now data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv).
     Written by build_filter3_union.py (L8c).
   - The records' fields and boxes, through filter3_records.py (D2, D3
     and D4 outputs).
-  - --bc-boundary (default ~/Desktop/BCBN/Results/bc_boundary_gbif.wkt)
-    and bc_places.csv and bc_filter_sources.csv (pipeline/lunaris).
-  - The three label sets in ~/Desktop/BCBN/Results/ (LABELS), for the
-    report only. Written by hand from build_label_set.py and
-    build_bc_label_set.py.
+  - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
+    setting BC_BOUNDARY) and bc_places.csv and bc_filter_sources.csv
+    (pipeline/lunaris).
+  - The three label files, outside the repository (RESULTS_DIR and the
+    LABEL settings in dataone_settings.py), for the report only. Written
+    by hand from build_label_set.py and build_bc_label_set.py.
 Output:
   - data/dataone/filter3/filter3_rules.parquet: one row per kept record.
     Read by prepare_filter3_input.py (D8b) and build_filter3_final.py
@@ -37,9 +39,10 @@ Rules:
      keeps (read from filter2_union.parquet, not written into the code).
   6. Stops if the output exists (unless --replace) or git does not
      ignore it.
-  7. The label set files (dataone_label_set_2026-11-19,
-     dataone_bc_label_set_2026-11-23 and _strict) are written into the
-     code, for the report.
+  7. When the label files are not there (RESULTS_DIR not filled in),
+     the label comparison is left out of the report, with a note; the
+     table is written all the same.
+  8. Every folder and file name comes from dataone_settings.py.
 Details: below.
 
 Step 1 of DataONE filter 3 (was the data collected in BC?): for every
@@ -111,18 +114,18 @@ from classify_multibox_records import BC_BOUNDARY, HARVEST, check_ignored  # noq
 from filter3_records import read_geo_records  # noqa: E402
 from match_lunaris import STRONG  # noqa: E402
 
-UNION = os.path.join(BACKEND, "data", "dataone", "filter2_results", "filter2_union.parquet")
-MATCH = os.path.join(HARVEST, "dataone_lunaris_match.parquet")
-LUNARIS_FILTER3 = os.path.join(BACKEND, "data", "lunaris_bc_filter", "filter3_final_union", "filter3_merged.csv")
-OUT_DIR = os.path.join(BACKEND, "data", "dataone", "filter3")
-OUT = os.path.join(OUT_DIR, "filter3_rules.parquet")
-RESULTS = os.path.expanduser("~/Desktop/BCBN/Results")
-LABELS = [("first label set", os.path.join(RESULTS, "dataone_label_set_2026-11-19",
-                                           "lucia_labels_final_and_comparison.csv"), "lucia_bc_class_final"),
-          ("BC set, first 50", os.path.join(RESULTS, "dataone_bc_label_set_2026-11-23",
-                                            "claude_bc_labels_first50.csv"), "bc_class"),
-          ("BC set, strict 50", os.path.join(RESULTS, "dataone_bc_label_set_2026-11-23_strict",
-                                             "claude_bc_labels_strict50.csv"), "bc_class")]
+import dataone_settings as settings  # noqa: E402
+
+# The input and output files, from dataone_settings.py.
+UNION = settings.FILTER2_UNION
+MATCH = settings.MATCH
+LUNARIS_FILTER3 = settings.LUNARIS_FILTER3_PATH
+OUT_DIR = settings.FILTER3
+OUT = settings.FILTER3_RULES
+# The three filled-in label files, outside the repository (RESULTS_DIR in
+# dataone_settings.py): (name, path, label column). A path is None while
+# RESULTS_DIR is not filled in.
+LABELS = settings.LABELS
 
 # Groups that go to the LLM whatever the rules say (decision a).
 ALWAYS_LLM = ("west_gt_east", "sign_check", "send_to_llm")
@@ -285,10 +288,15 @@ def check_complete(table, kept_ids, expected):
 
 # --- Report --------------------------------------------------------------------
 
-def read_labels():
-    """Return every label as one table: set, id, label (empty and "unsure" labels left out)."""
+def read_labels(labels=None):
+    """
+    Return every label as one table: set, id, label (empty and "unsure"
+    labels left out). Stops with a message saying how to give the label
+    files when one is not there (see dataone_settings.require_results).
+    """
     parts = []
-    for name, path, column in LABELS:
+    for name, path, column in labels or LABELS:
+        path = settings.require_results(path, f"The label file of the {name}")
         labels = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig", usecols=["id", column])
         labels = labels.rename(columns={column: "label"})
         parts.append(labels[~labels["label"].isin(["", "unsure"])].assign(set=name))
@@ -330,6 +338,10 @@ def report(table, labels):
     print(by_source.sort_values("total", ascending=False).head(15).to_string())
     print(f"\n   to the LLM in all: {int((table['route'] == 'llm').sum()):,}")
 
+    if labels is None:
+        print("\n4. LABELLED RECORDS: not compared, the label files are not there (fill in RESULTS_DIR in "
+              "dataone_settings.py, or give --set RESULTS_DIR=...)")
+        return None
     compared = label_comparison(table, labels)
     print(f"\n4. LABELLED RECORDS DECIDED BY RULE OR LUNARIS: {len(compared)}")
     summary = compared.groupby(["set", "route"])["agrees"].agg(["sum", "count"]).rename(
@@ -348,6 +360,7 @@ def main():
     parser = argparse.ArgumentParser(description="DataONE filter 3, step 1: the rules.")
     parser.add_argument("--replace", action="store_true", help="write over an earlier output")
     parser.add_argument("--bc-boundary", default=BC_BOUNDARY, help="BC's outline as WKT (bc_boundary_gbif.wkt)")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     check_ignored(OUT)
     if os.path.exists(OUT) and not args.replace:
@@ -356,7 +369,12 @@ def main():
     table = build_table(kept, load_rules(args.bc_boundary))
     # The number filter 2 keeps, read from its result, so the two steps must agree.
     check_complete(table, kept["id"], kept_count())
-    report(table, read_labels())
+    try:
+        labels = read_labels()
+    except settings.SettingsError as missing:
+        print(str(missing).replace("STOPPED: ", "note: "))
+        labels = None
+    report(table, labels)
     os.makedirs(OUT_DIR, exist_ok=True)
     table.to_parquet(OUT + ".tmp", index=False)
     os.replace(OUT + ".tmp", OUT)

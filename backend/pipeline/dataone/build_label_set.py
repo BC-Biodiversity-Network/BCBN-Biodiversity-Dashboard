@@ -8,14 +8,16 @@ When to run: Not part of the update: a one-off label set from
   labels made from it are scored by D8a, D8b and D8d, and its VIEW and
   file names are used by other DataONE scripts.
 Where it runs: the Mac.
-Input: in data/dataone/harvest_2026_11_18/.
+Input: in the harvest folder (HARVEST_NAME in dataone_settings.py).
   - dataone_groups.parquet (D5), dataone_lunaris_match.parquet (D6),
     dataone_full_harvest_versions.parquet (D2) and
     originals_boxes.parquet (D3).
   - prompt_v6.py and exploration/llm/score_trial.py, whose words are
     copied into the README (and checked).
-Output: in ~/Desktop/BCBN/Results/dataone_label_set_2026-11-19/ (stops
-  if it holds files, unless --replace).
+Output: in --out, or RESULTS_DIR/LABEL_SET_FIRST_DIR in
+  dataone_settings.py (now dataone_label_set_2026-11-19 in Lucia's
+  Results folder); it stops if RESULTS_DIR is not filled in and no
+  --out is given, and if the folder holds files, unless --replace.
   - label_set.csv and label_set.xlsx: read by prepare_filter2_input.py
     (D7a) and build_bc_label_set.py.
   - answers_hidden.csv and README.txt: for a person to read.
@@ -95,9 +97,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from classify_multibox_records import BOXES, EDGES, HARVEST, INDEX_EDGES, VERSIONS  # noqa: E402
 
-GROUPS = os.path.join(HARVEST, "dataone_groups.parquet")
-MATCH = os.path.join(HARVEST, "dataone_lunaris_match.parquet")
-OUT_DIR = os.path.expanduser("~/Desktop/BCBN/Results/dataone_label_set_2026-11-19")
+import dataone_settings as settings  # noqa: E402
+
+GROUPS = settings.GROUPS
+MATCH = settings.MATCH
+# The label set folder, outside the repository (RESULTS_DIR/LABEL_SET_FIRST_DIR
+# in dataone_settings.py), or --out. None while RESULTS_DIR is not filled in.
+OUT_DIR = settings.LABEL_SET_FIRST
 SEED = 20261119
 VIEW = "https://search.dataone.org/view/"
 
@@ -286,7 +292,7 @@ The scope rules behind these steps
 - backend/exploration/llm/scope_criteria.md (in the repo; last changed
   2026-10-07 in commit d5ce371). The rules settled with Evan, with criteria
   1 and 3 reworded on 2026-10-07. decide() follows this version.
-- ~/Desktop/BCBN/Results/Claude outputs/scope_criteria.md is an older copy
+- Results/Claude outputs/scope_criteria.md is an older copy
   (2026-09-23), from before that rewording. Use the repo version.
 - backend/exploration/llm/test_set_to_label_guide.md (2026-09-21) is the
   guide for the first labelling round (is_biodiversity, subject, form).
@@ -554,7 +560,13 @@ def main():
     parser.add_argument("--replace", action="store_true", help="write over the files in the output folder")
     parser.add_argument("--readme-only", action="store_true",
                         help="rewrite only README.txt, leaving the label set and answers as they are")
+    parser.add_argument("--out", default=None, help="the folder to write (default: from dataone_settings.py)")
+    settings.add_set_option(parser)
     args = parser.parse_args()
+    global OUT_DIR
+    OUT_DIR = args.out or OUT_DIR
+    if not OUT_DIR:
+        settings.require_results(None, "The label set folder", "--out")
     if args.readme_only:
         write_readme()
         print(f"wrote README.txt -> {OUT_DIR}")

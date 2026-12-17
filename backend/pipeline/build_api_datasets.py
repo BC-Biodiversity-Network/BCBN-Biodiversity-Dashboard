@@ -17,7 +17,8 @@ Input:
     (D9).
   - data/dataone/export/dataone_dataset_species_links.parquet. Written
     by export_dataset_species_links.py run on the DataONE files (D10).
-  - data/dataone/harvest_2026_11_18/dataone_full_harvest_versions.parquet,
+  - dataone_full_harvest_versions.parquet in the DataONE harvest folder
+    (HARVEST_NAME in dataone/dataone_settings.py, now harvest_2026_11_18),
     for the links of the copies inside DataONE. Written by
     mark_versions.py (D2).
 Output: in data/api_build/ (stops if a file is there, unless --replace).
@@ -39,9 +40,11 @@ Rules:
      every column the API needs is there; every species link points to
      a dataset; no dataset has two names at one position.
   5. Each catalogue's harvest date in datasets_info.json is read from
-     its harvest folder's name, written into the code
-     (harvest_2026_10_20 for Lunaris, harvest_2026_11_18 for DataONE):
-     a new harvest needs these changed.
+     its harvest folder's name: for DataONE from HARVEST_NAME in
+     dataone/dataone_settings.py (now harvest_2026_11_18); for Lunaris
+     from export_lunaris_datasets.py's default harvest, still written
+     into that code (harvest_2026_10_20): a new Lunaris harvest needs it
+     changed.
 Details: below.
 
 Merges the Lunaris and DataONE dataset tables into the files the API will
@@ -137,9 +140,10 @@ from api.db import REQUIRED_COLUMNS  # noqa: E402
 DATA = os.path.join(BACKEND, "data")
 LUNARIS = os.path.join(DATA, "lunaris_export", "lunaris_datasets.parquet")
 LUNARIS_LINKS = os.path.join(DATA, "lunaris_export", "dataset_species_links.parquet")
-DATAONE = os.path.join(DATA, "dataone", "export", "dataone_datasets.parquet")
-DATAONE_COPIES = os.path.join(DATA, "dataone", "export", "dataone_lunaris_copies.parquet")
-DATAONE_LINKS = os.path.join(DATA, "dataone", "export", "dataone_dataset_species_links.parquet")
+# The DataONE export folder, from dataone/dataone_settings.py.
+DATAONE = os.path.join(dataone_export.settings.EXPORT, "dataone_datasets.parquet")
+DATAONE_COPIES = os.path.join(dataone_export.settings.EXPORT, "dataone_lunaris_copies.parquet")
+DATAONE_LINKS = os.path.join(dataone_export.settings.EXPORT, "dataone_dataset_species_links.parquet")
 VERSIONS = dataone_export.VERSIONS
 OUT_DIR = os.path.join(DATA, "api_build")
 OUT_DATASETS = "datasets.parquet"
@@ -445,6 +449,7 @@ def main():
     """Build, check, write and report the merged files."""
     parser = argparse.ArgumentParser(description="Merge the Lunaris and DataONE datasets for the API.")
     parser.add_argument("--replace", action="store_true", help="write over earlier output files")
+    dataone_export.settings.add_set_option(parser)
     args = parser.parse_args()
     try:
         datasets, links, info = build()

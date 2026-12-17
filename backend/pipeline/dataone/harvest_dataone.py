@@ -23,7 +23,8 @@ Rules:
   2. 10,000 records per page, sorted by id, with cursorMark paging; at
      least 1.05 seconds between requests; 300 seconds per page at most.
   3. At most 200 requests per folder, counting every run
-     (--request-limit); a full harvest needs about 127.
+     (HARVEST_REQUEST_LIMIT in dataone_settings.py, or --request-limit);
+     a full harvest needs about 127.
   4. Any answer other than 200, or a request that fails before an
      answer, stops the run at once, with no retry.
   5. Fields are kept exactly as DataONE sends them; a missing field is
@@ -92,16 +93,18 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import requests
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dataone_settings as settings  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
 
 SOLR = "https://cn.dataone.org/cn/v2/query/solr/"
-HEADERS = {"User-Agent": "BCBN-Dashboard (BC Biodiversity Network, UBC; "
-                         "songyanf@student.ubc.ca)"}
+HEADERS = settings.HEADERS
 
 MIN_GAP = 1.05          # seconds between the starts of two requests, a little over one
-REQUEST_LIMIT = 200     # the most requests one harvest folder may ever send
+REQUEST_LIMIT = settings.HARVEST_REQUEST_LIMIT   # the most requests one harvest folder may ever send
 TIMEOUT = 300           # seconds to wait for one page before giving up
 ROWS = 10000            # records per page; DataONE gives no more than this
 SORT = "id asc"         # cursorMark paging needs a sort on the unique key
@@ -461,11 +464,13 @@ def harvest(outdir, max_pages=None, limit=REQUEST_LIMIT):
 def main():
     """Read the options, check the folder is ignored by git, and harvest."""
     parser = argparse.ArgumentParser(description="Harvest DataONE's latest metadata records.")
-    parser.add_argument("--outdir", required=True, help="harvest folder, e.g. data/dataone/harvest_2026_11_18")
+    parser.add_argument("--outdir", required=True,
+                        help="harvest folder, data/dataone/harvest_YYYY_MM_DD (then set HARVEST_NAME in dataone_settings.py)")
     parser.add_argument("--max-pages", type=int, default=None,
                         help="fetch at most this many new pages in this run (for tests)")
     parser.add_argument("--request-limit", type=int, default=REQUEST_LIMIT,
                         help=f"the most requests this folder may ever send (default {REQUEST_LIMIT})")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     try:
         check_ignored(args.outdir)

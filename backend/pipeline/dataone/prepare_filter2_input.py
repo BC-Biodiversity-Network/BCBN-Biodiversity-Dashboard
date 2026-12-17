@@ -8,13 +8,16 @@ When to run: With a new DataONE harvest, step D7a (how often is not
 Where it runs: the Mac; the folders are then copied to Fir.
 Input:
   - dataone_full_harvest_versions.parquet, dataone_groups.parquet and
-    dataone_lunaris_match.parquet in data/dataone/harvest_2026_11_18/.
-    Written by mark_versions.py (D2), build_dataone_groups.py (D5) and
-    match_lunaris.py (D6).
-  - ~/Desktop/BCBN/Results/dataone_label_set_2026-11-19/label_set.csv:
-    the first label set. Written by build_label_set.py.
+    dataone_lunaris_match.parquet in the harvest folder (HARVEST_NAME in
+    dataone_settings.py). Written by mark_versions.py (D2),
+    build_dataone_groups.py (D5) and match_lunaris.py (D6).
+  - The first label set's label_set.csv, outside the repository
+    (RESULTS_DIR/LABEL_SET_FIRST_DIR in dataone_settings.py, or
+    --label-set). Written by build_label_set.py.
 Output: in data/dataone/filter2_input/.
-  - dataone_test200/ and dataone_harvest_2026_11_18/: run.json, inputs/
+  - The test and full run folders (FILTER2_TEST_RUN_NAME and
+    FILTER2_FULL_RUN_NAME in dataone_settings.py, now dataone_test200/
+    and dataone_harvest_2026_11_18/): run.json, inputs/
     and empty results/, errors/, logs/. Copied to Fir for D7b, where the
     L3b scripts read them (run_batch.py), and new_model_run.py makes the
     35b folders from them.
@@ -22,7 +25,7 @@ Output: in data/dataone/filter2_input/.
     by build_filter2_union.py (D7c).
 Rules:
   1. The full run: every record with to_filter2 true, less those with
-     reuse_lunaris true; the test run: the 200 label set records.
+     reuse_lunaris true; the test run: the label set records.
   2. Prompt v6 in its v6_dataone variant; run.json records the variant
      and its instructions fingerprint. Model qwen3.5:4b, label
      qwen3.5:4b-fir.
@@ -35,12 +38,14 @@ Rules:
      prompt rebuilt to its fingerprint.
   7. An existing run folder is only written over with --replace, and
      only if it has never been run.
-  8. Fixed counts written into the code: 248,983 records selected for
-     the full run and 200 for the test run; it stops if the count
-     differs. The harvest folder and the run name
-     dataone_harvest_2026_11_18 and the label set folder
-     dataone_label_set_2026-11-19 are written into the code too: a new
-     harvest needs these changed.
+  8. Stops unless the Lunaris match table holds exactly the records with
+     to_filter2 true, once each; unless every selected id is a latest
+     record; unless the records written and the no-text records add up
+     to the selection; and if the label set is missing, empty or holds
+     an id twice. The counts are printed.
+  9. The folder and file names come from dataone_settings.py; the label
+     set needs RESULTS_DIR filled in (or --label-set), else it stops
+     with a message.
 Details: below.
 
 Write the DataONE records for filter 2 as cluster run folders, in exactly
@@ -89,7 +94,7 @@ text"), so they are recorded, not lost.
 Two runs, in backend/data/dataone/filter2_input/ (git ignores it; checked
 before writing):
   dataone_test200              the label set records, whatever their group
-                               (~/Desktop/BCBN/Results/
+                               (RESULTS_DIR/
                                dataone_label_set_2026-11-19/label_set.csv),
                                in label set order, one batch
   dataone_harvest_2026_11_18   every record with to_filter2 true in
@@ -139,16 +144,18 @@ from prompt_v6 import PROMPT_VERSION, prompt_sha1  # noqa: E402
 from prompt_variants import build_prompt_for, instructions_sha1, variant_of_run  # noqa: E402
 from run_files import batch_name, batch_numbers, inputs_path, load_run, now_utc, read_inputs  # noqa: E402
 
-GROUPS = os.path.join(HARVEST, "dataone_groups.parquet")
-MATCH = os.path.join(HARVEST, "dataone_lunaris_match.parquet")
-LABEL_SET = os.path.expanduser("~/Desktop/BCBN/Results/dataone_label_set_2026-11-19/label_set.csv")
-OUT_DIR = os.path.join(BACKEND, "data", "dataone", "filter2_input")
-TEST_RUN = os.path.join(OUT_DIR, "dataone_test200")
-FULL_RUN = os.path.join(OUT_DIR, "dataone_harvest_2026_11_18")
-NO_TEXT_CSV = os.path.join(OUT_DIR, "no_text_records.csv")
+import dataone_settings as settings  # noqa: E402
+
+GROUPS = settings.GROUPS
+MATCH = settings.MATCH
+# The first label set's label_set.csv, outside the repository (RESULTS_DIR and
+# LABEL_SET_FIRST_DIR in dataone_settings.py), or --label-set.
+LABEL_SET = settings.LABEL_SET_FIRST_CSV
+OUT_DIR = settings.FILTER2_INPUT
+TEST_RUN = settings.FILTER2_TEST_RUN
+FULL_RUN = settings.FILTER2_FULL_RUN
+NO_TEXT_CSV = settings.NO_TEXT_CSV
 PROMPT_VARIANT = "v6_dataone"
-EXPECTED_TEST = 200
-EXPECTED_FULL = 248_983     # selected before the no-text records are left out
 FULL_BATCH_SIZE = 3000      # the Lunaris full runs' batch size (data/lunaris_llm_runs/harvest_2026_10_20/run.json)
 TEXT_COLUMNS = ["title", "subjects", "abstract"]
 LINE_KEYS = ["position", "record_id", "title", "subjects", "abstract", "prompt_sha1"]
@@ -197,23 +204,39 @@ def read_latest(ids):
     return table.to_pandas()
 
 
-def full_ids():
-    """Return the ids selected for the full run: to_filter2 true, minus reuse_lunaris true. Stops if the count is not as expected."""
-    groups = pd.read_parquet(GROUPS, columns=["id", "to_filter2"])
-    match = pd.read_parquet(MATCH, columns=["id", "reuse_lunaris"])
+def full_ids(groups_path=GROUPS, match_path=MATCH):
+    """
+    Return the ids selected for the full run: to_filter2 true, minus
+    reuse_lunaris true. Stops unless the Lunaris match table holds exactly
+    the records with to_filter2 true, once each (match_lunaris.py writes one
+    row for each), so the two files come from the same harvest and run.
+    """
+    groups = pd.read_parquet(groups_path, columns=["id", "to_filter2"])
+    match = pd.read_parquet(match_path, columns=["id", "reuse_lunaris"])
+    to_filter2 = set(groups.loc[groups["to_filter2"], "id"])
+    if match["id"].duplicated().any() or set(match["id"]) != to_filter2:
+        sys.exit(f"STOPPED: {match_path} does not hold exactly the {len(to_filter2):,} records with to_filter2 "
+                 f"true in {groups_path}, once each; run match_lunaris.py (D6) again on this groups file")
     reuse = set(match.loc[match["reuse_lunaris"], "id"])
-    ids = set(groups.loc[groups["to_filter2"], "id"]) - reuse
-    if len(ids) != EXPECTED_FULL:
-        sys.exit(f"STOPPED: {len(ids):,} records selected for the full run, not {EXPECTED_FULL:,}")
+    ids = to_filter2 - reuse
+    print(f"selected for the full run: {len(ids):,} records ({len(to_filter2):,} with to_filter2 true, "
+          f"less {len(reuse):,} that reuse Lunaris)")
     return ids
 
 
-def test_ids():
-    """Return the label set ids in label set order. Stops unless there are exactly 200 distinct ids."""
-    labels = pd.read_csv(LABEL_SET, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+def test_ids(path=None):
+    """
+    Return the label set ids in label set order. Stops if the label set is
+    not there (with how to give it), is empty, or holds an id twice.
+    """
+    path = settings.require_results(path or LABEL_SET, "The first label set's label_set.csv (the test run)",
+                                    "--label-set")
+    labels = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     ids = labels["id"].tolist()
-    if len(ids) != EXPECTED_TEST or len(set(ids)) != EXPECTED_TEST:
-        sys.exit(f"STOPPED: the label set has {len(ids)} rows and {len(set(ids))} distinct ids, not {EXPECTED_TEST}")
+    if not ids or len(set(ids)) != len(ids):
+        sys.exit(f"STOPPED: the label set {path} has {len(ids)} rows and {len(set(ids))} distinct ids; "
+                 f"it must have at least one row and no id twice")
+    print(f"test run: {len(ids)} label set records")
     return ids
 
 
@@ -386,38 +409,41 @@ def main():
     parser = argparse.ArgumentParser(description="Write the DataONE filter 2 run folders (Lunaris format).")
     parser.add_argument("--replace", action="store_true",
                         help="write the run folders again (only folders that have never been run)")
+    parser.add_argument("--label-set", default=None,
+                        help="the first label set's label_set.csv (default: from dataone_settings.py)")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     check_ignored(OUT_DIR)
     sources = {"groups": os.path.relpath(GROUPS, BACKEND), "groups_sha1": file_sha1(GROUPS),
                "lunaris_match": os.path.relpath(MATCH, BACKEND), "lunaris_match_sha1": file_sha1(MATCH)}
     no_text_ids = []
 
-    ids = test_ids()
+    ids = test_ids(args.label_set)
     frame = read_latest(ids)
-    if len(frame) != EXPECTED_TEST:
-        sys.exit(f"STOPPED: only {len(frame)} of the {EXPECTED_TEST} label set ids are latest records")
+    if len(frame) != len(ids):
+        sys.exit(f"STOPPED: only {len(frame)} of the {len(ids)} label set ids are latest records")
     records, no_text = build_records(frame, order=ids)
     no_text_ids += no_text
     print("TEST RUN")
     decoding_report(frame)
-    about = write_run(TEST_RUN, records, EXPECTED_TEST,
-                      {"rows": EXPECTED_TEST, "dataone": {**sources, "selection": "label set, less no-text records",
-                                                            "label_set": LABEL_SET}}, args.replace)
+    about = write_run(TEST_RUN, records, len(ids),
+                      {"rows": len(ids), "dataone": {**sources, "selection": "label set, less no-text records",
+                                                     "label_set": args.label_set or LABEL_SET}}, args.replace)
     verify_run(TEST_RUN, [r["record_id"] for r in records])
     summary(TEST_RUN, about, len(no_text))
 
     ids = full_ids()
     frame = read_latest(ids)
-    if len(frame) != EXPECTED_FULL:
-        sys.exit(f"STOPPED: {len(frame):,} of the {EXPECTED_FULL:,} ids are latest records")
+    if len(frame) != len(ids):
+        sys.exit(f"STOPPED: only {len(frame):,} of the {len(ids):,} selected ids are latest records")
     records, no_text = build_records(frame)
     no_text_ids += no_text
-    if len(records) + len(no_text) != EXPECTED_FULL:
+    if len(records) + len(no_text) != len(ids):
         sys.exit("STOPPED: the records written and left out do not add up to the selection")
     print("\nFULL RUN")
     decoding_report(frame)
     about = write_run(FULL_RUN, records, FULL_BATCH_SIZE,
-                      {"rows": EXPECTED_FULL, "dataone": {**sources, "selection": "to_filter2 and not "
+                      {"rows": len(ids), "dataone": {**sources, "selection": "to_filter2 and not "
                                                             "reuse_lunaris, less no-text records"}}, args.replace)
     verify_run(FULL_RUN, [r["record_id"] for r in records])
     summary(FULL_RUN, about, len(no_text))

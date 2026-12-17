@@ -8,27 +8,31 @@ Where it runs: the Mac.
 Input:
   - data/dataone/filter3/filter3_rules.parquet. Written by
     build_filter3_rules.py (D8a).
-  - data/dataone/filter3_runs/dataone_needs_llm_qwen3.6-35b-a3b_nofa/:
+  - The Fir run copied back (FILTER3_FIR_RUN in dataone_settings.py, now
+    data/dataone/filter3_runs/dataone_needs_llm_qwen3.6-35b-a3b_nofa/):
     run.json and the merged pass1/ and pass2/answers.jsonl. Written on
-    Fir by geo_filter_run.py (L6b scripts, D8c), copied back.
-  - data/dataone/filter3_input/dataone_needs_llm/. Written by
+    Fir by geo_filter_run.py (L6b scripts, D8c).
+  - Its input folder (FILTER3_FULL_INPUT_NAME, now
+    data/dataone/filter3_input/dataone_needs_llm/). Written by
     prepare_filter3_input.py (D8b).
   - data/dataone/filter2_results/filter2_union.parquet. Written by
     build_filter2_union.py (D7c).
   - dataone_lunaris_match.parquet and
-    dataone_full_harvest_versions.parquet in
-    data/dataone/harvest_2026_11_18/. Written by D6 and D2.
-  - The Lunaris union table (L8c) and the Lunaris harvest (L1).
+    dataone_full_harvest_versions.parquet in the harvest folder
+    (HARVEST_NAME in dataone_settings.py). Written by D6 and D2.
+  - The Lunaris union table (L8c) and the Lunaris harvest (L1), named in
+    dataone_settings.py.
   - filter3_hand_decisions.csv next to this script. Hand-kept, in git.
-  - The three label sets, and the 2026-11-23 scores if there
-    (Results/dataone_filter3_test_2026-11-23/filter3_test_scores.csv).
+  - The three label files, and the 2026-11-23 scores if there, outside
+    the repository (RESULTS_DIR, the LABEL settings and
+    FILTER3_EARLIER_SCORES in dataone_settings.py).
 Output:
   - data/dataone/filter3/filter3_final.parquet. Read by
     export_dataone_datasets.py (D9).
-  - in --results (default ~/Desktop/BCBN/Results/
-    dataone_filter3_final_2026-11-24/): filter3_final_counts.csv,
-    filter3_final_scores.csv and filter3_final_disagreements.csv, for a
-    person to read.
+  - in --results (default RESULTS_DIR/FILTER3_RESULTS_DIR, now
+    dataone_filter3_final_2026-11-24/ in Lucia's Results folder):
+    filter3_final_counts.csv, filter3_final_scores.csv and
+    filter3_final_disagreements.csv, for a person to read.
 Rules:
   1. By route: lunaris takes its Lunaris class; rule maps bc to bc_only
      and not_bc to elsewhere; llm takes the class code works out from
@@ -44,11 +48,12 @@ Rules:
      keeps; if the run was not asked in the dataone variant or lacks an
      llm-route record; if a record is missing or twice, or has no class.
   6. Records the run holds that filter 2 no longer keeps are left out.
-  7. Fixed values written into the code: 6 Lunaris disagreements
-     (EXPECTED_DISAGREEMENTS; it stops if the count differs), the run
-     folder dataone_needs_llm_qwen3.6-35b-a3b_nofa, the harvest folder
-     harvest_2026_11_18 and the Results folders: a new harvest needs
-     these changed.
+  7. The number of records whose filter 2 answer differs from their
+     Lunaris copy's (6 on the 2026-11-18 harvest) is printed, with each
+     record; it stops nothing.
+  8. Stops before any work, saying how to give them, if the results
+     folder (--results or RESULTS_DIR) or a label file is not given.
+  9. Every folder and file name comes from dataone_settings.py.
 Details: below.
 
 The last step of DataONE filter 3 (was the data collected in BC?): one row
@@ -78,8 +83,8 @@ What goes in:
   the three label sets (build_filter3_rules.LABELS), read fresh each run
   data/dataone/harvest_2026_11_18/dataone_full_harvest_versions.parquet
       and the Lunaris harvest, for the titles in the report
-  ~/Desktop/BCBN/Results/dataone_filter3_test_2026-11-23/
-      filter3_test_scores.csv, the 2026-11-23 scores, if there
+  RESULTS_DIR/dataone_filter3_test_2026-11-23/filter3_test_scores.csv
+      (FILTER3_EARLIER_SCORES), the 2026-11-23 scores, if there
 
 How each record gets its class, in this order (the last that applies wins):
   1. By its route in filter3_rules.parquet:
@@ -100,8 +105,8 @@ How each record gets its class, in this order (the last that applies wins):
   2. Either copy says yes (Lucia, 2026-11-24). Of the records matched to
      Lunaris by DOI or UUID but with title similarity under 0.9 (they went
      through filter 2 themselves), 7 got another filter 2 answer than
-     their Lunaris copy (6 since the Omicron hand decision of 2026-11-27,
-     EXPECTED_DISAGREEMENTS). A record is kept if either side said yes:
+     their Lunaris copy (6 since the Omicron hand decision of 2026-11-27;
+     the number is printed). A record is kept if either side said yes:
        - DataONE no, Lunaris yes: the record is added as kept, with the
          Lunaris filter 3 class of its copy, route "lunaris_either_yes"
          and decided_by EITHER_YES_DECIDED_BY;
@@ -138,7 +143,7 @@ Outputs:
   data/dataone/filter3/filter3_final.parquet  one row per record (ignored
       by git; the script checks with git check-ignore, and stops if the
       file is there unless --replace)
-  in --results (~/Desktop/BCBN/Results/dataone_filter3_final_2026-11-24/):
+  in --results (RESULTS_DIR/dataone_filter3_final_2026-11-24/):
       filter3_final_counts.csv         records by route, by datasource (the
                                        10 biggest) and in all, per class and
                                        per front end group
@@ -183,19 +188,25 @@ if os.path.dirname(os.path.abspath(lunaris_final.__file__)) != os.path.join(BACK
 FRONTEND_GROUP = lunaris_final.FRONTEND_GROUP
 GROUPS = lunaris_final.GROUPS
 
-RUN = os.path.join(BACKEND, "data", "dataone", "filter3_runs", "dataone_needs_llm_qwen3.6-35b-a3b_nofa")
-INPUT = os.path.join(BACKEND, "data", "dataone", "filter3_input", "dataone_needs_llm")
+import dataone_settings as settings  # noqa: E402
+
+# The Fir run copied back and its input folder, from dataone_settings.py.
+RUN = settings.FILTER3_RUN
+INPUT = settings.FILTER3_FULL_INPUT
 HAND_CSV = os.path.join(HERE, "filter3_hand_decisions.csv")
 OUT = os.path.join(OUT_DIR, "filter3_final.parquet")
-RESULTS = os.path.expanduser("~/Desktop/BCBN/Results/dataone_filter3_final_2026-11-24")
-NOV23_SCORES = os.path.expanduser("~/Desktop/BCBN/Results/dataone_filter3_test_2026-11-23/filter3_test_scores.csv")
+# Outside the repository (RESULTS_DIR in dataone_settings.py): the folder the
+# counts, scores and disagreements go to (or --results), and the 2026-11-23
+# scores printed beside the new ones if that file is there. None while
+# RESULTS_DIR is not filled in.
+RESULTS = settings.FILTER3_RESULTS
+NOV23_SCORES = settings.FILTER3_EARLIER_SCORES_PATH
 
 # How many records filter 2 keeps is not written here: build_filter3_rules.kept_count
 # reads it from the filter 2 result, and filter3_rules.parquet must hold exactly that many.
 # The Lunaris disagreements of filter 2 (low_similarity_disagreements): 7 until 2026-11-27,
 # when the Omicron record (sha256:fe7dbd96..., DataONE yes, Lunaris no) got a filter 2 hand
 # decision "no", so its answer now agrees with Lunaris.
-EXPECTED_DISAGREEMENTS = 6
 VARIANT = "dataone"
 # The words that go with a record added by the either-yes rule (Lucia, 2026-11-24).
 EITHER_YES_DECIDED_BY = "rule: kept if either copy says yes, approved by Lucia, 2026-11-24"
@@ -552,6 +563,7 @@ def read_labels():
     """
     rows, counts = [], {}
     for name, path, column in LABELS:
+        path = settings.require_results(path, f"The label file of the {name} (for the scores)")
         table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
         labelled = table[table[column].str.strip() != ""]
         unsure = labelled[column].str.strip() == "unsure"
@@ -605,7 +617,7 @@ def score_table(joined):
 
 def with_nov23(scores, path=NOV23_SCORES):
     """Add the 2026-11-23 records, exact, group right, missed BC and wrongly BC next to each scores row."""
-    if not os.path.exists(path):
+    if path is None or not os.path.exists(path):
         return scores
     old = pd.read_csv(path)[["label_set", "route", "records", "exact", "group_right", "missed_bc", "wrongly_bc"]]
     old = old.rename(columns={c: f"{c}_nov23" for c in ("records", "exact", "group_right", "missed_bc", "wrongly_bc")})
@@ -700,7 +712,14 @@ def main():
     parser.add_argument("--replace", action="store_true", help="write over an earlier filter3_final.parquet")
     parser.add_argument("--bc-boundary", default=BC_BOUNDARY, help="BC's outline as WKT (bc_boundary_gbif.wkt)")
     parser.add_argument("--results", default=RESULTS, help="where the counts, scores and disagreements CSVs go")
+    settings.add_set_option(parser)
     args = parser.parse_args()
+    # The results folder and the label files are outside the repository: stop
+    # at once, before any work, if they are not given.
+    if not args.results:
+        settings.require_results(None, "The folder for the counts, scores and disagreements", "--results")
+    for name, path, _ in LABELS:
+        settings.require_results(path, f"The label file of the {name} (for the scores)")
     check_ignored(OUT)
     if os.path.exists(OUT) and not args.replace:
         stop(f"{os.path.relpath(OUT, BACKEND)} is already there; add --replace to write over it")
@@ -722,8 +741,7 @@ def main():
 
     union = pd.read_parquet(UNION).set_index("id", drop=False)
     differ = low_similarity_disagreements(union)
-    if len(differ) != EXPECTED_DISAGREEMENTS:
-        stop(f"{len(differ)} Lunaris disagreements, not {EXPECTED_DISAGREEMENTS}")
+    print(f"records whose filter 2 answer differs from their Lunaris copy's (either-yes rule): {len(differ)}")
     lunaris = read_lunaris_table()
     copies = lunaris_classes(list(differ["id"]))
     added_ids = list(differ.loc[differ["dataone_answer"] == "no", "id"])

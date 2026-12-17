@@ -6,7 +6,8 @@ When to run: With a new DataONE harvest, step D3 (how often is not
   decided yet): first the download, then --parse.
 Where it runs: the Mac (the download asks DataONE; --parse and --check
   send nothing).
-Input: in data/dataone/harvest_2026_11_18/.
+Input: in the harvest folder (HARVEST_NAME in dataone_settings.py, now
+  data/dataone/harvest_2026_11_18/).
   - dataone_full_harvest_versions.parquet. Written by mark_versions.py
     (D2).
   - DataONE's object API, https://cn.dataone.org/cn/v2/object/<id>.
@@ -28,15 +29,16 @@ Rules:
   2. At least 1.05 seconds between requests, 300 seconds per document.
   3. 403, 429, any 5xx, any other status but 200 and 404, or a request
      that fails before an answer stops the run; a 404 is logged, but
-     more than 20 stop it.
-  4. At most 5,400 requests for the folder, counting every run.
+     more than 20 stop it (DOCUMENT_MAX_404 in dataone_settings.py).
+  4. At most 5,400 requests for the folder, counting every run
+     (DOCUMENT_REQUEST_LIMIT in dataone_settings.py).
   5. Running again skips every id already in index.csv.
   6. Stops before writing if git does not ignore the folder.
   7. --parse reads EML boundingCoordinates inside a geographicCoverage
      and ISO EX_GeographicBoundingBox; other formats are logged and
      skipped; a value that is not a number is kept as text and flagged.
-  8. The harvest folder harvest_2026_11_18 is written into the code (no
-     option): a new harvest needs this changed.
+  8. The harvest folder comes from dataone_settings.py (HARVEST_NAME);
+     give another with --set HARVEST_NAME=... .
 Details: below.
 
 Download the original metadata documents of the DataONE records that have
@@ -110,22 +112,25 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import requests
 
-BACKEND = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-HARVEST = os.path.join(BACKEND, "data", "dataone", "harvest_2026_11_18")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dataone_settings as settings  # noqa: E402
+
+BACKEND = settings.BACKEND
+# The harvest folder and its files, from dataone_settings.py (HARVEST_NAME).
+HARVEST = settings.HARVEST
 ID_LIST = os.path.join(HARVEST, "dataone_multibox_all.csv")
-VERSIONS = os.path.join(HARVEST, "dataone_full_harvest_versions.parquet")
-ORIGINALS = os.path.join(HARVEST, "originals")
+VERSIONS = settings.VERSIONS
+ORIGINALS = settings.ORIGINALS
 INDEX = os.path.join(ORIGINALS, "index.csv")
 REQUEST_LOG = os.path.join(ORIGINALS, "requests_log.csv")
 PARSE_LOG = os.path.join(ORIGINALS, "parse_log.csv")
-BOXES_OUT = os.path.join(HARVEST, "originals_boxes.parquet")
+BOXES_OUT = settings.BOXES
 
 OBJECT = "https://cn.dataone.org/cn/v2/object/"
-HEADERS = {"User-Agent": "BCBN-Dashboard (BC Biodiversity Network, UBC; "
-                         "songyanf@student.ubc.ca)"}
+HEADERS = settings.HEADERS
 MIN_GAP = 1.05          # seconds between the starts of two requests
-REQUEST_LIMIT = 5400    # the most requests this folder may ever send
-MAX_404 = 20            # more 404s than this stops the run
+REQUEST_LIMIT = settings.DOCUMENT_REQUEST_LIMIT   # the most requests this folder may ever send
+MAX_404 = settings.DOCUMENT_MAX_404               # more 404s than this stops the run
 TIMEOUT = 300           # seconds to wait for one document
 
 INDEX_COLUMNS = ["id", "file", "status", "bytes", "formatId", "seconds", "when"]
@@ -452,6 +457,7 @@ def main():
     parser.add_argument("--ids", nargs="+", help="download only these ids (for tests)")
     parser.add_argument("--check", action="store_true",
                         help="build the list and check the request limit covers it; no requests")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     try:
         check_ignored()

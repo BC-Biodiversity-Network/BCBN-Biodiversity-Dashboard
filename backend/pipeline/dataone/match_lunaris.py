@@ -7,11 +7,13 @@ When to run: With a new DataONE harvest, step D6 (how often is not
 Where it runs: the Mac.
 Input:
   - dataone_groups.parquet and dataone_full_harvest_versions.parquet in
-    data/dataone/harvest_2026_11_18/. Written by build_dataone_groups.py
-    (D5) and mark_versions.py (D2).
-  - exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet.
+    the harvest folder (HARVEST_NAME in dataone_settings.py). Written by
+    build_dataone_groups.py (D5) and mark_versions.py (D2).
+  - The Lunaris harvest (LUNARIS_HARVEST in dataone_settings.py, now
+    exploration/lunaris/harvest_2026_10_20/lunaris_full_harvest.parquet).
     Written by lunaris_harvest_only.py (L1).
-  - data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv.
+  - The Lunaris filter 3 table (LUNARIS_FILTER3, now
+    data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv).
     Written by build_filter3_union.py (L8c).
 Output:
   - dataone_lunaris_match.parquet in the harvest folder. Read by
@@ -30,9 +32,9 @@ Rules:
      Lunaris table names a record the Lunaris harvest lacks.
   5. Stops if the output exists (unless --replace) or git does not
      ignore it.
-  6. Reads the Lunaris harvest_2026_10_20 and filter3_final_union,
-     written into the code: a new harvest (of either) needs this
-     changed.
+  6. The DataONE harvest folder and the two Lunaris files come from
+     dataone_settings.py; after a new harvest of either, change them
+     there.
 Details: below.
 
 Match the DataONE records that go to filter 2 against the Lunaris harvest,
@@ -121,10 +123,14 @@ from classify_multibox_records import HARVEST, SECONDS_PER_RECORD, VERSIONS, che
 from dataone_common import (RW_STYLE, UUID_RE, norm_doi, norm_for_similarity, norm_title,  # noqa: E402
                              strip_lang, title_similarity)
 
-GROUPS = os.path.join(HARVEST, "dataone_groups.parquet")
-OUT = os.path.join(HARVEST, "dataone_lunaris_match.parquet")
-LUNARIS_HARVEST = os.path.join(BACKEND, "exploration", "lunaris", "harvest_2026_10_20", "lunaris_full_harvest.parquet")
-LUNARIS_RESULTS = os.path.join(BACKEND, "data", "lunaris_bc_filter", "filter3_final_union", "filter3_merged.csv")
+import dataone_settings as settings  # noqa: E402
+
+GROUPS = settings.GROUPS
+OUT = settings.MATCH
+# The Lunaris harvest and filter 3 table DataONE is matched against, from
+# dataone_settings.py (LUNARIS_HARVEST, LUNARIS_FILTER3).
+LUNARIS_HARVEST = settings.LUNARIS_HARVEST_PATH
+LUNARIS_RESULTS = settings.LUNARIS_FILTER3_PATH
 MIN_TITLE = 25          # shorter titles ("Water quality") are too generic to match
 STRONG = ("doi", "uuid")
 EXAMPLES = 3
@@ -365,6 +371,7 @@ def main():
     """Match, report and write."""
     parser = argparse.ArgumentParser(description="Match the DataONE records that go to filter 2 against Lunaris.")
     parser.add_argument("--replace", action="store_true", help="write over an existing output file")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     pd.set_option("display.width", 220)
     check_output(args.replace)

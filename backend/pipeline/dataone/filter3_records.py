@@ -6,7 +6,8 @@ When to run: Never run on its own; used by build_filter3_rules.py (D8a),
   prepare_filter3_input.py (D8b), export_dataone_datasets.py (D9) and
   exploration/dataone/check_filter3_failures.py.
 Where it runs: the Mac.
-Input: in data/dataone/harvest_2026_11_18/.
+Input: in the harvest folder (HARVEST_NAME in dataone_settings.py, now
+  data/dataone/harvest_2026_11_18/).
   - dataone_full_harvest_versions.parquet. Written by mark_versions.py
     (D2).
   - dataone_multibox_groups.parquet. Written by
@@ -61,7 +62,9 @@ sys.path.insert(0, os.path.join(BACKEND, "pipeline", "lunaris", "llm"))
 from classify_multibox_records import BOXES, EDGES, HARVEST, INDEX_EDGES, VERSIONS  # noqa: E402
 from geo_record_text import boilerplate_of  # noqa: E402
 
-MULTIBOX = os.path.join(HARVEST, "dataone_multibox_groups.parquet")
+import dataone_settings as settings  # noqa: E402
+
+MULTIBOX = settings.MULTIBOX
 TEXT_COLUMNS = ["id", "datasource", "title", "abstract", "keywords", "namedLocation", "placeKey", "site"]
 
 

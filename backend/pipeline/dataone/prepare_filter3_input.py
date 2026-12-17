@@ -10,12 +10,16 @@ Input:
   - data/dataone/filter3/filter3_rules.parquet. Written by
     build_filter3_rules.py (D8a).
   - The records' fields and boxes, through filter3_records.py.
-  - The three label sets in ~/Desktop/BCBN/Results/ (as in
-    build_filter3_rules.LABELS).
-  - --bc-boundary (default ~/Desktop/BCBN/Results/bc_boundary_gbif.wkt)
-    and bc_places.csv (pipeline/lunaris).
+  - data/dataone/filter2_results/filter2_union.parquet, for how many
+    records filter 2 keeps. Written by build_filter2_union.py (D7c).
+  - The three label files, outside the repository (RESULTS_DIR and the
+    LABEL settings in dataone_settings.py).
+  - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
+    setting BC_BOUNDARY) and bc_places.csv (pipeline/lunaris).
 Output: in data/dataone/filter3_input/.
-  - dataone_needs_llm/ and dataone_label_test/: sample.csv,
+  - The full and test folders (FILTER3_FULL_INPUT_NAME and
+    FILTER3_TEST_INPUT_NAME in dataone_settings.py, now
+    dataone_needs_llm/ and dataone_label_test/): sample.csv,
     records.jsonl.gz and input.json (with geo_prompt_variant dataone).
     Read by geo_filter_run.py (L6b) on Fir; dataone_needs_llm also by
     build_filter3_final.py (D8d).
@@ -28,8 +32,12 @@ Rules:
      as geo_filter_run.py reads it and every prompt checked.
   3. A folder is only written again with --replace, and only if never
      run; stops if git does not ignore it.
-  4. 70,521 records going to the model is written into the code; it
-     stops if the count differs: a new harvest needs this changed.
+  4. Stops unless the rules table holds as many records as filter 2
+     keeps (read from filter2_union.parquet), so it is not left over
+     from an older filter 2 result; the number going to the model is
+     printed.
+  5. Stops, saying how to give them, if the label files are not there
+     (RESULTS_DIR not filled in).
 Details: below.
 
 Step 2 of DataONE filter 3: make the input folders for the geography LLM
@@ -89,7 +97,7 @@ sys.path.insert(0, os.path.dirname(LLM))
 sys.path.insert(0, LLM)
 import geo_prompt_variants  # noqa: E402
 from bc_filter_rules import bc_mentions, load_bc_shape, read_bc_places  # noqa: E402
-from build_filter3_rules import LABELS, OUT as RULES  # noqa: E402
+from build_filter3_rules import LABELS, OUT as RULES, kept_count  # noqa: E402
 from classify_multibox_records import BC_BOUNDARY, check_ignored  # noqa: E402
 from filter3_records import read_geo_records  # noqa: E402
 from geo_filter_prepare import SAMPLE_COLUMNS, json_copy, plain, same_value  # noqa: E402
@@ -99,10 +107,12 @@ from make_batches import file_sha1  # noqa: E402
 from run_files import now_utc  # noqa: E402
 
 VARIANT = "dataone"
-OUT_DIR = os.path.join(BACKEND, "data", "dataone", "filter3_input")
-TEST = os.path.join(OUT_DIR, "dataone_label_test")
-FULL = os.path.join(OUT_DIR, "dataone_needs_llm")
-EXPECTED_FULL = 70_521
+import dataone_settings as settings  # noqa: E402
+
+# The two input folders, from dataone_settings.py.
+OUT_DIR = settings.FILTER3_INPUT
+TEST = settings.FILTER3_TEST_INPUT
+FULL = settings.FILTER3_FULL_INPUT
 
 
 def stop(message):
@@ -118,6 +128,22 @@ def read_rules():
     return rules.set_index("id", drop=False)
 
 
+def llm_ids(rules, kept):
+    """
+    Return the ids of the records going to the model (route llm), in the
+    rules table's order, after checking the rules table holds as many
+    records as filter 2 keeps now (kept, from build_filter3_rules.kept_count);
+    if not, it was built from an older filter 2 result and
+    build_filter3_rules.py must run again. The count is printed.
+    """
+    if len(rules) != kept:
+        stop(f"filter3_rules.parquet holds {len(rules):,} records, but filter 2 keeps {kept:,}; "
+             "run build_filter3_rules.py again first")
+    ids = list(rules.loc[rules["route"] == "llm", "id"])
+    print(f"records going to the model (route llm): {len(ids):,} of {len(rules):,} kept records")
+    return ids
+
+
 def label_test_ids(rules):
     """
     Return the ids for the label test folder, in order (each label set in
@@ -126,6 +152,7 @@ def label_test_ids(rules):
     """
     ids, counts, seen = [], {}, set()
     for name, path, _ in LABELS:
+        path = settings.require_results(path, f"The label file of the {name} (for the label test folder)")
         labels = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
         if "row" in labels.columns:
             labels = labels.sort_values("row", key=lambda c: c.astype(int))
@@ -224,14 +251,13 @@ def main():
     parser = argparse.ArgumentParser(description="Make the DataONE filter 3 input folders for Fir.")
     parser.add_argument("--replace", action="store_true", help="write the folders again (only if never run)")
     parser.add_argument("--bc-boundary", default=BC_BOUNDARY)
+    settings.add_set_option(parser)
     args = parser.parse_args()
     for folder in (TEST, FULL):
         check_ignored(os.path.join(folder, "records.jsonl.gz"))
     shape = load_bc_shape(args.bc_boundary)
     rules = read_rules()
-    full_ids = list(rules.loc[rules["route"] == "llm", "id"])
-    if len(full_ids) != EXPECTED_FULL:
-        stop(f"{len(full_ids):,} records go to the LLM, not {EXPECTED_FULL:,}")
+    full_ids = llm_ids(rules, kept_count())
     test_ids, counts = label_test_ids(rules)
     for name, folder, ids, extra in (
             ("dataone_label_test", TEST, test_ids, {"label_sets": {n: {"rows": c[0], "kept": c[1], "route_llm": c[2]}

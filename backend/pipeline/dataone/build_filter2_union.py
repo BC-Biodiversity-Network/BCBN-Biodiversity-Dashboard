@@ -6,25 +6,28 @@ When to run: With a new DataONE harvest, step D7c (how often is not
   decided yet), once both D7b runs are merged (L3c) and copied back.
 Where it runs: the Mac.
 Input:
-  - data/dataone/filter2_runs/fir_dataone_harvest_2026_11_18/ and
-    ..._qwen3.6-35b-a3b_nofa/: the full runs, each with run.json,
-    inputs/, results/, its merged CSV and .about.json. Written on Fir by
-    the L3b scripts and merge_results.py (L3c), copied back.
-  - the cut reruns fir_dataone_cut_rerun_2026_11_23 (and its 35b twin),
-    if there. Made by prepare_cut_rerun.py, run and merged on Fir.
-  - fir_dataone_test200 (and its 35b twin): the test runs, for the
-    run-to-run report; required. Made the same way from
-    prepare_filter2_input.py's test folder.
+  - The two full runs in data/dataone/filter2_runs/ (FILTER2_FIR_RUN_4B
+    and _35B in dataone_settings.py, now fir_dataone_harvest_2026_11_18
+    and its _qwen3.6-35b-a3b_nofa twin), each with run.json, inputs/,
+    results/, its merged CSV and .about.json. Written on Fir by the L3b
+    scripts and merge_results.py (L3c), copied back.
+  - The cut reruns (FILTER2_FIR_RERUN_4B and _35B, now
+    fir_dataone_cut_rerun_2026_11_23 and its twin), read only when a
+    prompt was cut and the folder is there. Made by prepare_cut_rerun.py,
+    run and merged on Fir.
+  - The test runs (FILTER2_FIR_TEST_4B and _35B, now fir_dataone_test200
+    and its twin), for the run-to-run report; required. Made the same
+    way from prepare_filter2_input.py's test folder.
   - dataone_groups.parquet, dataone_multibox_groups.parquet,
     dataone_lunaris_match.parquet and
-    dataone_full_harvest_versions.parquet in
-    data/dataone/harvest_2026_11_18/. Written by D5, D4, D6 and D2.
+    dataone_full_harvest_versions.parquet in the harvest folder
+    (HARVEST_NAME in dataone_settings.py). Written by D5, D4, D6 and D2.
   - data/dataone/filter2_input/no_text_records.csv. Written by
     prepare_filter2_input.py (D7a).
   - filter2_hand_decisions.csv next to this script (--hand). Hand-kept,
     in git.
-  - The Lunaris harvest (harvest_2026_10_20), for the titles in the
-    low-similarity list. Written by lunaris_harvest_only.py (L1).
+  - The Lunaris harvest (LUNARIS_HARVEST in dataone_settings.py), for
+    the titles in the low-similarity list. Written by lunaris_harvest_only.py (L1).
 Output: in data/dataone/filter2_results/ (stops if a file is there,
   unless --replace).
   - filter2_union.parquet: one row per record. Read by
@@ -47,15 +50,17 @@ Rules:
   5. Stops unless each run.json names its model (qwen3.5:4b,
      qwen3.6:35b-a3b), variant v6_dataone and its fingerprint; the 35b
      run's flash attention was off; the CSVs hold exactly the run's
-     records; all answers come from one model digest; the full runs used
-     a 16,384-token context only.
-  6. Fixed counts written into the code, each stopping the run if it
-     differs: 248,306 records per full run, 260 cut prompts, 25,089
-     records reusing Lunaris, 677 with no text, 274,072 going to filter
-     2. The run folders fir_dataone_harvest_2026_11_18,
-     fir_dataone_cut_rerun_2026_11_23 and fir_dataone_test200 and the
-     harvest folder harvest_2026_11_18 are written into the code too: a
-     new harvest needs all of these changed.
+     records; all answers come from one model digest; every answer
+     records its context size.
+  6. Stops unless the Lunaris match table holds exactly the records sent
+     to filter 2, once each; unless every no-text record is one of them
+     and does not reuse Lunaris; and unless each full run holds exactly
+     the records sent to filter 2 less the reuse and no-text records
+     (the count is worked out from those files and printed).
+  7. Stops if a rerun is there but does not hold exactly the records
+     whose prompt was cut in either full run; with none cut, no rerun is
+     read.
+  8. Every folder name comes from dataone_settings.py.
 Details: below.
 
 Filter 2's keep set for DataONE, built the way Lunaris's was: a record is
@@ -89,8 +94,10 @@ Inputs (backend/, all git-ignored):
 
 Checks before anything is written (the script stops if one fails):
   - each run folder's run.json names the expected model, prompt variant
-    v6_dataone and its instructions fingerprint, and 248,306 records; the
-    35b run's flash_attention.txt says off;
+    v6_dataone and its instructions fingerprint, and as many records as
+    were sent to filter 2 less the Lunaris reuse and no-text records
+    (248,306 on the 2026-11-18 harvest); the 35b run's
+    flash_attention.txt says off;
   - each merged CSV holds exactly the run folder's input records, once each;
   - the valid answers in the run folder's results/ (read with run_files,
     as merge_results.py reads them) are exactly the CSV's answered records,
@@ -108,15 +115,17 @@ schema forced but without the instructions; their reasons read "The user
 provided a long list of ...". An answer whose input_tokens is exactly
 num_ctx // 2 + 2 is treated here as failed (failure "prompt_cut"), not as
 an answer (run_batch.cut_by_ollama, which run_batch.py itself now uses
-when asking). In the full runs the script stops if an answer used another
-context size than 16,384, where the rule was seen.
+when asking). The rule is applied at each answer's own context size
+(num_ctx), so a run whose long prompts were asked again in the same
+folder with a larger NUM_CTX is read correctly; the script stops if an
+answer does not record its context size.
 
 The reruns. prepare_cut_rerun.py made one run folder per model with the
-260 records whose prompt was cut in either full run, to be asked with
-NUM_CTX=65536. When a rerun folder is there (merged, with its .about.json),
-it is checked the same way as a full run (same model, prompt variant and
-fingerprint, the same model digest as the full run, exactly those 260
-records), and for each of its records its result replaces the full run's:
+records whose prompt was cut in either full run (260 in the runs of
+2026-11-21), to be asked with NUM_CTX=65536. When a rerun folder is there
+(merged, with its .about.json), it is checked the same way as a full run
+(same model, prompt variant and fingerprint, the same model digest as the
+full run, exactly the cut records), and for each of its records its result replaces the full run's:
 an answer becomes the record's answer; a record the rerun could not answer
 stays failed with the rerun's reason (context_full, bad_json, or not_run
 for a record the rerun has not reached). rerun_<model> says the result
@@ -189,32 +198,27 @@ from prompt_variants import instructions_sha1  # noqa: E402
 from run_batch import cut_by_ollama  # noqa: E402
 from run_files import batch_numbers, load_run, read_inputs, valid_results  # noqa: E402
 
-HARVEST = os.path.join(BACKEND, "data", "dataone", "harvest_2026_11_18")
-VERSIONS = os.path.join(HARVEST, "dataone_full_harvest_versions.parquet")
-GROUPS = os.path.join(HARVEST, "dataone_groups.parquet")
-MULTIBOX = os.path.join(HARVEST, "dataone_multibox_groups.parquet")
-MATCH = os.path.join(HARVEST, "dataone_lunaris_match.parquet")
-NO_TEXT = os.path.join(BACKEND, "data", "dataone", "filter2_input", "no_text_records.csv")
-RUN_DIRS = {"4b": os.path.join(FILTER2_RUNS, "fir_dataone_harvest_2026_11_18"),
-            "35b": os.path.join(FILTER2_RUNS, "fir_dataone_harvest_2026_11_18_qwen3.6-35b-a3b_nofa")}
+import dataone_settings as settings  # noqa: E402
+
+# The harvest files, the filter 2 input and run folders, from dataone_settings.py.
+HARVEST = settings.HARVEST
+VERSIONS = settings.VERSIONS
+GROUPS = settings.GROUPS
+MULTIBOX = settings.MULTIBOX
+MATCH = settings.MATCH
+NO_TEXT = settings.NO_TEXT_CSV
+RUN_DIRS = settings.FILTER2_RUN_DIRS
 # The reruns of the cut prompts, as copied back from Fir (fir_ + the folder name on Fir).
-RERUN_DIRS = {"4b": os.path.join(FILTER2_RUNS, "fir_dataone_cut_rerun_2026_11_23"),
-              "35b": os.path.join(FILTER2_RUNS, "fir_dataone_cut_rerun_2026_11_23_qwen3.6-35b-a3b_nofa")}
+RERUN_DIRS = settings.FILTER2_RERUN_DIRS
 MODELS = {"4b": "qwen3.5:4b", "35b": "qwen3.6:35b-a3b"}
 FLASH_ATTENTION = {"35b": "off"}    # the 4b run left it to Ollama (auto), as the Lunaris 4b run did
 PROMPT_VARIANT = "v6_dataone"
 HAND_CSV = os.path.join(HERE, "filter2_hand_decisions.csv")
-OUT_DIR = os.path.join(BACKEND, "data", "dataone", "filter2_results")
-OUT_UNION = os.path.join(OUT_DIR, "filter2_union.parquet")
+OUT_DIR = settings.FILTER2_RESULTS
+OUT_UNION = settings.FILTER2_UNION
 OUT_FAILED = os.path.join(OUT_DIR, "failed_both.csv")
 OUT_LOW = os.path.join(OUT_DIR, "lunaris_low_similarity_check.csv")
 
-EXPECTED_RUN = 248_306
-EXPECTED_RERUN = 260
-EXPECTED_REUSE = 25_089
-EXPECTED_NO_TEXT = 677
-EXPECTED_TO_FILTER2 = 274_072
-CHECKED_NUM_CTX = 16_384            # the only context size the cut rule was seen at
 ABSTRACT_START = 300
 
 # Plain names of the groups, in the order the report shows them.
@@ -309,15 +313,17 @@ def read_run(name, run_dir, expected, full=True):
     not_run for a record a part-merged rerun has not reached; empty when
     answered), input_tokens and cut (the prompt was cut by Ollama); facts is
     what the report says about the run. full is True for the full runs,
-    which must be complete and answered at a 16,384 token context only.
+    which must be complete.
     """
     run = check_run_json(name, run_dir, expected)
     ids, answers = read_run_folder(name, run_dir, run, expected)
     path, answered, about = read_merged(name, run_dir, ids, answers, complete=full)
     digest = check_digest(name, run_dir, answers, about)
     sizes = {line.get("num_ctx") for line in answers.values()}
-    if full and sizes != {CHECKED_NUM_CTX}:
-        stop(f"{name}: answers used context sizes {sorted(sizes)}; the cut rule was only checked at {CHECKED_NUM_CTX}")
+    # The cut rule (input tokens equal to half the context plus 2) is applied at
+    # each answer's own context size, so every answer must say which it was.
+    if None in sizes:
+        stop(f"{name}: some answers do not record their context size (num_ctx), so a cut prompt could not be found")
     cut = {i for i, line in answers.items() if cut_by_ollama(line.get("input_tokens"), line.get("num_ctx"))}
     errors = last_error_kinds(run_dir)
     table = pd.DataFrame({"id": ids})
@@ -338,9 +344,14 @@ def read_run(name, run_dir, expected, full=True):
     return table.set_index("id"), facts
 
 
-def model_answers(name):
-    """Read and check one model's full run; return (table, facts) as read_run does."""
-    return read_run(name, RUN_DIRS[name], EXPECTED_RUN)
+def model_answers(name, expected):
+    """
+    Read and check one model's full run; return (table, facts) as read_run
+    does. expected is the number of records the run must hold: the records
+    sent to filter 2, less those that reuse Lunaris and those with no text
+    (run_records).
+    """
+    return read_run(name, RUN_DIRS[name], expected)
 
 
 def rerun_state(run_dir):
@@ -373,8 +384,9 @@ def read_rerun(name, cut_ids, full_digest):
     if reason:
         return None, reason
     run = load_run(run_dir)
-    if not str((run.get("rerun_of") or {}).get("run", "")).endswith("dataone_harvest_2026_11_18"):
-        stop(f"{name}: {run_dir} is not a rerun of dataone_harvest_2026_11_18 (run.json has no rerun_of)")
+    full_run = settings.FILTER2_FULL_RUN_NAME
+    if not str((run.get("rerun_of") or {}).get("run", "")).endswith(full_run):
+        stop(f"{name}: {run_dir} is not a rerun of {full_run} (run.json has no rerun_of naming it)")
     table, facts = read_run(name, run_dir, len(cut_ids), full=False)
     if set(table.index) != set(cut_ids):
         stop(f"{name}: the rerun does not hold exactly the {len(cut_ids)} records cut in the full runs")
@@ -436,22 +448,37 @@ def source_of(keep_4b, keep_35b):
     return "neither"
 
 
-def read_context():
+def read_context(groups_path=GROUPS, multibox_path=MULTIBOX, match_path=MATCH, no_text_path=NO_TEXT):
     """
-    Return the groups, multi-box ids, Lunaris match table and no-text ids,
-    after checking the counts: reuse records, run records and no-text
-    records must together be exactly the records sent to filter 2.
+    Return the groups (the records sent to filter 2), multi-box ids, Lunaris
+    match table and no-text ids, after checking they fit together: the match
+    table holds exactly the records sent to filter 2, once each (as
+    match_lunaris.py writes it), and every no-text record is one of them
+    and does not reuse Lunaris (prepare_filter2_input.py leaves out only
+    records it selected). The counts are printed. build_union then checks
+    that the run records, the reuse records and the no-text records are
+    exactly the records sent to filter 2.
     """
-    groups = pd.read_parquet(GROUPS)
+    groups = pd.read_parquet(groups_path)
     groups = groups[groups["to_filter2"]].set_index("id")
-    if len(groups) != EXPECTED_TO_FILTER2:
-        stop(f"{len(groups):,} records go to filter 2 in the groups file, not {EXPECTED_TO_FILTER2:,}")
-    multibox = set(pd.read_parquet(MULTIBOX, columns=["id"])["id"])
-    match = pd.read_parquet(MATCH).set_index("id")
-    no_text = set(pd.read_csv(NO_TEXT, dtype=str, usecols=["id"])["id"])
-    if int(match["reuse_lunaris"].sum()) != EXPECTED_REUSE or len(no_text) != EXPECTED_NO_TEXT:
-        stop("the reuse or no-text counts are not the expected ones")
+    multibox = set(pd.read_parquet(multibox_path, columns=["id"])["id"])
+    match = pd.read_parquet(match_path)
+    if match["id"].duplicated().any() or set(match["id"]) != set(groups.index):
+        stop(f"{match_path} does not hold exactly the {len(groups):,} records sent to filter 2 in {groups_path}, "
+             f"once each")
+    match = match.set_index("id")
+    no_text = set(pd.read_csv(no_text_path, dtype=str, usecols=["id"])["id"])
+    reuse = set(match.index[match["reuse_lunaris"]])
+    if not no_text <= set(groups.index) or no_text & reuse:
+        stop(f"{no_text_path} names records that were not selected for the filter 2 run")
+    print(f"records sent to filter 2: {len(groups):,}; reuse Lunaris: {len(reuse):,}; no text: {len(no_text):,}; "
+          f"so in each run: {len(run_records(groups, match, no_text)):,}")
     return groups, multibox, match, no_text
+
+
+def run_records(groups, match, no_text):
+    """Return the ids each full run must hold: sent to filter 2, less the Lunaris reuse and the no-text records."""
+    return set(groups.index) - set(match.index[match["reuse_lunaris"]]) - no_text
 
 
 def build_union(answers, groups, multibox, match, no_text):
@@ -661,8 +688,8 @@ def report_reruns(union, reruns):
     for name, info in reruns.items():
         folder = os.path.relpath(RERUN_DIRS[name], BACKEND)
         if isinstance(info, str):
-            print(f"   {name}: {folder} {info}; its {int(union[f'cut_{name}'].sum())} cut records stay failed "
-                  f"(prompt_cut)")
+            cut = int(union[f'cut_{name}'].sum())
+            print(f"   {name}: {folder} {info}" + (f"; its {cut} cut records stay failed (prompt_cut)" if cut else ""))
             continue
         used = union[union[f"rerun_{name}"]]
         answered = used[used[f"answer_{name}"] != "failed"]
@@ -812,18 +839,23 @@ def main():
     parser = argparse.ArgumentParser(description="Build DataONE filter 2's union keep set.")
     parser.add_argument("--replace", action="store_true", help="write over earlier outputs")
     parser.add_argument("--hand", default=HAND_CSV, help="the hand decisions (filter2_hand_decisions.csv)")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     answers, facts, reruns = {}, {}, {}
-    for name in RUN_DIRS:
-        answers[name], facts[name] = model_answers(name)
-    # The records whose prompt was cut in either full run: the ones the reruns ask again.
-    cut_ids = {i for table in answers.values() for i in table.index[table["cut"]]}
-    if len(cut_ids) != EXPECTED_RERUN:
-        stop(f"{len(cut_ids)} records were cut in the full runs, not {EXPECTED_RERUN}")
-    for name in RUN_DIRS:
-        rerun, reruns[name] = read_rerun(name, cut_ids, facts[name]["digest"])
-        answers[name] = apply_rerun(answers[name], rerun)
     groups, multibox, match, no_text = read_context()
+    expected = len(run_records(groups, match, no_text))
+    for name in RUN_DIRS:
+        answers[name], facts[name] = model_answers(name, expected)
+    # The records whose prompt was cut in either full run: the ones the reruns ask again.
+    # read_rerun stops unless a rerun holds exactly these records; with none cut, no rerun is needed.
+    cut_ids = {i for table in answers.values() for i in table.index[table["cut"]]}
+    print(f"records whose prompt Ollama cut in either full run: {len(cut_ids):,}")
+    for name in RUN_DIRS:
+        if cut_ids:
+            rerun, reruns[name] = read_rerun(name, cut_ids, facts[name]["digest"])
+        else:
+            rerun, reruns[name] = None, "not needed: no prompt was cut"
+        answers[name] = apply_rerun(answers[name], rerun)
     union = build_union(answers, groups, multibox, match, no_text)
     union = apply_hand(union, read_hand_decisions(args.hand))
     failed = failed_both(union)

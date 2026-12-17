@@ -5,9 +5,9 @@ When to run: With a new DataONE harvest, step D2 (how often is not
   decided yet).
 Where it runs: the Mac.
 Input:
-  - dataone_full_harvest.parquet in --harvest (default
-    data/dataone/harvest_2026_11_18). Written by harvest_dataone.py
-    (D1).
+  - dataone_full_harvest.parquet in --harvest (default: the harvest
+    folder of dataone_settings.py, now data/dataone/harvest_2026_11_18).
+    Written by harvest_dataone.py (D1).
 Output:
   - dataone_full_harvest_versions.parquet next to it: every row and
     column, plus version_status, old_reason and newer_id. Read by
@@ -24,8 +24,8 @@ Rules:
   4. Stops if git does not ignore the output, if it exists (unless
      --replace), if the harvest holds an id twice, or if an id holds
      " | ".
-  5. Reads harvest_2026_11_18 by default (--harvest), written into the
-     code: a new harvest needs this changed or given.
+  5. The harvest folder comes from dataone_settings.py (HARVEST_NAME),
+     or --harvest.
 Details: below.
 
 Mark the old versions in a DataONE harvest (harvest_dataone.py). Nothing is
@@ -82,7 +82,11 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 BACKEND = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DEFAULT_HARVEST = os.path.join(BACKEND, "data", "dataone", "harvest_2026_11_18")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dataone_settings as settings  # noqa: E402
+
+# The harvest folder, from dataone_settings.py (HARVEST_NAME); --harvest gives another.
+DEFAULT_HARVEST = settings.HARVEST
 IN_NAME = "dataone_full_harvest.parquet"
 OUT_NAME = "dataone_full_harvest_versions.parquet"
 JOIN = " | "            # joins several newer ids in newer_id
@@ -243,6 +247,7 @@ def main():
     parser = argparse.ArgumentParser(description="Mark the old versions in a DataONE harvest.")
     parser.add_argument("--harvest", default=DEFAULT_HARVEST)
     parser.add_argument("--replace", action="store_true", help="write over an existing output file")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     source = os.path.join(args.harvest, IN_NAME)
     out = os.path.join(args.harvest, OUT_NAME)

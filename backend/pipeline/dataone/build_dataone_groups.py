@@ -4,13 +4,14 @@ What it does: Writes the group of every latest DataONE record by its
 When to run: With a new DataONE harvest, step D5 (how often is not
   decided yet).
 Where it runs: the Mac.
-Input: in data/dataone/harvest_2026_11_18/.
+Input: in the harvest folder (HARVEST_NAME in dataone_settings.py, now
+  data/dataone/harvest_2026_11_18/).
   - dataone_full_harvest_versions.parquet. Written by mark_versions.py
     (D2).
   - dataone_multibox_groups.parquet. Written by
     classify_multibox_records.py (D4).
-  - --bc-boundary (default ~/Desktop/BCBN/Results/bc_boundary_gbif.wkt).
-    Written by pipeline/gbif/make_gbif_boundary.py.
+  - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
+    setting BC_BOUNDARY). Written by pipeline/gbif/make_gbif_boundary.py.
 Output:
   - dataone_groups.parquet in the harvest folder: id, datasource,
     group, reason, to_filter2. Read by match_lunaris.py (D6),
@@ -24,8 +25,9 @@ Rules:
   2. to_filter2 is true for every group but entirely_outside.
   3. Stops unless the groups cover every latest record exactly once, and
      the multi-box file matches the latest multi-box records.
-  4. The counts of the 2026-11-18 report (LAST_REPORT) are written into
-     the code, only to print the change; they stop nothing.
+  4. The counts of the 2026-11-19 report (LAST_GROUP_COUNTS in
+     dataone_settings.py) are only printed beside the new ones; they
+     stop nothing.
   5. Stops if the output exists (unless --replace) or git does not
      ignore it.
 Details: below.
@@ -82,17 +84,17 @@ from classify_multibox_records import (BC_BOUNDARY, EDGES, HARVEST, INDEX_EDGES,
                                        SECONDS_PER_RECORD, VERSIONS, bc_tests, check_ignored,
                                        flipped_touches, read_bc)
 
-MULTIBOX = os.path.join(HARVEST, "dataone_multibox_groups.parquet")
-OUT = os.path.join(HARVEST, "dataone_groups.parquet")
+import dataone_settings as settings  # noqa: E402
+
+MULTIBOX = settings.MULTIBOX
+OUT = settings.GROUPS
 NOT_TO_FILTER2 = {"entirely_outside"}
 GROUP_ORDER = ["no_box", "west_gt_east", "inside_bc", "touches_bc_partly", "touches_bc_all_inside",
                "send_to_llm", "sign_check", "entirely_outside"]
 
-# The counts reported on 2026-11-19 (classify_multibox_records.py), before
-# the sign check on single-box records: single-box groups, then multi-box.
-LAST_REPORT = {"no_box": 246_155, "west_gt_east": 11_824, "inside_bc": 2_058, "touches_bc_partly": 12_737,
-               "entirely_outside": 925_791, "multi:touches_bc_all_inside": 1, "multi:touches_bc_partly": 158,
-               "multi:send_to_llm": 238, "multi:entirely_outside": 4_931}
+# The counts reported on 2026-11-19, printed beside the new ones only
+# (LAST_GROUP_COUNTS in dataone_settings.py); they stop nothing.
+LAST_REPORT = settings.LAST_GROUP_COUNTS
 
 
 def check_output(replace):
@@ -235,6 +237,7 @@ def main():
     parser = argparse.ArgumentParser(description="Write the group of every latest DataONE record.")
     parser.add_argument("--bc-boundary", default=BC_BOUNDARY, help="BC's outline as WKT (bc_boundary_gbif.wkt)")
     parser.add_argument("--replace", action="store_true", help="write over an existing output file")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     check_output(args.replace)
     bc = read_bc(args.bc_boundary)

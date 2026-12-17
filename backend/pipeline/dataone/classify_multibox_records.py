@@ -7,13 +7,14 @@ When to run: With a new DataONE harvest, step D4 (how often is not
   outline, check_ignored) are also used by almost every other DataONE
   script.
 Where it runs: the Mac.
-Input: in data/dataone/harvest_2026_11_18/.
+Input: in the harvest folder (HARVEST_NAME in dataone_settings.py, now
+  data/dataone/harvest_2026_11_18/).
   - dataone_full_harvest_versions.parquet. Written by mark_versions.py
     (D2).
   - originals_boxes.parquet and originals/parse_log.csv. Written by
     fetch_multibox_documents.py --parse (D3).
-  - --bc-boundary (default ~/Desktop/BCBN/Results/bc_boundary_gbif.wkt).
-    Written by pipeline/gbif/make_gbif_boundary.py.
+  - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
+    setting BC_BOUNDARY). Written by pipeline/gbif/make_gbif_boundary.py.
 Output:
   - dataone_multibox_groups.parquet in the harvest folder: one row per
     multi-box record. Read by build_dataone_groups.py (D5),
@@ -34,8 +35,9 @@ Rules:
   4. Stops if a box belongs to a record that is not a latest multi-box
      record, or the output exists (unless --replace), or git does not
      ignore it.
-  5. HARVEST = harvest_2026_11_18 is written into the code and used by
-     the other DataONE scripts: a new harvest needs this changed.
+  5. The harvest folder, its file names and BC's outline come from
+     dataone_settings.py (any of them can be given with --set
+     NAME=VALUE); the other DataONE scripts import them from here.
 Details: below.
 
 Put each multi-box latest DataONE record (more than one geohash_9 value)
@@ -93,13 +95,18 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import shapely
 
-BACKEND = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-HARVEST = os.path.join(BACKEND, "data", "dataone", "harvest_2026_11_18")
-VERSIONS = os.path.join(HARVEST, "dataone_full_harvest_versions.parquet")
-BOXES = os.path.join(HARVEST, "originals_boxes.parquet")
-PARSE_LOG = os.path.join(HARVEST, "originals", "parse_log.csv")
-OUT = os.path.join(HARVEST, "dataone_multibox_groups.parquet")
-BC_BOUNDARY = os.path.expanduser("~/Desktop/BCBN/Results/bc_boundary_gbif.wkt")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dataone_settings as settings  # noqa: E402
+
+BACKEND = settings.BACKEND
+# The harvest folder and its files, from dataone_settings.py (HARVEST_NAME).
+# Most other DataONE scripts import these names from here.
+HARVEST = settings.HARVEST
+VERSIONS = settings.VERSIONS
+BOXES = settings.BOXES
+PARSE_LOG = os.path.join(settings.ORIGINALS, "parse_log.csv")
+OUT = settings.MULTIBOX
+BC_BOUNDARY = settings.BC_BOUNDARY_PATH
 EDGES = ["north", "south", "east", "west"]
 TEXTS = [f"{e}_text" for e in EDGES]
 INDEX_EDGES = {"north": "northBoundCoord", "south": "southBoundCoord",
@@ -319,6 +326,7 @@ def main():
     parser = argparse.ArgumentParser(description="Group the multi-box DataONE records by their boxes and BC.")
     parser.add_argument("--bc-boundary", default=BC_BOUNDARY, help="BC's outline as WKT (bc_boundary_gbif.wkt)")
     parser.add_argument("--replace", action="store_true", help="write over an existing output file")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     pd.set_option("display.width", 200)
     check_output(args.replace)

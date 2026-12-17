@@ -21,8 +21,9 @@ Rules:
      stops it; it stops before asking if the file is already there or
      git would not ignore it.
   2. Without --fetch it never uses the network.
-  3. The date 2026-11-30 is written into the code (the saved file's
-     name): a new list needs this changed.
+  3. The date of the saved list (now 2026-11-30) comes from
+     NODE_LIST_DATE in dataone_settings.py: a new list needs it
+     changed there.
 Details: below.
 
 DataONE's official list of member nodes (repositories), for checking the
@@ -73,14 +74,17 @@ sys.path.insert(0, HERE)
 from classify_multibox_records import check_ignored  # noqa: E402
 
 NODE_LIST_URL = "https://cn.dataone.org/cn/v2/node"
-HEADERS = {"User-Agent": "BCBN-Dashboard (BC Biodiversity Network, UBC; songyanf@student.ubc.ca)"}
+import dataone_settings as settings  # noqa: E402
+
+HEADERS = settings.HEADERS
 TIMEOUT = 120
-LIST_DATE = "2026-11-30"
-OUT_DIR = os.path.join(BACKEND, "data", "dataone", "node_list")
+# The day of the saved list, and its folder, from dataone_settings.py.
+LIST_DATE = settings.NODE_LIST_DATE
+OUT_DIR = settings.NODE_LIST
 SAVED = os.path.join(OUT_DIR, f"node_list_{LIST_DATE}.xml")
 REQUEST_NOTE = os.path.join(OUT_DIR, f"node_list_{LIST_DATE}_request.json")
 NAMES_CSV = os.path.join(HERE, "dataone_repository_names.csv")
-EXPORT = os.path.join(BACKEND, "data", "dataone", "export", "dataone_datasets.parquet")
+EXPORT = os.path.join(settings.EXPORT, "dataone_datasets.parquet")
 NODE_PREFIX = "urn:node:"
 GROUPS = ["bc_data", "pending"]
 
@@ -210,6 +214,7 @@ def main():
     parser = argparse.ArgumentParser(description="DataONE's member node list, and our repository names.")
     parser.add_argument("--fetch", action="store_true", help="make the one request and save the answer")
     parser.add_argument("--update-names", action="store_true", help="rewrite dataone_repository_names.csv")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     if args.fetch:
         fetch()

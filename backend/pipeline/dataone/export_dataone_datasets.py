@@ -27,14 +27,18 @@ Input:
     Written by build_filter2_union.py (D7c) and merge_results.py (L3c).
   - filter2_hand_decisions.csv and dataone_repository_names.csv next to
     this script. Hand-kept, in git.
-  - In data/dataone/harvest_2026_11_18/: the versions file (D2),
-    dataone_lunaris_match.parquet (D6), dataone_multibox_groups.parquet
-    (D4), originals_boxes.parquet and originals/ (D3).
-  - pass1/ of data/dataone/filter3_runs/
-    dataone_needs_llm_qwen3.6-35b-a3b_nofa (D8c), for the place names.
-  - data/lunaris_export/lunaris_datasets.parquet. Written by
+  - In the harvest folder (HARVEST_NAME in dataone_settings.py): the
+    versions file (D2), dataone_lunaris_match.parquet (D6),
+    dataone_multibox_groups.parquet (D4), originals_boxes.parquet and
+    originals/ (D3).
+  - pass1/ of the filter 3 Fir run (FILTER3_FIR_RUN in
+    dataone_settings.py, now dataone_needs_llm_qwen3.6-35b-a3b_nofa,
+    D8c), for the place names.
+  - The Lunaris export (LUNARIS_EXPORT in dataone_settings.py, now
+    data/lunaris_export/lunaris_datasets.parquet). Written by
     export_lunaris_datasets.py (L9).
-  - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt).
+  - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
+    setting BC_BOUNDARY).
 Output: in data/dataone/export/ (stops if a file exists, unless
   --replace).
   - dataone_datasets.parquet: one row per shown DataONE dataset. Read by
@@ -59,9 +63,7 @@ Rules:
      repository twice, a Lunaris-route record has no DOI or UUID match,
      a repository has no readable name, or the row count is not the
      number of groups.
-  8. The harvest folder harvest_2026_11_18 and the run folder
-     dataone_needs_llm_qwen3.6-35b-a3b_nofa are written into the code: a
-     new harvest needs these changed.
+  8. Every folder and file name comes from dataone_settings.py.
 Details: below.
 
 Writes the DataONE datasets table for the website, with copy groups, in
@@ -227,16 +229,19 @@ from classify_multibox_records import BOXES, HARVEST, VERSIONS  # noqa: E402
 from filter3_records import read_geo_records  # noqa: E402
 from geo_record_text import distinct_boxes, field_values, touches_bc  # noqa: E402
 
-FINAL = os.path.join(BACKEND, "data", "dataone", "filter3", "filter3_final.parquet")
-UNION = os.path.join(BACKEND, "data", "dataone", "filter2_results", "filter2_union.parquet")
-MATCH = os.path.join(HARVEST, "dataone_lunaris_match.parquet")
-MULTIBOX = os.path.join(HARVEST, "dataone_multibox_groups.parquet")
-ORIGINALS = os.path.join(HARVEST, "originals")
-FILTER3_RUN = os.path.join(BACKEND, "data", "dataone", "filter3_runs", "dataone_needs_llm_qwen3.6-35b-a3b_nofa")
-LUNARIS = os.path.join(BACKEND, "data", "lunaris_export", "lunaris_datasets.parquet")
+import dataone_settings as settings  # noqa: E402
+
+# The input and output files, from dataone_settings.py.
+FINAL = settings.FILTER3_FINAL
+UNION = settings.FILTER2_UNION
+MATCH = settings.MATCH
+MULTIBOX = settings.MULTIBOX
+ORIGINALS = settings.ORIGINALS
+FILTER3_RUN = settings.FILTER3_RUN
+LUNARIS = settings.LUNARIS_EXPORT_PATH
 NAMES_CSV = os.path.join(HERE, "dataone_repository_names.csv")
-BC_BOUNDARY = os.path.join(BACKEND, "..", "frontend", "src", "geo", "bc_boundary_gbif.wkt")
-OUT_DIR = os.path.join(BACKEND, "data", "dataone", "export")
+BC_BOUNDARY = settings.BC_BOUNDARY_PATH
+OUT_DIR = settings.EXPORT
 OUT = os.path.join(OUT_DIR, "dataone_datasets.parquet")
 OUT_COPIES = os.path.join(OUT_DIR, "dataone_lunaris_copies.parquet")
 
@@ -849,6 +854,7 @@ def main():
     parser.add_argument("--out", default=OUT)
     parser.add_argument("--copies-out", default=OUT_COPIES)
     parser.add_argument("--replace", action="store_true", help="write over existing output files")
+    settings.add_set_option(parser)
     args = parser.parse_args()
     for path in (args.out, args.copies_out):
         if os.path.exists(path) and not args.replace:

@@ -20,8 +20,8 @@ Rules:
      concerns_living_things holds anything but True or False.
   4. A run folder must hold exactly one merged CSV named as
      merge_results.py names it.
-  5. The test run folders fir_dataone_test200 (and its 35b twin) are
-     written into the code: a new test run needs this changed.
+  5. The run folders and the test run folders (now fir_dataone_test200
+     and its 35b twin) come from dataone_settings.py.
 Details: below.
 
 What the DataONE filter 2 scripts share: reading a merged trial CSV with
@@ -55,10 +55,13 @@ sys.path.insert(0, os.path.join(BACKEND, "pipeline", "lunaris", "llm"))
 from merge_results import safe_file_name  # noqa: E402
 from score_trial import decide  # noqa: E402
 
-# The DataONE filter 2 test runs: the 200 label set records, copied back from Fir.
-FILTER2_RUNS = os.path.join(BACKEND, "data", "dataone", "filter2_runs")
-TEST_RUNS = {"4b": os.path.join(FILTER2_RUNS, "fir_dataone_test200"),
-             "35b": os.path.join(FILTER2_RUNS, "fir_dataone_test200_qwen3.6-35b-a3b_nofa")}
+sys.path.insert(0, HERE)
+import dataone_settings as settings  # noqa: E402
+
+# The DataONE filter 2 run folders copied back from Fir, and the test runs
+# of the label set records, from dataone_settings.py.
+FILTER2_RUNS = settings.FILTER2_RUNS
+TEST_RUNS = settings.FILTER2_TEST_RUN_DIRS
 
 
 def rule_of(record):

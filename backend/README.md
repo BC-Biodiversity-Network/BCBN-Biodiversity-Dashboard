@@ -82,8 +82,10 @@ is never written to disk or kept between requests.
 ### The pipeline, in short
 
 Each line says what the folder builds and roughly how often it is run.
-**A full guide to the monthly update will be in `docs/monthly-update.md`
-(coming).** Until then, [pipeline/gbif/README.md](pipeline/gbif/README.md)
+**The step-by-step guide to the monthly update is
+[docs/monthly-update.md](../docs/monthly-update.md)** (Part 1, the server
+steps, is written; Part 2, the dataset links, is coming).
+[pipeline/gbif/README.md](pipeline/gbif/README.md)
 and [pipeline/bcsee/README.md](pipeline/bcsee/README.md) describe each of
 its steps, and [pipeline/lunaris/README.md](pipeline/lunaris/README.md) and
 [pipeline/dataone/README.md](pipeline/dataone/README.md) the dataset steps.

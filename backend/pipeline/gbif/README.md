@@ -504,7 +504,10 @@ keeps them, so a rebuilt clean product would hold somewhat more records.
 `pipeline/monthly_gbif_bcsee.py` runs GBIF steps 1 to 7 and the BCSEE steps
 8 to 10 ([../bcsee/README.md](../bcsee/README.md)) on mank03, one after
 another, checks their results, and writes a report to read the next
-morning. It only calls the step scripts in this guide, with the same
+morning. The step-by-step instructions for the person who runs it, from
+logging in to copying the results, are in
+[docs/monthly-update.md](../../../docs/monthly-update.md). It only calls the
+step scripts in this guide, with the same
 Python, so each step does exactly what is written above. Run it from
 `backend/` in the conda env `bcbn`. Step 1 can wait hours for GBIF, so
 start it in a way that keeps running after you log out (for example with

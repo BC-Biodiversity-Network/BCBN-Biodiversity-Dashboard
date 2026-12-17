@@ -294,5 +294,6 @@ decided yet. When to run each step: the opening lines of the
 [gbif](backend/pipeline/gbif/README.md) and [bcsee](backend/pipeline/bcsee/README.md)
 guides, section 0 of the [lunaris](backend/pipeline/lunaris/README.md#0-two-kinds-of-update)
 and [dataone](backend/pipeline/dataone/README.md#0-two-kinds-of-update) guides,
-and each script's "When to run" line. A full step-by-step guide to the monthly
-update is coming.
+and each script's "When to run" line. The step-by-step guide to the monthly
+update is [docs/monthly-update.md](docs/monthly-update.md) (Part 1, the server
+steps, is written; Part 2, the dataset links, is coming).

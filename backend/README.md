@@ -89,6 +89,8 @@ steps; Part 2, the dataset links on the laptop; Part 3, the deploy).
 and [pipeline/bcsee/README.md](pipeline/bcsee/README.md) describe each of
 its steps, and [pipeline/lunaris/README.md](pipeline/lunaris/README.md) and
 [pipeline/dataone/README.md](pipeline/dataone/README.md) the dataset steps.
+A new harvest of the datasets (not monthly) has its own step-by-step guide,
+[datasets-refresh/README.md](../datasets-refresh/README.md).
 
 | In `pipeline/` | What it builds | How often |
 |---|---|---|

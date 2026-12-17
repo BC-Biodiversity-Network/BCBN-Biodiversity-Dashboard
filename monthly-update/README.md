@@ -1,6 +1,8 @@
 # The monthly update
 
 The website's data is updated once a month, in three parts, in this order.
+A new harvest of the datasets is not monthly: see
+[datasets-refresh/](../datasets-refresh/README.md).
 Who this guide is for, how to read its commands, and what "TO CONFIRM:"
 means, is at the [top of Part 1](1-lab-server-gbif-bcsee.md).
 

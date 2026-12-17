@@ -126,6 +126,14 @@ EXIT_STOPPED = EXIT_COL_RELEASE
 # The line at the top of a report that ended well. The next run looks for
 # it to pick the previous run.
 ENDED_WELL_LINE = "**Result:** ended well."
+# Under every line that goes on with a run (this script's and Part 2's).
+RESUME_NOTE = ("You do not need to start over: this runs the step that stopped again, and every step "
+               "after it.")
+# The last lines of a run that ended well, and the end of the report's
+# "Site files".
+NEXT_AFTER_PART_1 = ("Next: copy the site files to your laptop (Part 1, 3.8), then Part 2. Don't deploy yet: "
+                     "the dataset links still point to last month's species keys, and the API would refuse "
+                     "to start until Part 2 rebuilds them.")
 
 # Thresholds of the checks and comparisons.
 RECORDS_FALL_SHARE = 0.01          # download: records fell by more than 1%
@@ -794,6 +802,7 @@ class Run(object):
                     f"conda activate bcbn. Check progress with: tail -f {log}")
         return (["To go on, paste this line on mank03 (it keeps running after you log out):"]
                 + ([""] if markdown else []) + fence + [indent + line] + fence
+                + ([""] if markdown else []) + [RESUME_NOTE]
                 + ([""] if markdown else []) + [sentence]
                 + ([""] if markdown else [])
                 + ["To watch it in the open instead (it stops if you log out):"]
@@ -2071,7 +2080,9 @@ def section_site_files(run, lines):
     lines.append("- The four CSV files are committed from the Mac after the install (Part 2).")
     lines.append("- The website's other data files (" + ", ".join(SITE_FILES_FROM_ELSEWHERE)
                  + ") come from other steps and are not in this folder.")
-    lines.append("- Then deploy with deploy/deploy.sh --with-data (deploy/README.md).")
+    lines.append("- Deploy with deploy/deploy.sh --with-data (deploy/README.md) only after Part 2.")
+    lines.append("")
+    lines.append(f"**{NEXT_AFTER_PART_1}**")
     lines.append("")
 
 
@@ -2480,6 +2491,7 @@ def run_steps(run, first):
     write_report(run)
     run.say("")
     run.say(f"Ended well. Report: {run.dir / 'report.md'}")
+    run.say(NEXT_AFTER_PART_1)
     return EXIT_ENDED_WELL
 
 

@@ -327,18 +327,51 @@ def test_the_download_key_and_doi_are_in_the_report(world):
 # --- Resuming -----------------------------------------------------------------
 
 
-def test_resume_after_a_failed_step(world, monkeypatch):
+def test_resume_after_a_failed_step(world, monkeypatch, capsys):
     monkeypatch.setenv("FAKE_FAIL", "build_api_datasets")
     assert run("--site-files", world.site) == ml.EXIT_FAILED
     run_dir = world.run_dir()
     report = world.report()
     assert "failed at step 5" in report
-    assert f"--run-dir {ml.shell_path(run_dir)} --from-step 5" in report
+    resume = f"--run-dir {ml.shell_path(run_dir)} --from-step 5"
+    assert resume in report
+    # Under the resume line, on the screen and in the report: no need to start over.
+    assert f"{resume}\n```\n\n{ml.RESUME_NOTE}\n" in report
+    out = capsys.readouterr().out
+    assert f"{resume}\n{ml.RESUME_NOTE}\n" in out
     monkeypatch.delenv("FAKE_FAIL")
     world.calls.unlink()
     assert run("--run-dir", run_dir) == ml.EXIT_ENDED_WELL
     assert [c["step"] for c in world.calls_made()] == ["build_api_datasets"]
     assert ml.ENDED_WELL_LINE in world.report()
+    # The resumed run ends as a run that ended well the first time.
+    out = capsys.readouterr().out
+    end = out[out.index("Ended well. Report:"):].splitlines()
+    assert end[1:] == ["Read the report's \"To review\", then install the new files with:",
+                       "  " + ml.Run(run_dir, {}).install_line()]
+
+
+def test_a_run_resumed_after_its_install_says_review_then_install(world, capsys):
+    """An installed run that goes on from step 7 again: install.json is
+    from the earlier install, so the end says To review, then --install
+    (not "Installed")."""
+    assert run("--site-files", world.site) == ml.EXIT_ENDED_WELL
+    run_dir = world.run_dir()
+    assert run("--run-dir", run_dir, "--install") == ml.EXIT_ENDED_WELL
+    capsys.readouterr()
+    assert run("--run-dir", run_dir, "--from-step", 7) == ml.EXIT_ENDED_WELL
+    out = capsys.readouterr().out
+    end = out[out.index("Ended well. Report:"):]
+    assert "Installed." not in end
+    assert "Read the report's \"To review\", then install the new files with:" in end
+    assert ml.Run(run_dir, {}).install_line() in end
+    report = world.report()
+    assert "Installed on" not in report
+    assert "were installed once already" in report
+    # Run again with nothing to do: the same last lines.
+    assert run("--run-dir", run_dir) == ml.EXIT_ENDED_WELL
+    out = capsys.readouterr().out
+    assert "nothing to do" in out and ml.Run(run_dir, {}).install_line() in out
 
 
 def test_from_step_runs_again_from_that_step(world):
@@ -402,6 +435,104 @@ def test_a_name_that_no_longer_links_is_listed(world):
     with open(run_dir / "to_review" / "species_gone.csv", newline="") as handle:
         assert [r["specieskey"] for r in csv.DictReader(handle)] == ["DDDD"]
     assert "1 lost" in world.report()
+
+
+def test_lost_links_whose_name_now_links_nothing_have_their_own_list(world):
+    write_parquet(LINKS_WITH_DDDD, world.api / "dataset_species_links.parquet")
+    world.make_month(card_sql=CARD_WITHOUT_DDDD)
+    world.make_build(links_sql=LINKS_DDDD_UNMATCHED)
+    assert run("--site-files", world.site) == ml.EXIT_ENDED_WELL
+    run_dir = world.run_dir()
+    with open(run_dir / "to_review" / "links_lost_no_key_now.csv", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert list(rows[0]) == ["catalogue", "title", "name_as_written", "old_specieskey", "old_species_name", "why",
+                             "datasets_lost_for_this_name", "dataset_id"]
+    assert [(r["name_as_written"], r["old_specieskey"], r["old_species_name"], r["why"],
+             r["datasets_lost_for_this_name"]) for r in rows] == [
+        ("Carex test", "DDDD", "Carex test", "the key has no card this month", "1")]
+    assert rows[0]["title"]
+    report = world.report()
+    assert "Lost links whose name now links to no species: **1**, in to_review/links_lost_no_key_now.csv" in report
+    assert "| Carex test | 1 | DDDD | Carex test | the key has no card this month |" in report
+
+
+def test_an_older_run_folder_without_the_no_key_list_says_to_run_step_7_again(world):
+    assert run("--site-files", world.site) == ml.EXIT_ENDED_WELL
+    run_dir = world.run_dir()
+    compare = json.loads((run_dir / "compare.json").read_text())
+    del compare["counts"]["links_lost_no_key_now"]
+    (run_dir / "compare.json").write_text(json.dumps(compare))
+    ml.write_report(ml.Run(run_dir, json.loads((run_dir / "run_info.json").read_text())))
+    assert ("Lost links whose name now links to no species: not made (this run's step 7 ran before this "
+            "list existed)") in world.report()
+    assert f"--run-dir {ml.shell_path(run_dir)} --from-step 7" in world.report()
+
+
+def test_a_relinked_name_is_not_in_the_no_key_list():
+    lost = [["d1", "T1", "lunaris", "Anas americana", "OLD1", "Anas americana", "the key has no card this month",
+             "scientific", "NEW1", "Mareca americana"],
+            ["d2", "T2", "lunaris", "Raja rhina", "OLD2", "Raja rhina", "the key has no card this month",
+             "unmatched", "", ""],
+            ["d3", "T3", "dataone", "cutthroat trout", "OLD3", "Oncorhynchus clarkii",
+             "the name no longer matches it", "unmatched", "", ""],
+            ["d4", "T4", "lunaris", "cutthroat trout", "OLD3", "Oncorhynchus clarkii",
+             "the name no longer matches it", "unmatched", "", ""]]
+    rows = ml.links_with_no_key_now(lost)
+    # Only the names with no key now, the name that loses the most datasets first.
+    assert [(r[2], r[6], r[7]) for r in rows] == [("cutthroat trout", 2, "d3"), ("cutthroat trout", 2, "d4"),
+                                                  ("Raja rhina", 1, "d2")]
+
+
+def test_the_no_key_table_shows_at_most_20_rows(tmp_path):
+    run_dir = tmp_path / "run"
+    (run_dir / "to_review").mkdir(parents=True)
+    rows = [["lunaris", f"Title {i}", f"name {i:02d}", f"K{i}", f"Old {i}", "the key has no card this month", 1,
+             f"d{i}"] for i in range(26)]
+    ml.write_csv(run_dir / "to_review" / "links_lost_no_key_now.csv",
+                 ml.COMPARE_COLUMNS["links_lost_no_key_now"], rows)
+    table = ml.no_key_table(ml.Run(run_dir, {}))
+    assert "The first 20 of 26:" in "\n".join(table)
+    assert sum(1 for line in table if line.startswith("  | name ")) == 20
+
+
+def test_epithet_stems():
+    assert ml.epithet_stem("catesbeianus") == ml.epithet_stem("catesbeiana")
+    assert ml.epithet_stem("niger") == ml.epithet_stem("nigra") == ml.epithet_stem("nigrum")
+    assert ml.epithet_stem("canadensis") == ml.epithet_stem("canadense")
+    assert ml.epithet_stem("smithii") == ml.epithet_stem("smithi")
+    assert ml.epithet_stem("migratorius") != ml.epithet_stem("scouleriana")
+    assert ml.genus_and_epithet("Bombus (Pyrobombus) vosnesenskii") == ("Bombus", "vosnesenskii")
+
+
+def hand_gone_suggestions(world, row):
+    write_manual(world.manual, [ROBIN_ROW, dict(ROBIN_ROW, **row)])
+    world.make_month(card_sql=CARD_WITHOUT_DDDD)
+    assert run("--site-files", world.site) == ml.EXIT_FAILED
+    with open(world.run_dir() / "to_review" / "hand_rows_key_gone.csv", newline="") as handle:
+        return {r["name_as_written"]: r["cards_that_may_replace_it"] for r in csv.DictReader(handle)}
+
+
+def test_a_gone_hand_key_suggests_cards_with_the_same_epithet(world):
+    """The bullfrog case: Lithobates catesbeianus (VJF78) is now Aquarana
+    catesbeiana. Here: a key no card has, and Salix scouleriana."""
+    rows = hand_gone_suggestions(world, {"name_as_written": "lithobates scoulerianus", "specieskey": "VJF78",
+                                         "species_name": "Lithobates scoulerianus"})
+    assert rows == {"lithobates scoulerianus": "BBBB Salix scouleriana (name differs, check by hand)"}
+    assert "name differs, check by hand" in world.report()
+
+
+def test_another_genus_is_suggested_only_in_the_old_keys_family(world):
+    """DDDD was Carex test (Cyperaceae) last month: Salix scouleriana
+    (Salicaceae) is not suggested for it, but another ending in Salix is."""
+    rows = hand_gone_suggestions(world, {"name_as_written": "carex", "specieskey": "DDDD",
+                                         "species_name": "Carex scoulerianus"})
+    assert rows == {"carex": ""}
+
+
+def test_the_same_genus_with_another_ending_is_suggested(world):
+    rows = hand_gone_suggestions(world, {"name_as_written": "carex", "specieskey": "DDDD",
+                                         "species_name": "Salix scoulerianus"})
+    assert rows == {"carex": "BBBB Salix scouleriana (name differs, check by hand)"}
 
 
 def test_a_confirmed_hand_row_whose_key_is_gone_stops_step_2(world):

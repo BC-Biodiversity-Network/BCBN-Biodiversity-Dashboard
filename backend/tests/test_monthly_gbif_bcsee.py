@@ -874,6 +874,19 @@ def test_failed_run_gives_a_line_ready_to_paste(setup, monkeypatch, capsys):
     assert line in end and plain in end and "conda activate bcbn" in end
     info = json.loads((run_dir / "run_info.json").read_text())
     assert info["stop"]["resume"] == line
+    # Under the line to paste: no need to start over.
+    assert f"  {line}\n{mg.RESUME_NOTE}\n" in end
+    assert f"{line}\n```\n\n{mg.RESUME_NOTE}\n" in top
+
+
+def test_a_run_that_ended_well_says_copy_then_part_2_not_deploy(setup, capsys):
+    assert mg.main(setup.zip_args()) == mg.EXIT_ENDED_WELL
+    out = capsys.readouterr().out
+    end = out[out.index("Ended well. Report:"):]
+    assert mg.NEXT_AFTER_PART_1 in end
+    assert "Don't deploy yet" in mg.NEXT_AFTER_PART_1
+    site = report_text(setup.run_dir()).split("## Site files")[1]
+    assert mg.NEXT_AFTER_PART_1 in site
 
 
 def test_resume_line_uses_the_usual_log_folder_when_output_is_not_a_file(setup, monkeypatch):
@@ -899,6 +912,8 @@ def test_col_stop_gives_a_line_with_the_new_release(setup, monkeypatch, capsys):
     assert "use the line at the top of this report: it gives --accept-col-release 999999" in report
     out = capsys.readouterr().out
     assert line in out[out.index("STOPPED:"):]
+    assert f"  {line}\n{mg.RESUME_NOTE}\n" in out
+    assert mg.RESUME_NOTE in report.split("## The Catalogue of Life release changed")[0]
 
 
 def test_current_log_dir_finds_the_log_file(tmp_path):

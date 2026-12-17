@@ -131,6 +131,7 @@ EXIT_NOT_STARTED = 2
 
 ENDED_WELL_LINE = "**Result:** ended well."
 LOG_TAIL_LINES = 30
+NO_KEY_TABLE_ROWS = 20
 WARNING_LINES_PER_STEP = 15
 WARNING_PATTERN = re.compile(r"WARNING|NOTE|Traceback|\bERROR\b|Error\b|\bFAIL\b|refused|STOPPED")
 
@@ -173,6 +174,7 @@ class StepFailed(Exception):
 
 
 shown = part1.shown
+RESUME_NOTE = part1.RESUME_NOTE
 shell_path = part1.shell_path
 read_json, write_json, write_csv, read_csv = part1.read_json, part1.write_json, part1.write_csv, part1.read_csv
 sha256, now_text, duration_text, size_text = part1.sha256, part1.now_text, part1.duration_text, part1.size_text
@@ -564,6 +566,31 @@ def check_site_files(run, log):
 # ---------------------------------------------------------------------------
 # Step 2: the hand-checked list, then L11a
 
+NAME_DIFFERS = "name differs, check by hand"
+MAX_NAME_DIFFERS = 10
+# Latin endings that change with the genus's gender (-us/-a/-um, -is/-e,
+# -er/-ra/-rum) or a patronym's spelling (-ii/-i). epithet_stem takes the
+# first that fits off, so catesbeianus and catesbeiana give one stem.
+EPITHET_ENDINGS = [("rum", "r"), ("ra", "r"), ("er", "r"), ("ii", ""), ("us", ""), ("um", ""), ("is", ""),
+                   ("a", ""), ("e", ""), ("i", "")]
+
+
+def genus_and_epithet(name):
+    """("Bombus", "vosnesenskii") from "Bombus (Pyrobombus) vosnesenskii";
+    ("", "") when the name has no second word."""
+    words = [w for w in (name or "").split() if not w.startswith("(")]
+    return (words[0], words[1]) if len(words) >= 2 else ("", "")
+
+
+def epithet_stem(word):
+    """The species epithet without its Latin ending, in lower case."""
+    word = word.lower().strip()
+    for ending, keep in EPITHET_ENDINGS:
+        if word.endswith(ending) and len(word) - len(ending) >= 3:
+            return word[:-len(ending)] + keep
+    return word
+
+
 
 def check_hand_list(run, log):
     """Copy the hand-checked list into RUN/inputs and check its rows
@@ -581,6 +608,40 @@ def check_hand_list(run, log):
     for key, name in cards.items():
         by_name.setdefault(name, []).append(key)
 
+    # Cards by the stem of their species epithet, for keys that are gone:
+    # a species moved to another genus often keeps its epithet, with the
+    # Latin ending of the new genus's gender.
+    families = {key: family for key, family in query(f"SELECT specieskey, family FROM {card}")}
+    by_stem = {}
+    for key, name in cards.items():
+        epithet = genus_and_epithet(name)[1]
+        if epithet:
+            by_stem.setdefault(epithet_stem(epithet), []).append(key)
+    old_families = {}
+    old_card = API_DIR / "species_card_gbif.parquet"
+    if old_card.exists():
+        old_families = {key: family for key, family in
+                        query(f"SELECT specieskey, family FROM {parquet(old_card)}")}
+
+    def name_differs(old_key, old_names):
+        """Cards whose species epithet is the old one's, with another genus
+        or another Latin ending (never one of old_names). Another genus only
+        within the old key's family, when last month's cards give it."""
+        found = set()
+        lowered = {n.lower() for n in old_names}
+        family = old_families.get(old_key)
+        for old in old_names:
+            genus, epithet = genus_and_epithet(old)
+            if not epithet:
+                continue
+            for k in by_stem.get(epithet_stem(epithet), []):
+                if cards[k].lower() in lowered:
+                    continue
+                same_genus = genus_and_epithet(cards[k])[0].lower() == genus.lower()
+                if same_genus or not family or families.get(k) == family:
+                    found.add(k)
+        return found
+
     gone, new_rows = [], []
     for row in rows:
         name = (row.get("name_as_written") or "").strip()
@@ -595,8 +656,13 @@ def check_hand_list(run, log):
             continue
         if key not in cards:
             maybe = sorted(set(merged.get(key, []) + by_name.get(species, [])))
+            similar = sorted(name_differs(key, [species or name]) - set(maybe),
+                             key=lambda k: (cards[k], k))
+            more = len(similar) - MAX_NAME_DIFFERS
             gone.append([name, status, key, species, "the key has no card this month",
-                         "; ".join(f"{k} {cards[k]}" for k in maybe)])
+                         "; ".join([f"{k} {cards[k]}" for k in maybe]
+                                   + [f"{k} {cards[k]} ({NAME_DIFFERS})" for k in similar[:MAX_NAME_DIFFERS]]
+                                   + ([f"and {more} more with this epithet"] if more > 0 else []))])
         elif species and cards[key] != species:
             gone.append([name, status, key, species, f"the card's name is now {cards[key]}",
                          ""])
@@ -862,6 +928,7 @@ def compare_with_current(run, log):
             f"WHERE coalesce(n.linked, 0) = 0 ORDER BY w.datasets DESC, w.name_as_written")
         lost = result["lists"]["links_lost"]
         result["links_lost_relinked"] = sum(1 for r in lost if r[8] and r[8] != r[4])
+        result["lists"]["links_lost_no_key_now"] = links_with_no_key_now(lost)
         log(f"Links: {result['links_before']:,} -> {result['links_now']:,}; lost {len(lost):,} "
             f"({result['links_lost_relinked']:,} of them now link the name to another key); gained "
             f"{len(result['lists']['links_gained']):,}")
@@ -880,11 +947,24 @@ def compare_with_current(run, log):
                             f"gained {counts.get('links_gained', 'n/a')}"]}
 
 
+def links_with_no_key_now(lost):
+    """The lost links whose name now links to no species (an empty
+    specieskey_now), the names that lose the most datasets first."""
+    no_key = [r for r in lost if not r[8]]
+    datasets = {}
+    for r in no_key:
+        datasets.setdefault(r[3], set()).add(r[0])
+    rows = [[r[2], r[1], r[3], r[4], r[5] or "", r[6], len(datasets[r[3]]), r[0]] for r in no_key]
+    return sorted(rows, key=lambda r: (-r[6], r[2], r[0], r[1], r[7]))
+
+
 COMPARE_COLUMNS = {
     "species_gone": ["specieskey", "col_name", "records_before", "cards_now_with_this_name_or_merged_key"],
     "species_new": ["specieskey", "col_name", "records_now"],
     "links_lost": ["dataset_id", "title", "catalogue", "name_as_written", "old_specieskey", "old_species_name",
                    "why", "match_status_now", "specieskey_now", "species_name_now"],
+    "links_lost_no_key_now": ["catalogue", "title", "name_as_written", "old_specieskey", "old_species_name", "why",
+                              "datasets_lost_for_this_name", "dataset_id"],
     "links_gained": ["dataset_id", "title", "catalogue", "name_as_written", "specieskey", "species_name",
                      "match_status", "old_specieskey"],
     "names_unmatched_now": ["name_as_written", "old_specieskey", "old_species_name", "datasets_before",
@@ -1061,7 +1141,9 @@ REVIEW_LISTS = [
                "is not the card's)",
                "Check each row and change its specieskey and species_name in "
                "pipeline/lunaris/dataset_species_names_manual.csv (in git). The last column gives the cards "
-               "of this month with the same name, or that took the old key in a merge. A confirmed row "
+               "of this month with the same name, or that took the old key in a merge, then those with the "
+               "same species epithet under another genus or Latin ending (in the old key's family when "
+               "last month's cards give it), marked \"name differs, check by hand\". A confirmed row "
                "stops step 2 until it is fixed.",
                ["name_as_written", "status", "old_specieskey", "species_name", "problem",
                 "cards_that_may_replace_it"], None, lambda run: hand_rows(run, "key_problems")),
@@ -1083,7 +1165,13 @@ COMPARE_LISTS = [
     ("links_lost", "Dataset links lost (the old key has no card, or the name no longer matches it)",
      "When specieskey_now is another key, the name still links, to the new key: usually nothing to do. "
      "When it is the same key, the new links point to a key with no card (the API will not start). "
-     "Otherwise check the name."),
+     "Otherwise check the name: those with an empty specieskey_now are the next list."),
+    ("links_lost_no_key_now", "Lost links whose name now links to no species",
+     "These datasets lose the species: the name links to no card this month. Check each name, the ones "
+     "that lose the most datasets first. When you find the species's card this month (a new genus or "
+     "spelling), the name can go into the hand-checked list "
+     "(pipeline/lunaris/dataset_species_names_manual.csv) with that key, and the links come back on the "
+     "next run of step 2."),
     ("links_gained", "Dataset links gained", "Glance at them; usually nothing to do."),
     ("species_gone", "Species that no longer have a card", "The same list as Part 1's species_gone.csv; "
      "here for the links."),
@@ -1150,7 +1238,7 @@ def section_summary(run, lines):
     if status == "failed":
         lines.append("Find the cause under \"What failed\" first, and fix it. Then go on with:")
         lines.append("")
-        lines += ["```", run.resume_line(STEP_BY_NAME[stop["step"]]), "```", ""]
+        lines += ["```", run.resume_line(STEP_BY_NAME[stop["step"]]), "```", "", RESUME_NOTE, ""]
     site = info.get("site") or {}
     lines.append(f"- Started: {info.get('started')}")
     lines.append(f"- Ended: {info.get('ended') or 'not yet'}")
@@ -1297,18 +1385,43 @@ def section_review(run, lines, review):
     for name, title, action in COMPARE_LISTS:
         if compare is None:
             lines.append(f"- {title}: not checked yet (step 7).")
+        elif name == "links_lost_no_key_now" and name not in compare.get("counts", {}) \
+                and "links_lost" in compare.get("counts", {}):
+            lines.append(f"- {title}: not made (this run's step 7 ran before this list existed); run step 7 "
+                         f"again to get it: {run.resume_line(STEP_BY_NAME['compare'])}")
         elif name not in compare.get("counts", {}):
             lines.append(f"- {title}: not compared (the current file is missing).")
         elif compare["counts"][name] == 0:
             lines.append(f"- {title}: none.")
         else:
             lines.append(f"- {title}: **{compare['counts'][name]:,}**, in to_review/{name}.csv. {action}")
+            if name == "links_lost_no_key_now":
+                lines += no_key_table(run)
     samples = [p for p in (run.path("lunaris", "report", "sample30.csv"), run.path("dataone", "report",
                                                                                    "sample30.csv")) if p.exists()]
     if samples:
         lines.append("- A sample of 30 linked names per catalogue, for a glance: "
                      + " and ".join(str(p.relative_to(run.dir)) for p in samples) + ".")
     lines.append("")
+
+
+def no_key_table(run, limit=NO_KEY_TABLE_ROWS):
+    """The first rows of to_review/links_lost_no_key_now.csv as a table,
+    to read without opening the CSV."""
+    path = run.path("to_review", "links_lost_no_key_now.csv")
+    if not path.exists():
+        return []
+    rows = read_csv(path)
+    out = ["", f"  The first {min(limit, len(rows))} of {len(rows)}:" if len(rows) > limit
+           else f"  All {len(rows)}:", "",
+           "  | Name as written | Datasets losing it | Old key | Old species name | Why | Catalogue | Dataset |",
+           "  |---|---|---|---|---|---|---|"]
+    for r in rows[:limit]:
+        out.append("  | " + " | ".join(md_cell(r.get(c, "")) for c in (
+            "name_as_written", "datasets_lost_for_this_name", "old_specieskey", "old_species_name", "why",
+            "catalogue", "title")) + " |")
+    out.append("")
+    return out
 
 
 def section_problems(run, lines):
@@ -1330,12 +1443,39 @@ def section_problems(run, lines):
     lines.append("")
 
 
+def installed_here(run):
+    """True when the install is this run's last step that ran: install.json
+    says it ended, and 08_install.done is still there (a run that goes on
+    from an earlier step deletes it)."""
+    path = run.path("install.json")
+    return (path.exists() and bool(read_json(path).get("ended"))
+            and run.done_path(INSTALL).exists())
+
+
+def print_next(run):
+    """The last lines of a run that ended well: what to do next."""
+    run.say(f"Ended well. Report: {run.dir / 'report.md'}")
+    if installed_here(run):
+        install = read_json(run.path("install.json"))
+        run.say("")
+        run.say("Installed. What to do next:")
+        for line in next_lines():
+            run.say("  " + line)
+        run.say("")
+        run.say("To undo the install, from the repository's top folder:")
+        for line in install["undo"]:
+            run.say("  " + line)
+    else:
+        run.say("Read the report's \"To review\", then install the new files with:")
+        run.say("  " + run.install_line())
+
+
 def section_next(run, lines):
     lines.append("## Next steps")
     lines.append("")
     install = read_json(run.path("install.json")) if run.path("install.json").exists() else None
     status = run.info.get("status")
-    if install and install.get("ended"):
+    if installed_here(run):
         lines.append(f"Installed on {install['ended']}:")
         lines.append("")
         lines.append(f"- {install['api_dir']} was moved to {install['backup']}.")
@@ -1350,7 +1490,7 @@ def section_next(run, lines):
                      "the backup folder):")
         lines.append("")
         lines += ["```"] + install.get("undo", []) + ["```", ""]
-    elif install and install.get("moved"):
+    elif install and install.get("moved") and not install.get("ended"):
         lines.append(f"**The install stopped halfway.** The old files are in {install['backup']}; see "
                      f"install.json. Put them back with the undo lines in the backup folder's UNDO.txt, "
                      f"or ask for help.")
@@ -1364,6 +1504,11 @@ def section_next(run, lines):
         lines.append("Then the install prints what to do next: a look at the site on this laptop, the commit "
                      "of the four overview map files, and the deploy (Part 3).")
         lines.append("")
+        if install and install.get("ended"):
+            lines.append(f"Note: this run's files were installed once already, on {install['ended']} (backup "
+                         f"{install['backup']}); steps were run again after that, so step 7 compared with "
+                         f"those installed files.")
+            lines.append("")
         check = read_json(run.path("hand_list_check.json")) if run.path("hand_list_check.json").exists() else {}
         if check.get("with_name_check") and check.get("after_name_check_sha256") != sha256(MANUAL_LIST):
             lines.append("The name check (L11b) wrote its results into the run's copy of the hand-checked "
@@ -1579,21 +1724,9 @@ def run_steps(run, first):
         run.say(f"Report: {run.dir / 'report.md'}")
         run.say("To go on once the cause is fixed:")
         run.say("  " + run.resume_line(failed))
+        run.say(RESUME_NOTE)
         return EXIT_FAILED
-    run.say(f"Ended well. Report: {run.dir / 'report.md'}")
-    install = read_json(run.path("install.json")) if run.path("install.json").exists() else None
-    if install and install.get("ended"):
-        run.say("")
-        run.say("Installed. What to do next:")
-        for line in next_lines():
-            run.say("  " + line)
-        run.say("")
-        run.say("To undo the install, from the repository's top folder:")
-        for line in install["undo"]:
-            run.say("  " + line)
-    else:
-        run.say("Read the report's \"To review\", then install the new files with:")
-        run.say("  " + run.install_line())
+    print_next(run)
     return EXIT_ENDED_WELL
 
 
@@ -1602,8 +1735,9 @@ def main(argv=None):
     run = existing_run(args) if args.run_dir else new_run(args)
     first = start_step(run, args)
     if first is None:
-        run.say(f"Every step of {run.dir} has ended well already; nothing to do. To install, give "
-                f"--install; to run steps again, give --from-step.")
+        run.say(f"Every step of {run.dir} has ended well already; nothing to do. To run steps again, "
+                f"give --from-step.")
+        print_next(run)
         return EXIT_ENDED_WELL
     missing = [s for s in STEPS if s.number < first and not run.done_path(s).exists()]
     if missing:

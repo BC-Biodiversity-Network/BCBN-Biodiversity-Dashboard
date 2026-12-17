@@ -62,7 +62,9 @@ Evidence, checked 2026-10-15: BCSEE's export page,
 https://a100.gov.bc.ca/pub/eswp/jsp/export.jsp, links "Summary Export All"
 and says "Note: The data contained in the Results Export in BCSEE are
 provided under the Open Government License – BC"; the file's own Metadata
-sheet says "Open Government License– BC" ("Generated May 5 2026"). The BC
+sheet said "Open Government License– BC" ("Generated May 5 2026"). The
+copy of 29 October 2026 has no Metadata sheet, so the file itself no longer
+carries the licence line; the export page's note above still does. The BC
 Data Catalogue record "BC Species and Ecosystems Explorer" is marked
 "Access Only", which appears to be about the BCSEE application rather than
 the exported data. As the licence asks, the site shows its attribution
@@ -126,7 +128,7 @@ flowchart TD
 
 | Step | Script | What it does | Reads | Writes | Read next by |
 |---|---|---|---|---|---|
-| 8 | `pull_bcsee.py` | Downloads the province's full BCSEE list ("Summary Export All") and saves it as one clean table of every species and community with its status. | `SummaryExportAll.xlsx` from the province's website, or, without `--refresh`, the copy already in `bcsee_raw/` | `bcsee_raw/SummaryExportAll.xlsx`, `bcsee_status.parquet` | Steps 9 and 10; `../gbif/check_sensitive_records.py` |
+| 8 | `pull_bcsee.py` | Downloads the province's full BCSEE list ("Summary Export All") and saves it as one clean table of every species and community with its status. | `SummaryExportAll.xlsx` from the province's website, or, without `--refresh`, the copy already in `bcsee_raw/` | `bcsee_raw/SummaryExportAll.xlsx`, `bcsee_raw/SummaryExportAll.download.json`, `bcsee_status.parquet` | Steps 9 and 10; `../gbif/check_sensitive_records.py` |
 | 9 | `match_bcsee_gbif.py` | Asks GBIF's name matching service which GBIF species each BCSEE name is, and saves a lookup from BCSEE code (`element_code`) to GBIF species key. | `bcsee_status.parquet`; GBIF's saved answers (not with `--refresh`); GBIF's website | `bcsee_gbif_match.parquet`, `bcsee_raw/gbif_match_answers_v2.jsonl` | Step 10 (both) |
 | 10 | `build_bcsee_status_display.py` | Gathers the BC statuses of each GBIF species into one row, for the species pages. | `bcsee_gbif_match.parquet`, `bcsee_status.parquet`, the saved GBIF answers of steps 9 and 10; `species_key_merge.csv` (`--key-merge`, from GBIF step 5); `species_card_gbif.parquet` (`--species-card`, from GBIF step 6, only to check the override keys); `bcsee_gbif_overrides.csv` and `bcsee_extra_keys.csv` (next to the script); GBIF's website, only for names not saved yet | `bcsee_status_by_gbif_species.parquet`, `bcsee_status_by_gbif_species.csv`, `bcsee_raw/gbif_key_answers.jsonl` | The website (the parquet); `../gbif/check_sensitive_records.py` and `../lunaris/match_dataset_species.py`; people (the CSV) |
 
@@ -142,9 +144,20 @@ flowchart TD
 the whole BCSEE list at a fixed web address. It has the same 93 columns as
 an export made by hand from the BCSEE website, and on 2026-09-26 the names
 and statuses matched a hand export for every species. The copy is not
-live: the province remakes it from time to time and writes the date inside
-the file, which is kept as `source_generated`. The script warns, without
-stopping, if that date is more than 180 days old. The Excel file stores a
+live: the province remakes it from time to time. Up to September 2026 the
+file had a data sheet, "summaryExport", and a "Metadata" sheet with a
+"Generated <date>" line; the copy of 29 October 2026 has one sheet,
+"summaryExport (22)", with the same 93 columns and no Metadata sheet. So the
+script finds the data sheet by its headings (it stops, listing every sheet,
+if no sheet or more than one sheet has every needed heading), and takes the
+date, kept as `source_generated`, from the Generated line when there is one
+and otherwise from the website's Last-Modified header, with a WARNING.
+`source_generated_from` says which ("Metadata sheet" or "website
+Last-Modified"; empty when neither is known). The header is saved with each
+download in `bcsee_raw/SummaryExportAll.download.json`, so a run that reuses
+the copy on disk still has it. The script stops if any column a later step
+or the site reads (`REQUIRED` in the script) is missing or empty in every
+row. It warns, without stopping, if the date is more than 180 days old. The Excel file stores a
 month-only date ("Apr 2019" on the website) as the first of the month, so
 a day of 01 may mean only the month was recorded.
 

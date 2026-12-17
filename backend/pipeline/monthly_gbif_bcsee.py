@@ -1574,7 +1574,9 @@ KEY_NUMBER_PATTERNS = {
                        (r"species_hex\.parquet:\s+([\d,]+) rows", "map rows {0}"),
                        (r"species with an image:\s+([\d,]+)", "with an image {0}")],
     "hex_tables": [(r"front end total: ([\d,]+) bytes", "CSV files {0} bytes")],
-    "bcsee_pull": [(r"wrote \S*bcsee_status\.parquet \(([\d,]+) rows", "BCSEE entries {0}")],
+    "bcsee_pull": [(r"wrote \S*bcsee_status\.parquet \(([\d,]+) rows", "BCSEE entries {0}"),
+                   (r"BCSEE export date \(source_generated\): (\S+), from: (.+)$",
+                    "export date {0} (from {1})")],
     "bcsee_match": [(r"([\d,]+) BCSEE entries sent to GBIF", "sent {0}"),
                     (r"([\d,]+) BCSEE entries can be joined", "joined {0}")],
     "bcsee_status": [(r"([\d,]+) GBIF species in BCSEE", "species with BCSEE entries {0}")],
@@ -1588,6 +1590,15 @@ SERVICE_PATTERNS = [
 ]
 
 
+def bcsee_export_date(run):
+    """Return (date, where it came from) as step 10 (pull_bcsee.py) printed
+    them in its latest attempt, or None if it has not printed them (not run
+    yet, failed before, or an older pull_bcsee.py)."""
+    match = re.search(KEY_NUMBER_PATTERNS["bcsee_pull"][1][0],
+                      run.log_text(STEP_BY_NAME["bcsee_pull"]), re.M)
+    return (match.group(1), match.group(2).strip()) if match else None
+
+
 def key_numbers(run, step):
     state = run.info.get("steps", {}).get(step.name, {})
     if state.get("key_numbers"):
@@ -1597,7 +1608,7 @@ def key_numbers(run, step):
     text = run.log_text(step)
     found = []
     for pattern, template in KEY_NUMBER_PATTERNS.get(step.name, []):
-        match = re.search(pattern, text)
+        match = re.search(pattern, text, re.M)
         if match:
             found.append(template.format(*match.groups()))
     return "; ".join(found)
@@ -1689,6 +1700,19 @@ def section_summary(run, lines):
                      f"{info.get('col_release_source')}")
     else:
         lines.append("- Catalogue of Life release: not known yet")
+    export = bcsee_export_date(run)
+    if export:
+        date, source = export
+        line = f"- BCSEE export date (source_generated): {date}, from the {source}"
+        if source == "website Last-Modified":
+            line = (f"- BCSEE export date (source_generated): {date}, from the website's "
+                    f"Last-Modified header, because the province's file has no Metadata sheet "
+                    f"with a Generated date (see \"Problems met\")")
+        elif date == "unknown":
+            line = ("- BCSEE export date (source_generated): **unknown**: neither the file's "
+                    "Metadata sheet nor the website's Last-Modified header gave one (see "
+                    "\"Problems met\")")
+        lines.append(line)
     lines.append(f"- Run folder: {run.dir}")
     if info.get("login_source"):
         lines.append(f"- GBIF login: user {info.get('login_user')}, from {info['login_source']}")

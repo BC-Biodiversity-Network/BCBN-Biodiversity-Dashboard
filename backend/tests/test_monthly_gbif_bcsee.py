@@ -175,7 +175,15 @@ def pull_bcsee():
     data = arg("--data-dir")
     write(os.path.join(data, "bcsee_raw", "SummaryExportAll.xlsx"), "fake")
     write(os.path.join(data, "bcsee_status.parquet"), "fake")
+    if os.environ.get("FAKE_BCSEE_LAST_MODIFIED"):
+        print("  WARNING: SummaryExportAll.xlsx: it has no Metadata sheet, so the date the "
+              "province made it (source_generated) is taken from the website's Last-Modified "
+              "header: 2026-10-29 (Thu, 29 Oct 2026 17:02:02 GMT).")
     print("  wrote " + data + "/bcsee_status.parquet (4 rows, 0.1 MB)")
+    if os.environ.get("FAKE_BCSEE_LAST_MODIFIED"):
+        print("  BCSEE export date (source_generated): 2026-10-29, from: website Last-Modified")
+    else:
+        print("  BCSEE export date (source_generated): 2026-05-05, from: Metadata sheet")
 
 
 def match_bcsee_gbif():
@@ -270,7 +278,7 @@ class Setup(object):
         monkeypatch.setenv("FAKE_NEW_KEY", SUBMITTED_KEY)
         for name in ("GBIF_USER", "GBIF_PWD", "GBIF_EMAIL", "FAKE_FAIL",
                      "FAKE_MANUAL_REFUSED", "FAKE_OVERRIDE_GONE", "FAKE_LOOKUP_RELEASE",
-                     "FAKE_OCC_ROWS", "FAKE_MANUAL_SKIPPED"):
+                     "FAKE_OCC_ROWS", "FAKE_MANUAL_SKIPPED", "FAKE_BCSEE_LAST_MODIFIED"):
             monkeypatch.delenv(name, raising=False)
         self.make_previous_flat()
         self.make_fixtures()
@@ -551,6 +559,44 @@ def test_resume_without_from_step_goes_on_from_first_missing_step(setup, monkeyp
     setup.calls_path.unlink()
     assert mg.main(["--run-dir", str(setup.run_dir())]) == 0
     assert [c["step"] for c in setup.calls()] == ORDER_WITH_ZIP[6:]
+
+
+def test_bcsee_date_from_last_modified_after_resume_at_step_10(setup, monkeypatch):
+    """Like the run of 2026-12-17: step 10 fails (the province's file lost
+    its Metadata sheet), the code is fixed, and the run goes on from step
+    10. The report gives the BCSEE date and where it came from, and lists
+    the WARNING under "Problems met"; the failed attempt's traceback is
+    not listed any more."""
+    monkeypatch.setenv("FAKE_FAIL", "pull_bcsee")
+    assert mg.main(setup.zip_args()) == mg.EXIT_STEP_FAILED
+    run_dir = setup.run_dir()
+    report = report_text(run_dir)
+    assert "**Result:** failed at step 10 (bcsee_pull)" in report
+    assert "BCSEE export date" not in report
+    assert f"--run-dir {run_dir} --from-step 10" in report
+
+    monkeypatch.delenv("FAKE_FAIL")
+    monkeypatch.setenv("FAKE_BCSEE_LAST_MODIFIED", "1")
+    setup.calls_path.unlink()
+    assert mg.main(["--run-dir", str(run_dir), "--from-step", "10"]) == 0
+    assert [c["step"] for c in setup.calls()] == ORDER_WITH_ZIP[6:]
+    report = report_text(run_dir)
+    assert report.splitlines()[2] == mg.ENDED_WELL_LINE
+    assert ("- BCSEE export date (source_generated): 2026-10-29, from the website's "
+            "Last-Modified header, because the province's file has no Metadata sheet") in report
+    assert "BCSEE entries 4; export date 2026-10-29 (from website Last-Modified)" in report
+    problems = report.split("## Problems met")[1].split("## Site files")[0]
+    assert "- Step 10 bcsee_pull (1 line(s)):" in problems
+    assert "WARNING: SummaryExportAll.xlsx: it has no Metadata sheet" in problems
+    assert "fake failure" not in problems
+
+
+def test_bcsee_date_from_metadata_sheet_in_report(setup):
+    assert mg.main(setup.zip_args()) == 0
+    report = report_text(setup.run_dir())
+    assert "- BCSEE export date (source_generated): 2026-05-05, from the Metadata sheet" in report
+    problems = report.split("## Problems met")[1].split("## Site files")[0]
+    assert "bcsee_pull" not in problems
 
 
 def test_from_step_needs_the_earlier_done_files(setup, monkeypatch):

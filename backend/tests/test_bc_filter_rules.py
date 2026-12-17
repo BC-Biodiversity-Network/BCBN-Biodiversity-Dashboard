@@ -3,7 +3,7 @@
 Tests: backend/pipeline/lunaris/bc_filter_rules.py,
   backend/pipeline/lunaris/build_bc_filter_rules.py
 Test data: a made-up BC (a triangle) and records in this file; one test uses
-  the real BC outline when it is on this machine.
+  BC's real outline, frontend/src/geo/bc_boundary_gbif.wkt.
 Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
   only this file:
   .venv/bin/python -m pytest backend/tests/test_bc_filter_rules.py
@@ -19,7 +19,8 @@ count as biodiversity data from the LLM run's output.
 
 Most tests use a made-up BC: a triangle whose bounding rectangle is about
 twice its area, as with the real BC, so no boundary file is needed. One test
-uses the real outline when it is on disk and is skipped otherwise."""
+uses the real outline (frontend/src/geo/bc_boundary_gbif.wkt, in git) and
+fails if it is missing."""
 
 import os
 import sys
@@ -46,7 +47,9 @@ from bc_filter_rules import (  # noqa: E402
     repair_box,
 )
 
-REAL_BOUNDARY = Path("/Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt")
+# BC's outline, kept in git with the front end; worked out from this file's
+# place, so the test runs the same on any computer.
+REAL_BOUNDARY = BACKEND.parent / "frontend" / "src" / "geo" / "bc_boundary_gbif.wkt"
 
 # The made-up BC: a triangle from (-139, 60) to (-114, 60) down to (-126.5, 48).
 TOY_BC = BcShape(Polygon([(-139, 60), (-114, 60), (-126.5, 48)]))
@@ -386,11 +389,11 @@ def test_nothing_to_go_on_needs_the_llm():
         "needs_llm", "none", "nothing that decides")
 
 
-# --- The real outline, when it is on disk ----------------------------------
+# --- The real outline (in git) ---------------------------------------------
 
-@pytest.mark.skipif(not REAL_BOUNDARY.exists(), reason="bc_boundary_gbif.wkt is not on this machine")
 def test_with_the_real_bc_outline():
     """The commonest boxes in the harvest land where the investigation put them."""
+    assert REAL_BOUNDARY.exists(), f"BC's outline is missing: {REAL_BOUNDARY}"
     real = rules_module.load_bc_shape(REAL_BOUNDARY)
     assert classify_box(box(-139.5, 48.0, -113.5, 60.0), real)[0] == "bc_wide"        # BC's bounding box
     assert classify_box(box(-139.061618, 48.3089, -114.054462, 60.000141), real)[0] == "bc_wide"

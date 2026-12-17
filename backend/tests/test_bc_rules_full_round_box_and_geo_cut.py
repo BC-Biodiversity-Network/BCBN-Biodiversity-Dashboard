@@ -2,8 +2,8 @@
   longer crashes, and a prompt Ollama cut counts as an error.
 Tests: backend/pipeline/lunaris/bc_filter_rules.py,
   backend/pipeline/lunaris/llm/geo_filter_run.py
-Test data: made in this file, with fake Ollama replies; the real BC outline and
-  saved rule results when they are on this machine.
+Test data: made in this file, with fake Ollama replies; BC's real outline
+  (frontend/src/geo/); saved rule results when they are on this machine.
 Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
   only this file:
   .venv/bin/python -m pytest backend/tests/test_bc_rules_full_round*
@@ -45,17 +45,16 @@ import ollama_client  # noqa: E402
 import run_batch  # noqa: E402
 from run_files import error_kind  # noqa: E402
 
-BOUNDARY = Path.home() / "Desktop" / "BCBN" / "Results" / "bc_boundary_gbif.wkt"
+# BC's outline, kept in git with the front end.
+BOUNDARY = BACKEND.parent / "frontend" / "src" / "geo" / "bc_boundary_gbif.wkt"
 HARVEST = BACKEND / "exploration" / "lunaris" / "harvest_2026_10_20" / "lunaris_full_harvest.parquet"
 SAVED_RULES = [BACKEND / "data" / "lunaris_bc_filter" / "rules_2026_10_v2.csv",
                BACKEND / "data" / "lunaris_llm_runs" / "filter2_35b_compare" / "rules_newly_kept_35b.csv"]
 
-needs_boundary = pytest.mark.skipif(not BOUNDARY.exists(), reason="bc_boundary_gbif.wkt is not on this machine")
-
-
 @pytest.fixture(scope="module")
 def rules():
     """The BC filter's rules with BC's real outline."""
+    assert BOUNDARY.exists(), f"BC's outline is missing: {BOUNDARY}"
     return rules_module.load_rules(str(BOUNDARY))
 
 
@@ -79,7 +78,6 @@ def test_other_west_greater_than_east_boxes_are_repaired_as_before():
     assert rules_module.repair_box(180.0, 50.0, 180.0, 60.0) == []
 
 
-@needs_boundary
 @pytest.mark.parametrize("s,n,kind,bc_class", [
     (-90.0, 90.0, "huge", "needs_llm"),    # worldwide
     (90.0, -90.0, "huge", "needs_llm"),    # worldwide, south and north swapped
@@ -96,7 +94,6 @@ def test_the_nine_dataone_boxes_no_longer_crash(rules, s, n, kind, bc_class):
     assert rules_module.classify_record({"id": "x", "boxes": [b], "points": None}, rules)["bc_class"] == bc_class
 
 
-@needs_boundary
 def test_a_box_whose_projected_area_is_zero_counts_as_no_area(rules, monkeypatch):
     # A stand-in repair that returns a rectangle with no width: measure_box
     # must say "no area" (None) instead of dividing by zero.
@@ -104,7 +101,6 @@ def test_a_box_whose_projected_area_is_zero_counts_as_no_area(rules, monkeypatch
     assert rules_module.measure_box(box(10.0, 10.0, 0.0, 5.0), rules.shape) is None
 
 
-@needs_boundary
 @pytest.mark.parametrize("saved", SAVED_RULES, ids=lambda p: p.name)
 def test_the_saved_lunaris_rule_results_rebuild_unchanged(rules, saved):
     if not saved.exists() or not HARVEST.exists():

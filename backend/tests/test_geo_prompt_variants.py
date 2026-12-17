@@ -2,8 +2,8 @@
   DataONE variant differs only as decided.
 Tests: backend/pipeline/lunaris/llm/geo_prompt_variants.py, geo_record_text.py,
   geo_filter_run.py, geo_pass2_trial.py
-Test data: made-up records; the BC outline (skipped without it); saved Fir run
-  folders when they are on this machine.
+Test data: made-up records; BC's real outline (frontend/src/geo/); saved Fir
+  run folders when they are on this machine.
 Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
   only this file:
   .venv/bin/python -m pytest backend/tests/test_geo_prompt_variants.py
@@ -43,7 +43,8 @@ import geo_record_text as gt  # noqa: E402
 from bc_filter_rules import load_bc_shape  # noqa: E402
 from prompt_v6 import prompt_sha1  # noqa: E402
 
-BOUNDARY = Path.home() / "Desktop" / "BCBN" / "Results" / "bc_boundary_gbif.wkt"
+# BC's outline, kept in git with the front end.
+BOUNDARY = BACKEND.parent / "frontend" / "src" / "geo" / "bc_boundary_gbif.wkt"
 RUNS = BACKEND / "data" / "lunaris_bc_filter" / "fir_runs"
 # Saved Lunaris runs and the input folders they were made from.
 SAVED = [(BACKEND / "data" / "lunaris_bc_filter" / "fir_inputs" / "label150",
@@ -54,12 +55,10 @@ SAVED = [(BACKEND / "data" / "lunaris_bc_filter" / "fir_inputs" / "label150",
 LUNARIS_PASS1_SHA1 = "aeb422116caceae01bf4aa2632a07f40c6fdd666"
 LUNARIS_PASS2_SHA1 = "25baa4472cdd216f8ac641112c6aa620201c16fb"
 
-pytestmark = pytest.mark.skipif(not BOUNDARY.exists(), reason="bc_boundary_gbif.wkt is not on this machine")
-
-
 @pytest.fixture(scope="module")
 def shape():
     """BC's real outline."""
+    assert BOUNDARY.exists(), f"BC's outline is missing: {BOUNDARY}"
     return load_bc_shape(str(BOUNDARY))
 
 

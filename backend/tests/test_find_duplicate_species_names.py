@@ -165,7 +165,7 @@ def test_row_order(output):
     ]
 
 
-def test_step_4_can_read_the_output(tmp_path, monkeypatch):
+def test_step_4b_can_read_the_output(tmp_path, monkeypatch):
     """lookup_duplicate_species_keys.read_input (step 4b) reads the file
     without stopping, with record_count as a number."""
     occurrence = tmp_path / "bc_occurrence.parquet"
@@ -195,7 +195,7 @@ def test_checks_catch_bad_files():
     assert failed(fdn.COLUMNS, good + good[:1], 5) == ["one row per (species, specieskey)"]
     assert failed(fdn.COLUMNS, good, 4) == ["record counts add up to these names' records"]
     without_phylum = [c for c in fdn.COLUMNS if c != "phylum"]
-    assert failed(without_phylum, good, 3) == ["all columns there, step 4's included"]
+    assert failed(without_phylum, good, 3) == ["all columns there, step 4b's included"]
 
 
 def test_real_file_kept_when_a_check_fails(tmp_path, monkeypatch):

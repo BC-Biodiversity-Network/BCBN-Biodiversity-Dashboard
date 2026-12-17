@@ -226,7 +226,7 @@ def check_output(header, rows, expected_total):
     detail) for each."""
     results = []
     missing = [c for c in COLUMNS if c not in header]
-    results.append(("all columns there, step 4's included",
+    results.append(("all columns there, step 4b's included",
                     "PASS" if not missing and header == COLUMNS else "FAIL",
                     f"missing {missing}" if missing else
                     ("in order" if header == COLUMNS else f"order is {header}")))

@@ -1,7 +1,7 @@
 """What it checks: DataONE filter 3's rules step sends each record to its
   Lunaris class, to the rules or to the language model, as agreed.
 Tests: backend/pipeline/dataone/build_filter3_rules.py
-Test data: made-up records in this file; the BC outline (skipped without it);
+Test data: made-up records in this file; BC's real outline (frontend/src/geo/);
   the real output when it is on this machine.
 Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
   only this file:
@@ -35,8 +35,7 @@ OUTPUT = Path(f3.OUT)
 @pytest.fixture(scope="module")
 def rules():
     """The Lunaris BC filter rules with BC's real outline."""
-    if not BOUNDARY.exists():
-        pytest.skip("bc_boundary_gbif.wkt is not on this machine")
+    assert BOUNDARY.exists(), f"BC's outline is missing: {BOUNDARY}"
     return load_rules(str(BOUNDARY))
 
 

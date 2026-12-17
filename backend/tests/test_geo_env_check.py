@@ -22,7 +22,8 @@ sys.path.insert(0, str(BACKEND / "pipeline" / "lunaris"))
 sys.path.insert(0, str(BACKEND / "pipeline" / "lunaris" / "llm"))
 import geo_env_check as env  # noqa: E402
 
-BC_BOUNDARY = Path("/Users/lucia/Desktop/BCBN/Results/bc_boundary_gbif.wkt")
+# BC's outline, kept in git with the front end.
+BC_BOUNDARY = BACKEND.parent / "frontend" / "src" / "geo" / "bc_boundary_gbif.wkt"
 
 
 def test_loaded_libraries_reads_the_map(tmp_path):
@@ -51,8 +52,7 @@ def test_proj_data_is_the_share_folder_next_to_the_library(tmp_path):
 
 def test_the_check_passes_here():
     """On this machine every package is there and the projection and box shares are the Mac's."""
-    if not BC_BOUNDARY.exists():
-        return
+    assert BC_BOUNDARY.exists(), f"BC's outline is missing: {BC_BOUNDARY}"
     assert env.check(str(BC_BOUNDARY)) == []
 
 

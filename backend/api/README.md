@@ -283,23 +283,24 @@ overview's own cost); a hexagon's list for a rank 13 to 46 ms.
 
 ### The Lunaris datasets API
 
-The Datasets tab (not built yet) lists Lunaris datasets: users find one and
+The Datasets tab lists Lunaris and DataONE datasets: users find one and
 follow its link to download it from the original site. We do not host the
 data.
 
 **`backend/pipeline/lunaris/export_lunaris_datasets.py` ->
-`backend/data/api/lunaris_datasets.parquet`.** One row per copy group of
+`backend/data/lunaris_export/lunaris_datasets.parquet`.** One row per copy group of
 the filter 3 union table (`backend/data/lunaris_bc_filter/filter3_final_union/filter3_merged.csv`)
-whose best front end group is `bc_data` or `pending` (3,610 rows: 2,337 and
-1,273). It also reads the 2026-10-20 harvest (parsed and raw XML), the pass 1
+whose best front end group is `bc_data` or `pending` (3,578 rows: 2,308 and
+1,270). It also reads the 2026-10-20 harvest (parsed and raw XML), the pass 1
 place lookups of both Fir runs, both filter 2 runs and BC's outline
 (`bc_boundary_gbif.wkt`, the one step 1 used). Run from `backend/`:
 
 ```
-python pipeline/lunaris/export_lunaris_datasets.py --bc-boundary <path to bc_boundary_gbif.wkt>
+python pipeline/lunaris/export_lunaris_datasets.py
 ```
 
 It stops if the file already exists (`--replace` writes over it).
+`--bc-boundary` defaults to `frontend/src/geo/bc_boundary_gbif.wkt`.
 
 - **Which copy is shown:** the copies in the group's best front end group,
   then the latest DataCite Issued date, then the latest OAI datestamp, then

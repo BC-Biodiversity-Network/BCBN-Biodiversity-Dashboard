@@ -17,8 +17,9 @@ website locally](../README.md#running-the-website-locally)" near the top.
 
 `npm run build` writes a production bundle to `frontend/dist/`, and
 `npm run preview` serves that build. The built site calls the API at `/api` on
-its own address; where the API will run in production is not decided yet, so
-that one setting is in `frontend/src/api.js` (`VITE_API_BASE` when building).
+its own address, as on the live site (see "[Deploying to the live
+site](../README.md#deploying-to-the-live-site)" in the main README); the one
+setting to change that is in `frontend/src/api.js` (`VITE_API_BASE` when building).
 
 ### The home page and the site's addresses
 
@@ -519,7 +520,7 @@ was open; right after drawing, Forward can redo the box, as for any Back.
 **Download CSV.** Four lists have a "Download CSV" button (the area panel's,
 described above, as well as these three)
 (`frontend/src/CsvDownload.jsx`) for the CSV downloads of the API (see "[The
-CSV downloads](../backend/api/README.md#the-csv-downloads)" above): the Datasets page, under the result count, for the
+CSV downloads](../backend/api/README.md#the-csv-downloads)"): the Datasets page, under the result count, for the
 current search, filters and order; a rank card, above its species list, for
 that list with its name filter, BC status filter, order and the year range;
 and a hexagon's panel, above its species list, on the overview and on a
@@ -737,7 +738,7 @@ shows, top to bottom:
   included) in italics, with its authorship exactly as in the Catalogue of
   Life file and a "?" that explains it, using the card's own authorship and
   name, with a sentence on what parentheses mean only when the authorship has
-  them (cards with no authorship, 454 of 38,992, show no "?"); under it,
+  them (cards with no authorship, 454 of 38,991, show no "?"); under it,
   for a key merged in under another name, "Previously known as:" with that
   name and authorship (placeholder wording, to be decided); the
   classification from kingdom to genus, each name a link to its rank's page

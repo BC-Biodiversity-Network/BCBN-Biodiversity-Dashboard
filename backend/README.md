@@ -1,9 +1,10 @@
 # The back end (the data service and the scripts behind it)
 
 This is the guide to the back end: the part of the project that holds and
-serves the data the website shows. Keep it as the one guide to `backend/`;
-the only folders inside with guides of their own are `pipeline/gbif/`,
-`pipeline/bcsee/` and `pipeline/dataone/`.
+serves the data the website shows. Keep it as the starting point for
+`backend/`; the folders inside with guides of their own are `api/`,
+`pipeline/gbif/`, `pipeline/bcsee/`, `pipeline/lunaris/`,
+`pipeline/lunaris/llm/fir/`, `pipeline/dataone/` and `exploration/`.
 **Start here:** to find the code behind something on the site, see
 section 6. To run the back end on your own computer, see section 3. To
 change a setting, see section 4.
@@ -68,10 +69,10 @@ is never written to disk or kept between requests.
 | Folder or file | What is in it |
 |---|---|
 | `api/` | The API. Every file starts with the same 4-line summary: **What it does**, **Where you see it** (the page and the API request), **Used by** (which files use it) and **Details** (read on below it). Read those lines first. It also holds two hand-kept lists (section 5). |
-| `shared/` | Code used by both the API and the pipeline. Today one file, `image_credit.py`: the one rule for when a species picture can be shown with its credit. |
+| `shared/` | Code used by both the API and the pipeline. Today one file, `image_credit.py`: the one rule for when a species picture can be shown with its credit, in Python for the API and as SQL for `pipeline/gbif/build_species_image.py`. |
 | `pipeline/` | The scripts that build the data files (below). |
 | `tests/` | Automatic checks of the code (section 7). |
-| `tools/` | Two small helper scripts: `read_parquet.py` writes a data file out as CSV to look at, and `list_gbif_columns.py` lists the columns of GBIF's data. |
+| `tools/` | Two small helper scripts: `read_parquet.py` writes a data file out as CSV to look at, and `list_gbif_columns.py` lists the columns of GBIF's data (from the schema of GBIF's cloud snapshot on S3, the old way). |
 | `exploration/` | One-off checks, trials and surveys that led to decisions (filter tuning, data checks, the image rule and so on). Not part of building the data; kept as a record. |
 | `data/` | The data files, on your own computer only. **Not in git**: they are large (several GB in all) and are rebuilt by the pipeline. The API reads only `data/api/` (section 5). Note that `.gitignore` leaves out *every* folder named `data/`, so a file that must be in git can never live in one; that is why the two hand-kept lists sit in `api/`. |
 | `pytest.ini` | The settings for the tests: where they are and how they find the code. |
@@ -84,22 +85,39 @@ Each line says what the folder builds and roughly how often it is run.
 **A full guide to the monthly update will be in `docs/monthly-update.md`
 (coming).** Until then, [pipeline/gbif/README.md](pipeline/gbif/README.md)
 and [pipeline/bcsee/README.md](pipeline/bcsee/README.md) describe each of
-its steps, and the main [README.md](../README.md) the other folders.
+its steps, and [pipeline/lunaris/README.md](pipeline/lunaris/README.md) and
+[pipeline/dataone/README.md](pipeline/dataone/README.md) the dataset steps.
 
 | In `pipeline/` | What it builds | How often |
 |---|---|---|
 | `gbif/` | Asks GBIF for every BC record, cleans them, and builds the species map table, the species cards, the GBIF citation and the overview hexagon files. Runs on the server. Its own guide: [pipeline/gbif/README.md](pipeline/gbif/README.md). | Every month, with each new GBIF download. |
 | `bcsee/` | BC's conservation statuses and English names, from the province's BC Species and Ecosystems Explorer (BCSEE), matched to GBIF's species. Its own guide: [pipeline/bcsee/README.md](pipeline/bcsee/README.md). | Every month, as part of the monthly update, after the GBIF steps (its match to GBIF's species and the species merge depend on that month's GBIF update). |
 | `reserves/` | The First Nations reserve outlines and which hexagons touch them, from a Natural Resources Canada file downloaded by hand. | Rarely: when that file is updated. |
-| `lunaris/` | The Lunaris datasets: the harvest, the filters that keep BC biodiversity datasets, their links to species, and the November 2026 check of the original catalogues. | By hand; how often is not decided yet (ask Evan). Current harvest: 2026-10-20. |
-| `dataone/` | The same for DataONE's datasets. It has its own guide, [pipeline/dataone/README.md](pipeline/dataone/README.md). | By hand; how often is not decided yet (ask Evan). Current harvest: 2026-11-18. |
-| `build_api_datasets.py` | Joins the Lunaris and DataONE results into the three dataset files the API reads. | After either of the two above changes. |
+| `lunaris/` | The Lunaris datasets: the harvest, the filters that keep BC biodiversity datasets, their links to species, and the November 2026 check of the original catalogues. Its own guide: [pipeline/lunaris/README.md](pipeline/lunaris/README.md). The harvest and run folders are set in `lunaris/lunaris_settings.py` (or with `--set NAME=VALUE` for one run). | The species links (L11): every month, after each GBIF update. The full harvest: by hand, how often not decided yet (ask Evan). Current harvest: 2026-10-20. |
+| `dataone/` | The same for DataONE's datasets. It has its own guide, [pipeline/dataone/README.md](pipeline/dataone/README.md). The harvest and run folders are set in `dataone/dataone_settings.py` (or with `--set NAME=VALUE` for one run). | The species links (D10): every month, after each GBIF update. The full harvest: by hand, how often not decided yet (ask Evan). Current harvest: 2026-11-18. |
+| `build_api_datasets.py` | Joins the Lunaris and DataONE results into the three dataset files the API reads. It writes them to `data/api_build/`; they are then copied by hand to `data/api/`. | Every month, as the last step, after the two link steps (and after a new harvest). |
 
 The exploration folder (`exploration/`) is not run as part of any update,
 and no update step reads from it. The files the steps used from it (filter
 2's `decide()` in `score_trial.py`, `score_table.py`, the scope rules, the
 reviewed test set, and GBIF step 4b) were moved next to the steps on
 2026-12-16, and the Lunaris harvest to `data/lunaris/`.
+
+Good to know when running the pipeline:
+
+- **Run the scripts from inside `backend/`**, for example
+  `python pipeline/gbif/build_dwca_tables.py`. Several scripts take default
+  paths, such as `data/...`, relative to the folder you run from, so running from
+  anywhere else reads or writes the wrong place. (The Python moved under
+  `backend/` on 2026-09-16.)
+- A script that needs another folder's code adds that folder to its import
+  path itself. For example, `gbif/request_gbif_download.py` imports its
+  Catalogue of Life checklist key from `bcsee/match_bcsee_gbif.py`, so both
+  use the same checklist.
+- `gbif/make_gbif_boundary.py` pushes BC's outline out 2 km and simplifies
+  it, so it still covers all of BC: about 1.2% extra area along the edges,
+  which step 2's filter on the exact boundary takes away again. It writes
+  the points counter-clockwise.
 
 ## 3. Running the API on your own computer
 
@@ -252,8 +270,11 @@ or from inside `backend/`: `../.venv/bin/python -m pytest -q`.
 - They need `requirements-dev.txt` installed (section 3).
 - There are about 1,770 tests, and they take about 2 to 3 minutes. At the
   end, pytest says how many passed.
+- Besides the API and `shared/`, they check many pipeline steps, for
+  example `build_bcsee_status_display.py` and `build_species_image.py`.
 - Some tests run pieces of the website's own code to check both sides
-  agree (area checks, GBIF links). They need **Node** (which runs the
+  agree (area checks, GBIF links), through `tests/frontend_node.py`, which
+  also makes Vite's `?raw` imports work. They need **Node** (which runs the
   website's code outside a browser) and the website's packages
   (`npm ci` in `frontend/`), and are skipped without them.
 - `tests/test_overview_matches_files.py` compares the API with the real

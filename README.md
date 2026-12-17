@@ -1,15 +1,45 @@
-# BCBN Biodiversity Dashboard - BC occurrence data
+# BCBN Biodiversity Dashboard
 
-Data pipeline behind the BC Biodiversity Network (BCBN) dashboard. It takes
-[GBIF](https://www.gbif.org/) occurrence records and produces a clean,
-British-Columbia-only dataset for the dashboard to read.
+## What this is
 
-The source is the GBIF cloud snapshot on AWS S3 (`gbif-open-data-us-east-1`),
-which GBIF republishes monthly. Everything is queried with DuckDB reading
-parquet directly - no database server, no full-archive download.
+The code behind the BC Biodiversity Network (BCBN) dashboard,
+<https://dashboard.bcbiodiversitynetwork.ca>: a map of where species have been
+recorded in British Columbia, a card for each species, and a page of research
+datasets. Records: a GBIF Darwin Core Archive download for BC. Statuses: BC's
+Species and Ecosystems Explorer (BCSEE). Datasets: the Lunaris and DataONE
+catalogues. Reserve outlines: Natural Resources Canada. Indigenous territories:
+Native Land Digital's API, asked on each request and never stored. The API is
+FastAPI with DuckDB; the website is a React front end built with Vite.
 
-For the website itself (the front end), see [frontend/README.md](frontend/README.md).
-For the data service and the scripts behind it (the back end), see [backend/README.md](backend/README.md).
+## Where to read next
+
+Start with the two guides at the top of the table.
+
+| Guide | What it is for |
+| --- | --- |
+| [backend/README.md](backend/README.md) | Start here for the back end: the API, the pipeline folders, settings, the data files the API reads, and the tests. |
+| [frontend/README.md](frontend/README.md) | Start here for the website: its folders, everyday commands, changing words on the site, and finding the file for a feature. |
+| [backend/api/README.md](backend/api/README.md) | Detailed notes on the API: each endpoint, its rules and its measurements. |
+| [frontend/NOTES.md](frontend/NOTES.md) | Detailed notes on each feature of the website. |
+| [frontend/src/geo/README.md](frontend/src/geo/README.md) | BC's outline file, `bc_boundary_gbif.wkt`: what uses it, where it comes from, and what to do if it changes. |
+| [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md) | The GBIF steps, 1 to 7 of the monthly update, run on the server mank03. |
+| [backend/pipeline/bcsee/README.md](backend/pipeline/bcsee/README.md) | The BC status steps, 8 to 10 of the monthly update, run after the GBIF steps. |
+| [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md) | The Lunaris dataset steps, L1 to L11, and the history of earlier approaches. |
+| [backend/pipeline/lunaris/llm/fir/README.md](backend/pipeline/lunaris/llm/fir/README.md) | How to run the Lunaris LLM steps on the Alliance cluster Fir. |
+| [backend/pipeline/lunaris/llm/scope_criteria.md](backend/pipeline/lunaris/llm/scope_criteria.md) | The rules for what counts as biodiversity data, which `decide()` in `score_trial.py` applies. |
+| [backend/pipeline/dataone/README.md](backend/pipeline/dataone/README.md) | The DataONE dataset steps, D1 to D10. |
+| [backend/exploration/README.md](backend/exploration/README.md) | What each exploration script was for. No update step runs or reads them. |
+| [backend/exploration/llm/test_set_to_label_guide.md](backend/exploration/llm/test_set_to_label_guide.md) | How the labelling sheet of the first LLM test set was filled in. Kept as a record. |
+| [deploy/README.md](deploy/README.md) | Putting `main` on the live site with `deploy.sh`, setting up a new computer, and rolling back. |
+
+## Folders at a glance
+
+| Folder | What is in it | Guide |
+| --- | --- | --- |
+| `frontend/` | The website. | [frontend/README.md](frontend/README.md) |
+| `backend/` | The API, the pipeline that builds its data files, the tests, and the exploration scripts. | [backend/README.md](backend/README.md) |
+| `deploy/` | `deploy.sh`, which puts the site live, and its tests. | [deploy/README.md](deploy/README.md) |
+| `tools/` | `make_bc_hexagons_svg.mjs`, which draws the home page's picture of BC in hexagons (`frontend/src/bc-hexagons.svg`). | [frontend/NOTES.md](frontend/NOTES.md#the-home-page-and-the-sites-addresses) |
 
 ## Running the website locally
 
@@ -116,8 +146,8 @@ npm run dev
 ```
 
 Then open `http://localhost:5173`, which shows the home page; the map is
-`http://localhost:5173/?view=map` (see "The home page and the site's
-addresses" below). `npm ci` installs exactly the versions in
+`http://localhost:5173/?view=map` (see "[The home page and the site's
+addresses](frontend/NOTES.md#the-home-page-and-the-sites-addresses)" in `frontend/NOTES.md`). `npm ci` installs exactly the versions in
 `package-lock.json`; it is only needed the first time and after the lock file
 changes. The overview map works without the API, but species search, the
 species cards and the year filter need it, and say so if they cannot reach it.
@@ -199,7 +229,7 @@ Digital's API key on the server. It is kept in a file only root can read,
 `/etc/bcbn/native-land.env`, which the `bcbn-api` service reads when it
 starts (systemd reads the file as root, before the API starts). It is never
 in git, never in the website and never sent by `deploy.sh`. Do this once,
-on the VM (nothing here has been run on it yet):
+on the VM:
 
 ```
 ssh ubuntu@199.241.167.109
@@ -233,72 +263,6 @@ change the key later, repeat step 2 and the restart. Never `cat` the file
 or put the key in a command line, where it would stay in the shell's
 history.
 
-## The three-layer pipeline
-
-This old way of building the data (from GBIF's cloud snapshot, no longer used) is now in [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md), section 6.
-
-## Building from a GBIF Darwin Core Archive download
-
-How the GBIF steps build the data from a GBIF download is now in [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md).
-
-## BCSEE statuses on the species cards
-
-How the BCSEE statuses on the species cards are built is now in [backend/pipeline/bcsee/README.md](backend/pipeline/bcsee/README.md).
-
-## Validation
-
-The checks of the old snapshot-based data are now in [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md), section 6 ("Validation of the old way").
-
-## Layout
-
-The Python moved under `backend/` in September 2026. **Run the pipeline
-scripts from inside `backend/`, not from the repo root.** Several of them take
-default paths like `data/...` that are relative to the working directory, so
-running them from anywhere else quietly writes to the wrong place.
-
-| Folder | Contents |
-| --- | --- |
-| `backend/pipeline/` | The production pipeline, one folder per data source (below). These are what runs to produce the dashboard's data. Run them from `backend/`, e.g. `python pipeline/gbif/build_dwca_tables.py`. A script that needs another folder's code adds that folder to its import path itself. |
-| `backend/pipeline/gbif/` | GBIF occurrence data. `request_gbif_download.py` requests a GBIF Darwin Core Archive download inside `bc_boundary_gbif.wkt` and downloads the zip. `build_dwca_tables.py` builds the occurrence, media, dataset and species image tables from that download, using the filter in `build_bc_clean.py` (see [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md)); the species image is picked by `build_species_image.py`, which it calls and which can also run on its own from those tables. `make_species_key_merge.py` decides which duplicate species keys to merge, `build_species_tables.py` builds `species_hex` and the species cards with that merge applied, and `build_hex_aggregates.py` builds the map's hexagon tables from `species_hex`. `build_species_summary.py` (Layer 3) builds the species summary from `bc_occurrence.parquet`. `build_bc_clean.py` (Layer 2) still holds the filter and the boundary code that `build_dwca_tables.py` and `make_gbif_boundary.py` import. `make_gbif_boundary.py` writes BC's boundary as `bc_boundary_gbif.wkt`, a small polygon (266 points) to paste into a GBIF download filter: it takes the same ABMS boundary as `build_bc_clean.py`, pushes it out 2 km and simplifies it, so it still covers all of BC (about 1.2% extra area along the edges, which `build_bc_clean.py` clips away), and writes the points counter-clockwise. `request_gbif_download.py` imports its checklist key from `../bcsee/match_bcsee_gbif.py`. |
-| `backend/pipeline/gbif/legacy/` | `download_bc_raw.py` (Layer 1), which copied BC's bounding box out of GBIF's S3 snapshot. Replaced by `request_gbif_download.py` and no longer used; kept until the Darwin Core Archive path has fully replaced it. |
-| `backend/pipeline/bcsee/` | The BC Species and Ecosystems Explorer (BCSEE). `pull_bcsee.py` downloads the province's "Summary Export All" copy of the BCSEE list and writes `bcsee_status.parquet`, the current conservation status of every species and ecological community; `match_bcsee_gbif.py` matches every BCSEE species name to its GBIF species key using GBIF's name matching service and writes `bcsee_gbif_match.parquet`. It needs `bcsee_status.parquet` from `pull_bcsee.py` first, and its rows should be joined to GBIF observations only where `join_ok` is true; `build_bcsee_status_display.py` gathers every BCSEE entry that points to the same GBIF species (with a Red, Blue, Yellow or Exotic status, or in BCSEE without one) into `bcsee_status_by_gbif_species.parquet` (plus a CSV copy), one row per GBIF species with a list of status entries for the front end. It needs `bcsee_gbif_match.parquet` from `match_bcsee_gbif.py` first, applies the hand-checked keys in `bcsee_gbif_overrides.csv` (next to the script; the run stops if it is missing, unless given `--no-overrides`, and stops if a key is not a species key of `species_card_gbif.parquet`), adds the BCSEE entries listed in `bcsee_extra_keys.csv` (next to the script) to their extra keys, and with `--key-merge` moves statuses from merged-away species keys to the kept key (see [backend/pipeline/bcsee/README.md](backend/pipeline/bcsee/README.md)); `build_bcsee_history.py` turns BCSEE's yearly archives on the BC Data Catalogue into `bcsee_history.parquet`, one row per species or community per year from 2011. |
-| `backend/pipeline/lunaris/` | Lunaris dataset metadata. `lunaris_harvest_only.py` harvests dataset metadata over OAI-PMH, `lunaris_keywords.py` is the finalized biodiversity keyword filter, `build_lunaris_candidates.py` applies it to the harvest, and `build_lunaris_taxa.py` adds the taxon columns (both described in [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-lunaris-keyword-filter), section 6). |
-| `backend/api/` | The species search API the front end calls (see "[Running the species API](backend/api/README.md#running-the-species-api)"). `settings.py` reads the data folder and the (not yet implemented) sensitive-species setting from environment variables, `db.py` checks and opens the data files with DuckDB, `species.py` builds the species card, `search.py` runs species search (`rank_search.py` the ranks), `hexes.py` builds the species map, `overview.py` the overview map, `cells.py` a hexagon's species, `ranks.py` the rank card and map, `species_list.py` the filters, order and pages of those species lists, `sensitive.py` says which species they hide, `datasets.py` lists and shows the Lunaris datasets, `area.py` runs the area search (the species in the hexagons under a box), `reserves.py` serves the reserve outlines and names the reserves chosen hexagons touch, `export.py` makes the CSV downloads of the Datasets list and the species lists (an area's included), `gbif_links.py` builds the hexagon's GBIF search link exactly as `frontend/src/gbifLinks.js` does, `images.py` decides whether an image can be shown with full credit, and `main.py` is the FastAPI app. |
-| `backend/shared/` | Code used by both the API and the pipeline. `image_credit.py` is the one definition of when a species image can be shown (image URL, link to the original, creator, readable licence), in Python for the API and as SQL for `build_species_image.py`. |
-| `backend/tests/` | Tests for the API, `shared/`, and the pipeline steps behind the species cards (`build_bcsee_status_display.py`, `build_species_image.py`). `conftest.py` writes a tiny copy of the API's data files, so the tests never need the real data. `frontend_node.py` runs pieces of the front end's own JavaScript with node (with Vite's `?raw` imports working), so tests can check the API and the front end agree (GBIF links, the hexagons under a box); those tests are skipped without node or the front end's packages. |
-| `backend/tools/` | Small helper scripts. `list_gbif_columns.py` prints a snapshot's column names and types straight from the parquet schema on S3 (schema only, no scan). `read_parquet.py` dumps a parquet file to CSV for eyeballing. |
-| `backend/exploration/` | Analysis and validation, not part of the product build. `gbif_bc_filtered.py` counts what survives the filters straight from S3; `gbif_bc_drops.py` is its diagnostic companion, attributing drops to each individual filter (note: those per-filter counts overlap and must not be summed). |
-| `backend/exploration/lunaris/` | Tuning and validation for the Lunaris keyword filter, not part of the product build. All of these import `backend/pipeline/lunaris/lunaris_keywords.py`. `lunaris_check_false_positives.py` is the evidence check to run before changing the filter; `lunaris_analyze.py` reports word frequencies and kept/dropped counts; `lunaris_check_missed.py` looks for biodiversity datasets the filter drops; `lunaris_sample_for_review.py` draws a mixed sample to hand-review and `lunaris_semantic_review.py` scores that sample's labels against the filter. |
-| `backend/exploration/llm/` | The trial that measures the keyword filter against a model, not part of the product build. Its scoring (`score_trial.py` with `decide()`, `score_table.py`), the scope rules and the reviewed test set are used by the update, so they are in `backend/pipeline/lunaris/llm/` (moved on 2026-12-16). `build_test_set.py` draws the labelling sample, `fix_stratum.py` repairs the labelled sheet, `test_key.py` checks the API key, `run_trial.py` runs the model and caches its answers, `check_stability.py` tests reproducibility and `cost_estimate.py` projects the cost of a full pass (described below). |
-| `backend/exploration/bcdc/` | Survey of the BC Data Catalogue, not part of the product build. `survey_bcdc.py` downloads the whole BC Data Catalogue once and sorts every package by licence and by whether it has anything to download. |
-| `backend/exploration/bcsee/` | Finding the BCSEE and Conservation Data Centre sources, not part of the product build. `find_cdc.py` finds Conservation Data Centre and BCSEE packages in that cached catalogue; `probe_bcsee.py` is an earlier keyword search of the live catalogue for BCSEE packages. |
-| `backend/exploration/images/` | Checking the species card images, not part of the product build. `count_passing_images.py` (read-only, runs on the server's DuckDB 0.10.3) counts how many species would have a card photo if the image were picked only among images with a URL, a link to the original, a creator and a readable licence, what a rights-holder or GBIF-record-page fallback would add, and where the species with only failing images get their images from. |
-| `backend/exploration/archive/` | Superseded early attempts, kept for history: `gbif_bc_boundingBox.py` (bounding box only, the first feasibility check) and `gbif_bc_polygon.py` (first exact-polygon version). Not maintained - read them for context, don't run them. |
-
-## The Lunaris keyword filter
-
-Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-lunaris-keyword-filter), section 6 ("History: earlier approaches, kept for the record").
-
-## The Lunaris taxon extraction
-
-Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-lunaris-taxon-extraction), section 6 ("History: earlier approaches, kept for the record").
-
-### The common-name map
-
-Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-common-name-map), section 6 ("History: earlier approaches, kept for the record").
-
-### How far the common-name tier has been checked
-
-Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#how-far-the-common-name-tier-has-been-checked), section 6 ("History: earlier approaches, kept for the record").
-
-## The LLM check on the keyword filter
-
-Moved to [backend/pipeline/lunaris/README.md](backend/pipeline/lunaris/README.md#the-llm-check-on-the-keyword-filter), section 6 ("History: earlier approaches, kept for the record").
-
-## Running environment
-
-The server (mank03), its DuckDB version and the Python packages the pipeline needs are now in [backend/pipeline/gbif/README.md](backend/pipeline/gbif/README.md), section 5.
-
 ## Data files
 
 **Data lives outside git.** The parquet products are tens of millions of rows
@@ -306,8 +270,29 @@ and are regenerated by the pipeline, so `data/` and `*.parquet` are
 gitignored. On the server (mank03) they live under `~/bcbn/data/`. Never commit them.
 The Layer-3 species summary CSV is the exception - it's small enough to share.
 
-The Lunaris products follow the same rule: `lunaris_full_harvest.parquet`,
-`lunaris_biodiv_candidates.parquet`, `lunaris_taxa.parquet` and the 17 MB
-`lunaris_no_taxon.csv` are all regenerated and stay out of git.
-`lunaris_common_name_map.csv` is 330 KB, so it can be shared the same way the
-species summary is.
+The Lunaris products follow the same rule. The harvest is in
+`backend/data/lunaris/harvest_2026_10_20/` (`lunaris_full_harvest.parquet` and
+`lunaris_raw_xml.parquet`) and the export in `backend/data/lunaris_export/`
+(`lunaris_datasets.parquet` and `dataset_species_links.parquet`); `HARVEST_DIR`
+and `EXPORT_DIR` in `backend/pipeline/lunaris/lunaris_settings.py` name these
+folders. The old keyword filter's files, `lunaris_biodiv_candidates.parquet`,
+`lunaris_taxa.parquet` and the 17 MB `lunaris_no_taxon.csv`, are in
+`backend/data/`, and no update step reads them. `lunaris_common_name_map.csv`,
+also in `backend/data/`, is 330 KB, so it can be shared the same way the
+species summary is. The DataONE harvest and export are in
+`backend/data/dataone/`, named in `backend/pipeline/dataone/dataone_settings.py`.
+
+## Updating the data
+
+Every month, on the server mank03: the GBIF steps 1 to 7, then the BC status
+steps 8 to 10. Then, on the Mac: the dataset to species links (Lunaris L11,
+DataONE D10) and `backend/pipeline/build_api_datasets.py`, whose output in
+`backend/data/api_build/` is copied by hand to `backend/data/api/`. Then deploy
+with `--with-data` ([deploy/README.md](deploy/README.md)). A new dataset
+harvest (Lunaris or DataONE) is a separate job, done by hand; how often is not
+decided yet. When to run each step: the opening lines of the
+[gbif](backend/pipeline/gbif/README.md) and [bcsee](backend/pipeline/bcsee/README.md)
+guides, section 0 of the [lunaris](backend/pipeline/lunaris/README.md#0-two-kinds-of-update)
+and [dataone](backend/pipeline/dataone/README.md#0-two-kinds-of-update) guides,
+and each script's "When to run" line. A full step-by-step guide to the monthly
+update is coming.

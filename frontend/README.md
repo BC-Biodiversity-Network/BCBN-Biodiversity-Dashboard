@@ -1,7 +1,8 @@
 # The front end (the website)
 
 This is the guide to the front end: the part of the project that is the
-website visitors see. Keep it as the one guide; the folders inside
+website visitors see. Keep it as the starting point; [NOTES.md](NOTES.md)
+holds the detailed notes on each feature. The folders inside
 (`src/`, `tests/`, `public/`) have no guides of their own, apart from
 `src/geo/README.md`.
 **Start here:** to change words on the website, see section 4. To run the

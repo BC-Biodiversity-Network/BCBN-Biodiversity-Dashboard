@@ -1,4 +1,50 @@
 """
+What it does: Asks the model the filter 2 question about every record of
+  one batch, and saves each answer as soon as it comes.
+When to run: With a new Lunaris harvest, step L3b (how often is not
+  decided yet). Started by fir/llm_array.sbatch, one batch per job.
+Where it runs: Fir (GPU job); on the Mac only for a test.
+Input:
+  - run.json and inputs/batch_NNNN.jsonl.gz in the run folder. Written
+    by make_batches.py (L3a) or new_model_run.py.
+  - results/ and errors/ of the same batch, from earlier jobs, if any.
+  - The Ollama server the job started (or vLLM with --backend vllm),
+    and its log (--server-log), to check it found the GPU.
+Output: in the run folder.
+  - results/batch_NNNN.jsonl: one line per valid answer. Read by
+    status.py and merge_results.py (L3c).
+  - errors/batch_NNNN.jsonl: one line per failed try. Read by status.py
+    and merge_results.py (L3c).
+  - results/batch_NNNN.lock while it works; logs/gpu_failures.jsonl when
+    a job stops before its first record. Read by status.py.
+Rules:
+  1. Takes the batch's lock; another job still holding it stops this
+     one (exit 3). A lock whose job has ended is taken over.
+  2. Before any record: the server must have the model (exit 1 if not;
+     nothing is downloaded); with Ollama it must have found the GPU,
+     load the model within --load-timeout seconds (default 360) and
+     hold all of it on the GPU (exit 5 or 6 if not).
+  3. With --expect-flash-attn off, stops (exit 1) unless Ollama's runner
+     started with "--flash-attn off".
+  4. Stops (exit 1) if the batch already has answers from another model
+     digest: one run never mixes models.
+  5. Skips every record that already has a valid answer: same prompt
+     version, same model, same prompt fingerprint, and it fits the
+     schema.
+  6. Rebuilds each prompt in the run's variant (v6 unless run.json
+     names another) and does not send it if its fingerprint differs
+     from the Mac's.
+  7. An answer that does not fit the schema is an error, tried again on
+     the next run.
+  8. An answer whose prompt Ollama cut without saying so (input tokens
+     equal to half the context plus 2) is a context_full error.
+  9. Stops (exit 2) after 5 requests in a row fail with a timeout or a
+     server error.
+  10. With Ollama, only one request at a time (--workers 1).
+  11. Exit 0 when every record of the batch has a valid answer, 4 when
+      some still have none.
+Details: below.
+
 Ask the model about every record in one batch, and save each answer as it comes.
 
 This is the cluster version of run_trial.py's loop. It is run by the Slurm

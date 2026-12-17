@@ -1,9 +1,40 @@
 """
-build_lunaris_taxa.py
+What it does: Notes, for each record the old keyword filter kept, which
+  taxon names (scientific and common) it mentions; no record is dropped.
+When to run: Not part of the update: a follow-up to the old keyword
+  filter; kept for the record. Its output was used to build the filter 2
+  test set (exploration/llm/build_test_set.py).
+Where it runs: the Mac.
+Input:
+  - --candidates (default data/lunaris_biodiv_candidates.parquet).
+    Written by build_lunaris_candidates.py.
+  - --species (default Results/bc_species_summary.csv, an absolute
+    path on the Mac): the BC species list. Written by
+    pipeline/gbif/build_species_summary.py.
+Output:
+  - --out (default data/lunaris_taxa.parquet): the same records with
+    seven new columns. Read by exploration/llm/build_test_set.py,
+    cost_estimate.py and fix_stratum.py.
+  - --common-out (data/lunaris_common_name_map.csv) and --none-out
+    (data/lunaris_no_taxon.csv): for a person to read; read by no
+    script.
+Rules:
+  1. Scientific names are searched with capitals as written; a word
+     shaped like a name is looked up in the sets built from the species
+     list (species, genera, epithets, families, higher ranks).
+  2. Six tiers: species_found, species_off_list, genus_qualified,
+     family_found, higher_taxa_found, genus_bare.
+  3. A common name is used (seventh tier, common_name_found) only if it
+     was mined at least twice; one-word common names only if on the
+     checked list; case is ignored.
+  4. Words on its hand list of words that are not organisms never
+     count, and the common names coffee and potato are switched off.
+  5. "Matched nothing" leaves genus_bare out, as the weakest tier.
+Details: below.
 
 Read the biodiversity candidates and note, for each record, which taxon names it
-mentions. Nothing is filtered out: all 18,931 records come through, each with six
-new columns that may be empty.
+mentions. Nothing is filtered out: all 18,931 records come through, each with
+seven new columns that may be empty.
 
 This is the second pass over the Lunaris data. The first pass
 (build_lunaris_candidates.py) decided which records are about biodiversity at
@@ -26,7 +57,9 @@ Two things make this work, and both are easy to get wrong:
 
 Input:  data/lunaris_biodiv_candidates.parquet   (18,931 records)
         bc_species_summary.csv                   (the BC species list)
-Output: data/lunaris_taxa.parquet                (same records, six new columns)
+Output: data/lunaris_taxa.parquet                (same records, seven new
+                                                 columns: six tiers and
+                                                 common_name_found)
         data/lunaris_common_name_map.csv         (common name -> scientific name)
         data/lunaris_no_taxon.csv                (records where nothing matched)
 

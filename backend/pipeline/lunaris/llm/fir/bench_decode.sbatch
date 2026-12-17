@@ -30,6 +30,26 @@
 #SBATCH --mem=8G
 #SBATCH --time=00:45:00
 #SBATCH --output=logs/%x_%j.out
+#
+# What it does: The Slurm job for bench_decode.py: copies what it runs to
+#   the node, starts Ollama, and measures answer-writing speed.
+# When to run: Not part of the update: a benchmark after the first filter 2
+#   run on Fir (no date given); kept for the record.
+# Where it runs: Fir (GPU job).
+# Input:
+#   - The run folder given as its argument, for the records. Written by
+#     make_batches.py (L3a).
+#   - The code, Ollama program and model store, copied by
+#     fir/job_setup.sh.
+# Output:
+#   - A CSV in the folder it is submitted from, and the Slurm log in its
+#     logs/. Read by no script.
+# Rules:
+#   1. 24 records per setting unless BENCH_RECORDS is set.
+#   2. Defaults: the 1g.10gb slice, 2 CPUs, 8G, 45 minutes.
+#   3. Exit codes: 0 done, 2 the server broke, 5 not on the GPU, 6 did not
+#      load or copying failed.
+# Details: in the comments above the #SBATCH lines.
 
 module load python/3.12
 

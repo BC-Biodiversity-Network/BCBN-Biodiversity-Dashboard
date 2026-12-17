@@ -1,5 +1,45 @@
 """
-geonames_lookup.py
+What it does: Looks up a place name in the local GeoNames table and
+  returns up to 10 places it can mean, plus our own summary of where
+  they are (in BC, outside BC, both and so on).
+When to run: Never run on its own in the update; used by
+  geo_filter_run.py (L6b), build_geonames_lookup.py (L5),
+  place_lookup_rules.py and place_drawing_rules.py. Run on its own
+  (--pass1, --bench) only for the geography trials.
+Where it runs: either.
+Input:
+  - geonames_lookup.parquet and geonames_codes.json (default
+    backend/data/geonames/). Written by build_geonames_lookup.py (L5).
+  - geonames_hand_entries.csv, geonames_abbreviations.csv,
+    geonames_generic_words.csv, geonames_feature_words.csv and
+    geonames_contains_bc.csv next to this file. Hand-kept, in git.
+  - --pass1: a pass 1 trial folder's answers.jsonl. Written by
+    geo_pass1_trial.py.
+Output:
+  - With --pass1: lookup.jsonl and lookup.txt in that folder. Read by
+    geo_pass2_trial.py.
+  - Otherwise none; it returns the places to its caller.
+Rules:
+  1. Tries, stopping at the first that finds anything: the name exactly;
+     the model's as_written exactly; the name without a final plural
+     (a name of only generic and direction words stops here as too
+     generic); an approximate match; then all of these again without a
+     leading direction word (southern, upper and so on).
+  2. An approximate match needs a similarity of at least 0.8, word for
+     word, a name of at least 6 letters and digits, and the same first 3
+     characters.
+  3. Returns at most 10 places, ordered by: the comma hint, similarity,
+     how the name matched, the feature word, population, feature
+     importance, Canada then the United States, then the GeoNames id.
+  4. The summary category, in this order: too generic, not found, both,
+     in BC only, spans the BC border, contains BC, ocean or sea with no
+     country, outside BC only.
+  5. A place spans BC's border when a hand entry says so; or GeoNames
+     puts it in BC and also in another country; or GeoNames puts it
+     outside Canada, also in Canada, with its point within 1 degree of
+     BC's box (-139.06 to -114.05 longitude, 48.30 to 60.00 latitude).
+  6. Names are normalised only to match; they are never changed.
+Details: below.
 
 Look up a place name from the geography step's pass 1 (geo_prompt_v3) in a
 local copy of GeoNames, and return two separate things:

@@ -1,5 +1,27 @@
 """
-place_drawing_rules.py
+What it does: Decides whether one picked GeoNames place may be drawn on
+  the map as a point (the rules for streams, lakes, parks and size).
+When to run: Never run on its own; used by place_pick_checks.py. Part of
+  the place lookup trial planned 2026-11-03, not of the update.
+Where it runs: the Mac.
+Input:
+  - data/geonames/cgn_bc_csv_eng.csv: the Canadian names file for BC,
+    downloaded by hand.
+  - place_rules_lakes_never_drawn.csv next to this file. Hand-kept, in
+    git.
+Output: none; it returns the decision and its rule.
+Rules:
+  1. The first that applies decides: large_area, stream (codes STM...),
+     lake_hand_list, lake_outside_bc, lake_no_size, lake_too_big (all
+     not drawn); lake (drawn); point (classes P and S: drawn);
+     park_or_area (class L: never drawn); area_no_size, too_big (not
+     drawn); sized (drawn).
+  2. Lakes are codes LK..., RSV... and PND...; a lake or other feature
+     has a size only from an entry of the same name within 0.05 degrees
+     in the Canadian names file.
+  3. Drawn only when that file shows it at 1:1,000,000 or less; towns
+     and spots have no size cut.
+Details: below.
 
 Decide whether one picked GeoNames place may be drawn on the map as a point.
 This runs after the place lookup's model step (prompt P1), on the places the

@@ -1,4 +1,38 @@
 """
+What it does: Makes the run folder for filter 2 (the biodiversity
+  question, prompt v6): the records split into batch files, each record
+  with the fingerprint of its prompt.
+When to run: With a new Lunaris harvest, step L3a (how often is not
+  decided yet).
+Where it runs: the Mac; the folder is then copied to Fir.
+Input:
+  - --harvest: lunaris_full_harvest.parquet. Written by
+    lunaris_harvest_only.py (L1). Or --records: the labelled test set
+    CSV (exploration/llm/), for a test run.
+  - prompt_examples_v6.json next to prompt_v6.py: the worked examples.
+    Hand-kept, in git.
+Output: in --run-dir, which must not hold a run yet.
+  - run.json: the source file and its sha1, model, label, prompt
+    version, batch count. Read by run_batch.py (L3b), status.py,
+    merge_results.py (L3c) and new_model_run.py.
+  - inputs/batch_NNNN.jsonl.gz: the records, one per line. Read by
+    run_batch.py (L3b) on Fir.
+  - empty results/, errors/ and logs/ folders, filled on Fir.
+Rules:
+  1. Harvest: an id that appears more than once is kept once, the row
+     with the latest datestamp (the first in the file on a tie), in the
+     harvest's file order.
+  2. Test set: every prompt is built twice, from the stored record and
+     from the CSV row, and nothing is written if any of them differ.
+  3. Stops if a record id is still there twice, or if --run-dir
+     already holds run.json or inputs/.
+  4. 4,000 records per batch by default (--batch-size); model
+     qwen3.5:4b and label qwen3.5:4b-fir by default.
+  5. Prompts over 55,000 characters are only counted: they may not fit
+     the 16,384-token context and are retried later with a larger one.
+  6. A record with no title, subjects or abstract is still asked.
+Details: below.
+
 Split the records for a cluster run into batch files, one batch per Slurm job.
 
 Run this on the Mac. It reads either the labelled test set (a CSV) or a full

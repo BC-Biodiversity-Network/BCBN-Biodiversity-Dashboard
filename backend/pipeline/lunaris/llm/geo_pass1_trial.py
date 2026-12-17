@@ -1,5 +1,37 @@
 """
-geo_pass1_trial.py
+What it does: Tries pass 1 of the geography prompt (version 3) on a small
+  sample of the records filter 3's rules left undecided, on the local
+  Ollama, and writes the answers and a report.
+When to run: Not part of the update: a trial (no date given; its output
+  folder is pass1_trial_v3); kept for the record. Its read_harvest,
+  sample_from_file and finish_answer are used by geo_filter_prepare.py
+  (L6a), geo_filter_run.py (L6b), geo_pass2_trial.py and
+  build_label_sample.py, so the file must stay.
+Where it runs: the Mac.
+Input:
+  - --rules (default data/lunaris_bc_filter/rules_2026_10.csv). Written
+    by build_bc_filter_rules.py (L4).
+  - --harvest: lunaris_full_harvest.parquet (harvest_2026_10_20).
+    Written by lunaris_harvest_only.py (L1).
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+  - --sample: a CSV of record ids to run instead, if given.
+  - --compare-with: earlier trial folders, if given.
+  - The local Ollama server.
+Output: in --out (default data/lunaris_bc_filter/pass1_trial_v3).
+  - sample.csv, prompts/NN.txt, answers.jsonl, report.txt and
+    compare_X.txt. answers.jsonl is read by geonames_lookup.py --pass1
+    and geo_pass2_trial.py; sample.csv by build_label_sample.py.
+Rules:
+  1. The sample, seed 20261022: 16 records with no evidence, 10 with a
+     huge box, 6 partly-BC, 6 mostly-BC, 1 sign typo and 1 where the
+     rules disagree; half with BC in the text where there are enough.
+  2. Settings as the Mac runs of prompt v6: temperature 0, thinking
+     off, a 16,384-token context.
+  3. Places whose as_written is not in the record's own text are
+     dropped; repeats of a name and role are removed; names that need a
+     look are listed.
+Details: below.
 
 Try pass 1 of the geography step (geo_prompt_v3.py) on a small sample of
 the records the BC filter's rules left undecided (needs_llm), on the local

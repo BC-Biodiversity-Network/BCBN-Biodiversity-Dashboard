@@ -1,5 +1,43 @@
 """
-lunaris_harvest_only.py
+What it does: Downloads every Lunaris record from the Lunaris feed and
+  saves them as one table, with each record's original XML kept as well.
+When to run: With a new Lunaris harvest, step L1 (how often is not
+  decided yet).
+Where it runs: the Mac.
+Input:
+  - The Lunaris OAI feed (https://www.lunaris.ca/oai/), downloaded on
+    every run.
+  - The batch files an interrupted run left in --outdir, if any.
+Output: all in --outdir (default: a folder "harvest" where it is run).
+  - shards/harvest_batch_N.parquet and raw_shards/raw_batch_N.parquet:
+    one pair per 5,000 records fetched. Read only by this script, to
+    resume and to build the two files below.
+  - lunaris_full_harvest.parquet: one row per readable record. Read by
+    check_harvest.py (L2), make_batches.py (L3a),
+    build_bc_filter_rules.py (L4), build_filter3_final.py (L7),
+    compare_filter2_35b.py (L8a), build_filter3_union.py (L8c),
+    export_lunaris_datasets.py (L9), and by the trials and checks.
+  - lunaris_raw_xml.parquet: every record's XML exactly as sent. Read by
+    check_harvest.py (L2) and export_lunaris_datasets.py (L9).
+  Its record-reading functions are also used by DataONE's
+  prepare_filter2_input.py.
+Rules:
+  1. Stops at once if lunaris_full_harvest.parquet is already in
+     --outdir: a finished harvest is never fetched again by accident.
+  2. Resumes an interrupted run: it counts the saved batch files (5,000
+     records each) and skips that many records. It stops if there are
+     fewer raw XML batches than main batches.
+  3. A record whose XML cannot be read is left out of the main table and
+     kept in the raw XML only.
+  4. Title: the first English title, else the first title. Abstract: an
+     English abstract, else an abstract in any language, else any
+     description; the longest one at that step.
+  5. Removes web markup (a fixed list of HTML tags) from titles,
+     subjects and abstracts; text that only looks like a tag is kept.
+  6. The identifier is the DOI, else the URL identifier.
+  7. A box missing one of its four edges is skipped.
+  8. --limit N stops after N records, for a test.
+Details: below.
 
 Harvest ALL Lunaris records once and save to a local parquet, so every
 later analysis (keyword tuning, filtering) reads this file instead of

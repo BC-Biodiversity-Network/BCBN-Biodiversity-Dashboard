@@ -1,5 +1,24 @@
 """
-geo_filter_status.py
+What it does: Shows how far a filter 3 geography run has got, part by
+  part, and which parts to resubmit.
+When to run: With a new Lunaris harvest, during steps L6b and L8b, as
+  often as wanted (how often the harvest is run is not decided yet).
+Where it runs: Fir (login node).
+Input: in the run folder.
+  - pass1/sample.csv and the pass1/ and pass2/ progress files. Written
+    by geo_filter_run.py (L6b).
+  - logs/bc-filter_A_T.out (Slurm logs) and logs/jobs.jsonl. Written by
+    fir/geo_filter.sbatch and geo_filter_run.py.
+  - flash_attention.txt. Written by fir/flash_attention.sh.
+Output: none; it only prints.
+Rules:
+  1. A record is failing for now when its latest result is an error.
+  2. How a job ended is read from its Slurm log's "end ... exit N"
+     line; jobs.jsonl only for a part with no log.
+  3. A log with no end line is a job still running, or one Slurm
+     killed.
+  4. A part with records still to answer is never shown as done.
+Details: below.
 
 Show how far a BC filter run (geo_filter_run.py) has got, part by part, on
 the Fir login node. It only reads the run folder, so it is safe at any time,

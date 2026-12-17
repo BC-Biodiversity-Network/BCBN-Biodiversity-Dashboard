@@ -1,12 +1,62 @@
 """
-match_dataset_species.py
+What it does: Matches the organism names of the shown Lunaris datasets to
+  the species on the site, and writes the match table.
+When to run: Every month, step L11a: it must follow every GBIF update,
+  because the species it matches to, their keys and their names come
+  from species_card_gbif.parquet and bcsee_status_by_gbif_species.parquet,
+  which steps 6 and 10 of the monthly update write again. Also after L9,
+  when the datasets change.
+Where it runs: the Mac.
+Input:
+  - --datasets: data/lunaris_export/lunaris_datasets.parquet. Written by
+    export_lunaris_datasets.py (L9).
+  - --species: data/api/species_card_gbif.parquet. Written by
+    pipeline/gbif/build_species_tables.py (step 6 of the monthly
+    update).
+  - --bcsee: data/api/bcsee_status_by_gbif_species.parquet. Written by
+    pipeline/bcsee/build_bcsee_status_display.py (step 10).
+  - --manual: dataset_species_names_manual.csv next to this script: the
+    hand-checked names. Hand-kept, in git; its status columns are filled
+    by check_dataset_species_names.py (L11b).
+Output:
+  - --out (default data/lunaris_species_match/
+    dataset_species_matches.parquet): one row per dataset and name. Read
+    by check_dataset_species_names.py (L11b),
+    export_dataset_species_links.py (L11c) and
+    exploration/dataone/report_dataone_species_links.py.
+  - sample30.csv in --report-dir (required): 30 linked rows drawn with
+    seed 20261029, for a person to read; read by no script.
+Rules:
+  1. Stops if --out exists already, or sample30.csv exists in
+     --report-dir.
+  2. Names are compared written the way the site's species search
+     writes them (search_norm: lower case, no accents, and so on).
+  3. A name in brackets, and each part between slashes, is a name of
+     its own; commas, "and" and "or" are not split on.
+  4. An abbreviated genus ("O. keta") is written out only when exactly
+     one genus of the site with that letter starts another name of the
+     same dataset.
+  5. One species matches: linked (scientific, common or
+     expanded_abbreviation). More than one: ambiguous, not linked. None:
+     group_word when it is one word once "sp." or "spp." is dropped,
+     else unmatched. A genus or family is also noted (higher_taxon).
+  6. A name not linked that way is linked by the hand list only if its
+     row has status confirmed and checked_by and checked_date filled
+     (status "manual").
+  7. Stops, listing every problem, if a row of the hand list has an
+     unknown status, or a confirmed row lacks checked_by or
+     checked_date, is not written as search_norm writes it, is there
+     twice, names a key with no card, names a species_name that is not
+     the card's, or has a date not written YYYY-MM-DD.
+Details: below.
 
 Matches the organism names of the exported Lunaris datasets
 (lunaris_datasets.parquet, both filter 2 runs) to the species on the site
 (species_card_gbif.parquet), for "N datasets mention this species" on a
 species card and links from a dataset back to its species. It only builds
-and checks the matching: it writes the match table and prints a report,
-and changes nothing the site reads.
+and checks the matching: it writes the match table, prints a report and
+writes a sample of 30 linked names (sample30.csv in --report-dir), and
+changes nothing the site reads.
 
 The names a dataset name can match are exactly the names the site's
 species search finds a species by (SEARCH_INDEX_SQL in api/search.py),
@@ -52,8 +102,8 @@ The steps for each dataset:
 The match table has one row per dataset and name (see COLUMNS in
 match_rows), every name kept as written.
 
-Run, from backend/:
-    python pipeline/lunaris/match_dataset_species.py
+Run, from backend/ (--report-dir is required):
+    python pipeline/lunaris/match_dataset_species.py --report-dir <folder>
 """
 
 import argparse

@@ -1,5 +1,32 @@
 """
-geo_filter_prepare.py
+What it does: Makes the input folder for a filter 3 geography run on Fir:
+  the records, exactly as harvested, each with the fingerprint of its
+  pass 1 prompt.
+When to run: With a new Lunaris harvest, step L6a (how often is not
+  decided yet), with --rules-class needs_llm. compare_filter2_35b.py
+  (L8a) also runs it, for the records the second filter 2 run adds.
+Where it runs: the Mac; the folder is then copied to Fir.
+Input:
+  - --rules (default data/lunaris_bc_filter/rules_2026_10_v2.csv): the
+    rules file. Written by build_bc_filter_rules.py (L4).
+  - --records: instead of a rules class, a CSV with a record_id column
+    (such as the label set), for a test.
+  - --harvest: lunaris_full_harvest.parquet. Written by
+    lunaris_harvest_only.py (L1).
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+Output: in --out.
+  - sample.csv, records.jsonl.gz and input.json. Read by
+    geo_filter_run.py (L6b) on Fir and by fir/geo_filter_submit.sh.
+Rules:
+  1. --rules-class takes every record of that class, in the rules
+     file's order; --records takes the listed records, in that order.
+  2. Stops if a record is listed twice or is not in the harvest.
+  3. Every pass 1 prompt is built twice, from the harvest row and from
+     its JSON copy; if any differ, nothing is written.
+  4. Reads rules_2026_10_v2.csv and harvest_2026_10_20 by default,
+     written into the code: a new harvest needs these changed or given.
+Details: below.
 
 Make the input folder for a BC filter LLM run (geo_filter_run.py), on the
 Mac. The run on Fir then needs no harvest, no rules file and no pyarrow:

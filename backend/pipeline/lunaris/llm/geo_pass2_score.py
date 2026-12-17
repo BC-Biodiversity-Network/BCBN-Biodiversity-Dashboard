@@ -1,5 +1,28 @@
 """
-geo_pass2_score.py
+What it does: Scores geography pass 2 runs against labels a person has
+  checked, and writes one report.
+When to run: Not part of the update: a measurement used to choose the
+  prompt and the model (no date given); kept for the record. Its
+  SHOWN list is used by filter3_checks.py (L7) and DataONE's
+  build_filter3_final.py, so the file must stay.
+Where it runs: the Mac.
+Input:
+  - --labels: the checked labels (final_label column), such as
+    label_set_2026_10/labels_final.csv, filled in by hand from
+    build_label_sample.py's index.csv.
+  - --pass1 with --run NAME=FOLDER: Mac trial folders. Written by
+    geo_pass1_trial.py and geo_pass2_trial.py.
+  - --model-run NAME=FOLDER: a run folder. Written by geo_filter_run.py
+    (L6b) and copied back.
+Output:
+  - --out: the report. Read by no script.
+Rules:
+  1. Only the label rows of --group (default needs_llm) are scored.
+  2. Shown on the site: bc_only, canada_incl_bc, all_canada,
+     bc_and_outside_canada and global; elsewhere and unknown are not.
+  3. A failed record counts as "failed"; records with an outside label
+     are reported and never scored against.
+Details: below.
 
 Score pass 2 runs against labels that a person has checked: a measurement
 only. It reads the labels, the pass 1 folder the runs used (to know which

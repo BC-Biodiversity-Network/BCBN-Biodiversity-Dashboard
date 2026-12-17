@@ -1,4 +1,33 @@
 #!/bin/bash
+# What it does: Submits filter 3's geography run (fir/geo_filter.sbatch)
+#   for one model and one input folder, with a GPU slice that fits the
+#   model.
+# When to run: With a new Lunaris harvest, steps L6b and L8b (how often
+#   is not decided yet).
+# Where it runs: Fir (login node).
+# Input:
+#   - $B/bcf/inputs/<input>/records.jsonl.gz. Written by
+#     geo_filter_prepare.py (L6a) on the Mac and copied to Fir.
+#   - The model store: $B/bcf/models/<model>, or $B/models for
+#     qwen3.5:4b, or MODELS_DIR. It must exist.
+#   - flash_attention.txt in the run folder, if a job wrote it.
+# Output:
+#   - One Slurm array job, one task per part, logging to the run folder
+#     $B/bcf/runs/<input>_<model>/logs/ (":" in the model written "-").
+# Rules:
+#   1. The slice by model: qwen3.5:4b 1g.10gb (2 CPUs, 16G); qwen3.5:9b
+#      and gemma4:e4b 2g.20gb (4 CPUs, 16G); qwen3.6:35b-a3b 3g.40gb
+#      (6 CPUs, 32G). Any other model needs GPU=...
+#   2. NUM_THREAD is the CPU count and NUM_CTX 16,384 unless given; the
+#      3g.40gb slice gets 1,800 seconds to copy and 900 to load.
+#   3. qwen3.6 models: flash attention off unless set on purpose.
+#   4. Refused: no input, no model store (nothing is downloaded), a flash
+#      attention setting that differs from the run's record, part numbers
+#      outside PARTS, settings that are not whole numbers.
+#   5. PARTS (default 1) splits the records; ONLY resubmits some parts;
+#      DRY_RUN=1 asks for no GPU (2 CPUs, 8G, 30 minutes).
+# Details: in the comments below.
+#
 # Submit the BC filter's LLM run (fir/geo_filter.sbatch) for one model and one
 # input folder, choosing the GPU slice to fit the model.
 #

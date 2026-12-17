@@ -50,6 +50,35 @@
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 #SBATCH --time=03:00:00
+#
+# What it does: The Slurm job for one part of a filter 3 geography run:
+#   copies what it runs and the GeoNames table to the node, checks the
+#   Python packages, starts Ollama and runs geo_filter_run.py.
+# When to run: With a new Lunaris harvest, steps L6b and L8b (how often
+#   is not decided yet). Submitted by fir/geo_filter_submit.sh.
+# Where it runs: Fir (GPU job).
+# Input:
+#   - INPUT_DIR: the input folder. Written by geo_filter_prepare.py (L6a).
+#   - GEONAMES_DIR: geonames_lookup.parquet and geonames_codes.json.
+#     Written by build_geonames_lookup.py (L5) and copied to Fir.
+#   - BC_BOUNDARY: bc_boundary_gbif.wkt. Written by
+#     pipeline/gbif/make_gbif_boundary.py.
+#   - The code, Ollama program and model store, copied by
+#     fir/job_setup.sh.
+# Output: in RUN_DIR.
+#   - logs/ollama_<job>_<part>.log: the server's log. Read by
+#     geo_filter_run.py.
+#   - flash_attention.txt, by the first job of a run.
+#   - Everything geo_filter_run.py writes (L6b).
+# Rules:
+#   1. Installs shapely and pyproj besides pandas and duckdb.
+#   2. Stops (exit 6) if geo_env_check.py fails, or a copy fails.
+#   3. Stops (exit 1) if the flash attention setting differs from the
+#      run folder's record.
+#   4. Ollama answers one request at a time.
+#   5. Defaults: 2 CPUs, 8G, 3 hours, context 16,384, threads as many as
+#      the job's CPUs, load timeout 360 seconds.
+# Details: in the comments above the #SBATCH lines.
 
 # Modules first: some module scripts trip over "set -u".
 module load python/3.12 ${GEO_MODULES:-}

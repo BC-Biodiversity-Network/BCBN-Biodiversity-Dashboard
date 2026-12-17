@@ -1,5 +1,39 @@
 """
-build_bc_filter_rules.py
+What it does: Runs filter 3's rules (bc_filter_rules.py) over every
+  record filter 2 kept, and writes bc, not_bc or needs_llm for each.
+When to run: With a new Lunaris harvest, step L4 (how often is not
+  decided yet).
+Where it runs: the Mac.
+Input:
+  - --llm-results: filter 2's merged CSV. Written by merge_results.py
+    (L3c).
+  - --harvest: lunaris_full_harvest.parquet. Written by
+    lunaris_harvest_only.py (L1).
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+  - bc_places.csv and bc_filter_sources.csv next to this script.
+    Hand-kept, in git.
+Output:
+  - --out (default data/lunaris_bc_filter/rules_2026_10.csv): one row
+    per record. Read by geo_filter_prepare.py (L6a),
+    build_filter3_final.py (L7), compare_filter2_35b.py (L8a),
+    build_label_sample.py and geo_pass1_trial.py, which all read
+    rules_2026_10_v2.csv by default.
+Rules:
+  1. A record is kept as biodiversity data if decide() (from
+     exploration/llm/score_trial.py) says yes to its filter 2 answer.
+  2. A record whose filter 2 answer failed is kept only if it is one of
+     the 3 in FAILED_IN_FULL_RUN; any other failed record stops the run.
+  3. Stops if a kept record is not in the harvest.
+  4. A record id that is in the harvest more than once: the row with
+     the latest datestamp is used.
+  5. Each record is classed by bc_filter_rules.classify_record (its
+     rules are listed there).
+  6. Reads harvest_2026_10_20 by default (--harvest), written into the
+     code: a new harvest needs this changed or given.
+  7. FAILED_IN_FULL_RUN lists the 3 failed records of the 2026-10-20
+     run, written into the code: a new harvest needs this changed.
+Details: below.
 
 Run the BC filter's rules (bc_filter_rules.py) over the Lunaris records the
 LLM kept as biodiversity data, and write one row per record.

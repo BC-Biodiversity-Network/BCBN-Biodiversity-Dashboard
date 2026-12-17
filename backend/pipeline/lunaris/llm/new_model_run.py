@@ -1,5 +1,24 @@
 """
-new_model_run.py
+What it does: Makes a new filter 2 run folder that asks the same records
+  as an existing one, with another model.
+When to run: With a new Lunaris harvest, step L3b, when a second model
+  is run on the same batches (how often is not decided yet).
+Where it runs: Fir (login node).
+Input:
+  - The existing run folder: run.json and inputs/batch_NNNN.jsonl.gz.
+    Written by make_batches.py (L3a).
+Output:
+  - The new run folder: inputs/ copied byte for byte, run.json with the
+    new model and label and where it was made from, and empty results/,
+    errors/ and logs/. Read by run_batch.py (L3b), status.py and
+    merge_results.py (L3c).
+Rules:
+  1. Stops if the new folder already exists, if the old one has no
+     run.json or no batch files, or if run.json's batch count differs
+     from the files there.
+  2. Stops if a copied batch file's sha1 differs from its source.
+  3. Never changes or removes anything in the old folder.
+Details: below.
 
 Make a new run folder that asks the same records as an existing one, with
 another model. The input batches (inputs/batch_NNNN.jsonl.gz, made by

@@ -1,5 +1,62 @@
 """
-build_filter3_union.py
+What it does: Builds filter 3's final table for the union of the two
+  filter 2 runs: the records filter 3 already holds plus those only
+  the second run keeps, less the records a filter 2 hand "no" leaves
+  out, with the later filter 3 hand decisions applied.
+When to run: With a new Lunaris harvest, step L8c (how often is not
+  decided yet), once the L8b Fir run is copied back.
+Where it runs: the Mac.
+Input:
+  - --old: filter3_final/filter3_merged.csv. Written by
+    build_filter3_final.py (L7).
+  - --rules-new: rules_newly_kept_35b.csv. Written by
+    compare_filter2_35b.py (L8a).
+  - --run: the Fir run folder for the new needs_llm records
+    (pass1/ and pass2/answers.jsonl, run.json, flash_attention.txt).
+    Written by geo_filter_run.py (L8b) and copied back.
+  - --answers-4b and --answers-35b: the two filter 2 runs' merged CSVs.
+    Written by merge_results.py (L3c).
+  - --hand: filter2_hand_decisions.csv and --hand-filter3:
+    filter3_hand_decisions.csv, next to this script. Hand-kept, in git.
+  - --harvest: lunaris_full_harvest.parquet. Written by
+    lunaris_harvest_only.py (L1).
+  - bc_filter_sources.csv next to this script. Hand-kept, in git.
+Output: in --out (default data/lunaris_bc_filter/filter3_final_union),
+  which must be empty or new.
+  - filter3_merged.csv: the union table. Read by
+    export_lunaris_datasets.py (L9), filter3_union_sample.py, and
+    DataONE's build_filter3_rules.py, build_filter3_final.py and
+    match_lunaris.py.
+  - bc_catalogue_changes.csv, dfo_trawl_handcheck.csv,
+    hakai_handcheck.csv, duplicate_conflicts.csv,
+    changes_vs_filter3_final.csv, removed_by_hand_no.csv,
+    filter3_hand_applied.csv and filter3_union_report.md: for a person
+    to read; read by no script.
+Rules:
+  1. Kept: every record either filter 2 run keeps, without the filter 2
+     hand "no" records, with the hand "yes" ones; stops if a hand "yes"
+     is kept by neither run.
+  2. Rows of records filter 3 already holds are reused; their class is
+     worked out again by build_filter3_final.final_of and must match
+     what the row says, or it stops.
+  3. Rows of the new records are made by build_filter3_final's own code
+     from the new rules and the L8b run.
+  4. Then, over the whole table, build_filter3_final's steps: copy
+     groups, the DFO and Hakai hand checks, front end groups, shown
+     copy. The rows of filter3_hand_decisions.csv are applied too, each
+     to its whole copy group.
+  5. Self-check before writing: those steps on the reused rows alone
+     must give filter3_merged.csv again, value for value, or it stops.
+  6. Stops if the Fir run's answers are not exactly the new needs_llm
+     records once each, if run.json is not qwen3.6:35b-a3b with prompts
+     v3 and C4, or if flash attention was not off.
+  7. Stops if rules_newly_kept_35b.csv does not hold exactly the records
+     only the 35b run keeps (hand "no" records aside).
+  8. Reads filter3_final, rules_newly_kept_35b.csv and the Fir run
+     needs_llm_new35b_qwen3.6-35b-a3b_nofa by default, written into the
+     code (its error message also names the Fir account and path): a new
+     harvest needs these changed or given.
+Details: below.
 
 Filter 3 for the union keep set: a record is kept by filter 2 if the 4b run
 or the 35b run keeps it, plus the hand decisions in filter2_hand_decisions.csv
@@ -36,10 +93,10 @@ alone must give filter3_merged.csv again, value for value. If they do not,
 the script stops, because then the union would not be built the same way.
 
 The script stops with a clear message, before reading anything large, if
-the Fir run folder is missing, or does not hold exactly the 1,247 records in
-both passes, or was run with another model, prompt or flash attention
-setting. It writes into a new folder and stops if that folder already holds
-files.
+the Fir run folder is missing, or does not hold exactly the needs_llm records
+of rules_newly_kept_35b.csv (1,247 when this was written) in both passes, or
+was run with another model, prompt or flash attention setting. It writes
+into a new folder and stops if that folder already holds files.
 
 Outputs (--out, ignored by git):
   filter3_merged.csv          the union table, one row per record

@@ -1,4 +1,23 @@
 """
+What it does: Holds the checks code runs on a geography pass 1 answer:
+  is each place written in the record, does a standard name need a
+  person's look, and repeats.
+When to run: Never run on its own; used by geo_prompt_v3.py (so by L6a
+  and L6b) and geo_pass1_trial.py.
+Where it runs: either.
+Input: none (the answer and the prompt come from the caller).
+Output: none; it returns the results of the checks.
+Rules:
+  1. A text is in the record when it is found in the record's own text
+     (everything after "Record to read:" without our "Note from us"
+     lines), ignoring case and runs of spaces.
+  2. A standard name needs a look unless it is in the record, or is the
+     as_written with abbreviations written out (same first letter, other
+     letters in order), or is British Columbia for BC, B.C., C.-B. or
+     Colombie-Britannique.
+  3. Only the first place of each name and role is kept.
+Details: below.
+
 Checks our code runs on a geography pass 1 answer, whatever the prompt
 version.
 

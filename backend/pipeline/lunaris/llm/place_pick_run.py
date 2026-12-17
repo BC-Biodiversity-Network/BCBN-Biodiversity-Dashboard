@@ -1,5 +1,30 @@
 """
-place_pick_run.py
+What it does: Runs the place lookup trial's model step (prompt P1) on the
+  input folder with one model, and writes every answer.
+When to run: Not part of the update: stage 2 of the place lookup trial
+  planned 2026-11-03; kept for the record. Started by
+  fir/place_pick.sbatch.
+Where it runs: Fir (GPU job); on the Mac only for a test.
+Input:
+  - --input: items.jsonl.gz and sample.csv. Written by
+    place_pick_prepare.py.
+  - --only-ids: a file of dataset ids, for a test, if given.
+  - The Ollama server the job started, and its log.
+Output: in --out, the run folder.
+  - answers.jsonl and failed.csv. Read by place_pick_checks.py and
+    place_pick_groups.py.
+  - run.json, prompts/, progress_partK.jsonl, report.txt and logs/.
+Rules:
+  1. Every prompt is rebuilt and checked against the Mac's fingerprint;
+     if one differs, nothing is asked (exit 1).
+  2. The same GPU, loading and flash attention checks and exit codes as
+     geo_filter_run.py.
+  3. An answer that does not fit the schema or the prompt is asked once
+     more at once.
+  4. --part K of --parts N does the records whose number leaves K when
+     divided by N.
+  5. Nothing here decides what is drawn.
+Details: below.
 
 Run the place lookup's model step (prompt P1, place_pick_prompt.py) on the
 input folder from place_pick_prepare.py, with one model. It runs on Fir,

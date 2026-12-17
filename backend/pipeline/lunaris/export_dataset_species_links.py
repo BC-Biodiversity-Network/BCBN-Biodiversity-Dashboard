@@ -1,5 +1,37 @@
 """
-export_dataset_species_links.py
+What it does: Writes the links between Lunaris datasets and species that
+  the site uses, from the match table, after checking the table is up
+  to date.
+When to run: Every month, step L11c: it must follow every GBIF update,
+  because each linked species key must have a card in this month's
+  species_card_gbif.parquet. Run after match_dataset_species.py (L11a).
+Where it runs: the Mac.
+Input:
+  - --matches: data/lunaris_species_match/
+    dataset_species_matches.parquet. Written by
+    match_dataset_species.py (L11a).
+  - --manual: dataset_species_names_manual.csv next to this script.
+    Hand-kept, in git.
+  - --datasets: data/lunaris_export/lunaris_datasets.parquet. Written by
+    export_lunaris_datasets.py (L9).
+  - --species: data/api/species_card_gbif.parquet. Written by
+    pipeline/gbif/build_species_tables.py (step 6).
+Output:
+  - --out (default data/lunaris_export/dataset_species_links.parquet):
+    one row per dataset and name. Read by pipeline/build_api_datasets.py,
+    which merges it with DataONE's links into the file the site's API
+    reads.
+Rules:
+  1. Stops if --out exists already.
+  2. A name links to a species only if the matcher matched it exactly
+     (scientific, common or expanded_abbreviation) or by a confirmed row
+     of the hand list ("manual"); names that do not link are kept too,
+     with no species.
+  3. Stops, listing every problem, if a name linked by the hand list is
+     no longer a confirmed row for the same species, or a confirmed row
+     is left unlinked; if the table's names are not exactly those of the
+     datasets; or if a linked species key has no card on the site.
+Details: below.
 
 Writes the links between Lunaris datasets and species that the API reads
 (dataset_species_links.parquet in data/lunaris_export; build_api_datasets.py merges it

@@ -1,8 +1,38 @@
 """
+What it does: Sends one question to an Ollama server, and checks before
+  a run that the server found the GPU and has loaded the model on it.
+When to run: Never run on its own; used by run_batch.py (L3b),
+  geo_filter_run.py (L6b), place_pick_run.py, bench_decode.py,
+  vllm_client.py, filter3_checks.py, geo_pass1_trial.py,
+  geo_pass2_trial.py and exploration/llm/run_trial.py.
+Where it runs: either.
+Input:
+  - The Ollama server, at the address given.
+  - The server's log, when given, to read which device Ollama found and
+    the runner's flash attention setting.
+Output: none; it returns the answer or the error to its caller.
+Rules:
+  1. The request: temperature 0, thinking off, the answer schema, a
+     16,384-token context unless another is given, num_thread only when
+     given.
+  2. A call that times out or fails is tried once more, then given up.
+     No server at the address stops the run.
+  3. An answer whose prompt used at least the context less 16 tokens
+     is returned as an error (it may have been cut).
+  4. A reply that is not valid JSON is an error that keeps Ollama's
+     token counts.
+  5. Before a run: the log must show a GPU within 150 seconds (else it
+     relies on the next checks), the model must load within the time
+     given (default 360 seconds; exit 6 if not), and all of it must be
+     in GPU memory (exit 5 if not).
+  6. Waits 300 seconds for one answer by default.
+Details: below.
+
 Talk to an Ollama server: ask one question, and check the server is ready.
 
 Shared by exploration/llm/run_trial.py (the Mac run) and run_batch.py (the
-cluster run on Fir), so both send exactly the same request. ask_ollama was
+cluster run on Fir), and by the other callers listed under When to run, so
+all send exactly the same request. ask_ollama was
 moved here from run_trial.py word for word.
 
 Only the Python standard library is used for the HTTP calls, so nothing extra

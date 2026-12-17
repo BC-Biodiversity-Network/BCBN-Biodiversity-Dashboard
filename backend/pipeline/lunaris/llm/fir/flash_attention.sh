@@ -1,8 +1,31 @@
+# What it does: Works out the flash attention setting a job asks for, and
+#   records it in the run folder so one run never mixes settings.
+# When to run: Never run on its own; sourced by fir/submit.sh,
+#   fir/llm_array.sbatch (L3b), fir/geo_filter_submit.sh,
+#   fir/geo_filter.sbatch (L6b), fir/place_pick_submit.sh and
+#   fir/place_pick.sbatch.
+# Where it runs: Fir.
+# Input:
+#   - OLLAMA_FLASH_ATTENTION, from the environment.
+#   - flash_attention.txt in the run folder, if a job wrote it.
+# Output:
+#   - flash_attention.txt in the run folder: the setting on its first
+#     line. Written by the first job of a run; read by later jobs, the
+#     submit scripts, geo_filter_status.py and build_filter3_union.py.
+# Rules:
+#   1. OLLAMA_FLASH_ATTENTION not set or empty means auto (Ollama's
+#      default), 0 or false means off, 1 or true means on; anything else
+#      is refused.
+#   2. A setting that differs from the run folder's record is refused.
+#   3. When two jobs write the record at the same moment, the last one
+#      wins and each reads it back; a job whose setting lost stops.
+# Details: in the comments below.
+#
 # Flash attention for the BC filter's and filter 2's jobs: what
 # OLLAMA_FLASH_ATTENTION asks for, and a record of it in the run folder so one
 # run never mixes settings. Sourced by fir/geo_filter_submit.sh,
-# fir/geo_filter.sbatch, fir/submit.sh and fir/llm_array.sbatch, not run on
-# its own.
+# fir/geo_filter.sbatch, fir/submit.sh, fir/llm_array.sbatch,
+# fir/place_pick_submit.sh and fir/place_pick.sbatch, not run on its own.
 #
 # Why. Ollama 0.40.0 runs qwen3.6 (MoE) models with flash attention on by
 # default ("--flash-attn auto"), and then crashes on every prompt of 1,024

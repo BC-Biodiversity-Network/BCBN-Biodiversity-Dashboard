@@ -1,4 +1,34 @@
 #!/bin/bash
+# What it does: Submits batches of a filter 2 run to Fir's queue as one
+#   array job, with a GPU slice, CPUs and memory that fit the model.
+# When to run: With a new Lunaris harvest, step L3b (how often is not
+#   decided yet); again for the batches status.sh lists as unfinished.
+# Where it runs: Fir (login node), from inside the run folder.
+# Input:
+#   - run.json in the folder it is run from, for the model. Written by
+#     make_batches.py (L3a) or new_model_run.py.
+#   - flash_attention.txt in that folder, if an earlier job wrote it.
+#   - The model store ($B/bcf/models/<model> for qwen3.6 models, or
+#     MODELS_DIR); it must exist.
+# Output:
+#   - One Slurm array job running fir/llm_array.sbatch, one task per
+#     batch. Nothing is written by this script itself.
+# Rules:
+#   1. The slice: 3g.40gb for qwen3.6 models and for vLLM; otherwise by
+#      NUM_CTX: up to 16,384 the 1g.10gb slice, up to 131,072 the 2g.20gb
+#      slice, more the 3g.40gb slice. GPU=... overrides.
+#   2. CPUs and memory by slice: 1g.10gb 2 CPUs and 16G, 2g.20gb 4 and
+#      16G, 3g.40gb 6 and 32G, a whole h100 8 and 64G.
+#   3. NUM_THREAD is the CPU count unless given; NUM_CTX is 16,384 unless
+#      given.
+#   4. qwen3.6 models: flash attention off (OLLAMA_FLASH_ATTENTION=0)
+#      unless set on purpose, 1,800 seconds to copy and 900 to load.
+#   5. Refused: a model store that is missing (nothing is downloaded),
+#      WORKERS above 1 with Ollama, a flash attention setting that differs
+#      from the run folder's record, or settings that are not whole
+#      numbers.
+# Details: in the comments below.
+#
 # Submit batches of a run to Fir, choosing the GPU slice to fit the work.
 #
 # Run it from inside the run folder, so the job logs land in its logs/ folder.

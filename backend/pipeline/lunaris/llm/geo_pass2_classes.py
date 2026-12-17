@@ -1,4 +1,25 @@
 """
+What it does: Works out a record's filter 3 class from the five facts
+  pass 2 gives, after the box rule.
+When to run: Never run on its own; used by geo_pass2_prompt_c4.py,
+  geo_pass2_trial.py and geo_record_text.py (so by L6b),
+  build_filter3_final.py (L7), filter3_checks.py and DataONE's
+  build_filter3_final.py.
+Where it runs: either.
+Input: none (the answer and each box's share in BC come from the
+  caller).
+Output: none; it returns the class.
+Rules:
+  1. Box rule: in_bc "unclear" is read as "yes" when other_canada and
+     outside_canada are "no" and at least one box has at least half
+     (0.5) of its area in BC. The model's own answer is kept as well.
+  2. Then, the first that applies: global yes is global; outside_canada
+     yes with in_bc yes or canada_wide yes is bc_and_outside_canada;
+     canada_wide yes is all_canada; in_bc yes with other_canada yes is
+     canada_incl_bc; in_bc yes is bc_only; in_bc no is elsewhere;
+     otherwise unknown.
+Details: below.
+
 The final classes of the Lunaris BC filter, worked out by code from the
 facts pass 2 asks the model for (version C4, geo_pass2_prompt_c4.py). The
 model never picks a class itself.

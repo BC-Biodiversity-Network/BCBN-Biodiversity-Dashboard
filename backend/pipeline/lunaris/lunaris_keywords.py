@@ -1,5 +1,22 @@
 """
-lunaris_keywords.py
+What it does: Holds the old biodiversity keyword filter: the keyword
+  list, its plurals, and the phrases blanked out before matching.
+When to run: Never run on its own; used by build_lunaris_candidates.py,
+  the exploration/lunaris/ scripts and DataONE's probe_dataone_3.py.
+  Not part of the update.
+Where it runs: either.
+Input: none.
+Output: none; it returns whether a record is kept and which words
+  matched.
+Rules:
+  1. The record's title, subjects and abstract are joined and searched
+     in lower case.
+  2. Phrases where a keyword is not used biologically (8 patterns) are
+     blanked out first.
+  3. A record is kept when any of the 91 keywords, or one of their 34
+     plural forms, appears as a whole word.
+  4. Keywords in NO_PLURAL (51 words) get no plural.
+Details: below.
 
 Single source of truth for the Lunaris biodiversity keyword filter.
 

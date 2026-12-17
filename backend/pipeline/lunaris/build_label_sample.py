@@ -1,5 +1,35 @@
 """
-build_label_sample.py
+What it does: Draws the fixed 200-record label set for filter 3, for
+  Claude to suggest labels and Lucia to check, so the pass 2 prompts
+  could be scored.
+When to run: Not part of the update: a one-off sample from October 2026
+  (the label_set_2026_10 folder); kept for the record. Its
+  dataset_keys() (which records are copies of one dataset) is used by
+  build_filter3_final.py (L7), compare_filter2_35b.py (L8a) and
+  DataONE's copy_groups.py, so the file must stay.
+Where it runs: the Mac.
+Input:
+  - --population: rules_2026_10_v2.csv. Written by
+    build_bc_filter_rules.py (L4).
+  - --harvest: lunaris_full_harvest.parquet (harvest_2026_10_20).
+    Written by lunaris_harvest_only.py (L1).
+  - --trial-sample: pass1_trial_v3/sample.csv. Written by
+    geo_pass1_trial.py.
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+Output: in --out (default data/lunaris_bc_filter/label_set_2026_10).
+  - index.csv, records.txt and README.md. Filled in by hand; the checked
+    labels were then read by geo_pass2_score.py and
+    build_filter3_final.py (L7, as the label set in Results).
+Rules:
+  1. Stops unless all 40 trial records are found in the population;
+     they and any copy of them are left out.
+  2. Copies: the same UUID at the end of the id, or the same title and
+     the same non-empty abstract (case and spacing ignored), linked into
+     groups; at most one record per group is drawn, the lowest id.
+  3. 150 needs_llm, 25 bc and 25 not_bc, drawn in that order with seed
+     20261023, then shuffled and numbered L001 to L200.
+Details: below.
 
 Draw the fixed 200-record label set for the Lunaris BC filter: records that
 Claude will suggest labels for and Lucia will check, so that pass 2 (versions

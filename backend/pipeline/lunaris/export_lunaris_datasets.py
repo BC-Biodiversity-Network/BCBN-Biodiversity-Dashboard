@@ -1,5 +1,61 @@
 """
-export_lunaris_datasets.py
+What it does: Writes the table of Lunaris datasets the site's Datasets
+  page shows: one row per copy group that filter 3 puts in bc_data or
+  pending, with its text, links, licences, location and organisms.
+When to run: With a new Lunaris harvest, step L9 (how often is not
+  decided yet), after L8c.
+Where it runs: the Mac.
+Input:
+  - --union: filter3_final_union/filter3_merged.csv. Written by
+    build_filter3_union.py (L8c).
+  - --harvest and --raw-xml: lunaris_full_harvest.parquet and
+    lunaris_raw_xml.parquet. Written by lunaris_harvest_only.py (L1).
+  - --runs: the two Fir geography runs' pass1/answers.jsonl and
+    pass1/lookup.jsonl. Written by geo_filter_run.py (L6b and L8b).
+  - --answers-4b and --answers-35b: the two filter 2 runs' merged CSVs.
+    Written by merge_results.py (L3c).
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+  - lunaris_catalogue_names.csv next to this script: each catalogue's
+    readable name. Hand-kept, in git.
+Output:
+  - --out (default data/lunaris_export/lunaris_datasets.parquet). Read
+    by pipeline/build_api_datasets.py (which makes the file the site
+    reads), match_dataset_species.py (L11a),
+    export_dataset_source_checks.py (L10),
+    export_dataset_species_links.py (L11c), place_lookup_rules.py,
+    place_pick_groups.py, record_text_coordinates.py and DataONE's
+    export_dataone_datasets.py.
+Rules:
+  1. A copy group is exported when the best front end group of its
+     copies is bc_data or pending; dropped groups are left out.
+  2. The copy shown: among the copies in that best group, the latest
+     DataCite Issued date, then the latest datestamp, then the lowest
+     id; a CanWIN copy gives way to the open.canada.ca record with the
+     same id when that record is among those copies.
+  3. Box flags: swapped (south above north, or west above east without
+     crossing the 180 degree line); zero_width; most_of_world (at least
+     half of the whole longitude by latitude range); BC's rectangle
+     (each edge within 1 degree); the Canada-wide extent (-141, -52.6,
+     41.7, 83.1, each edge within 0.5 degrees).
+  4. Swapped, zero_width and most_of_world boxes are not drawn; a
+     dataset is mappable when it has a box that is drawn or a point.
+     No looked-up place is drawn (decided 2026-11-03).
+  5. location_type: box, else point, else looked_up_place (never given
+     while no looked-up place is drawn), else none.
+  6. The link is https://doi.org/<DOI> for a DOI, else the URL
+     identifier.
+  7. Organism level: species if either filter 2 run says species, else
+     group if either says group, else none.
+  8. Stops if the file exists (unless --replace), a record is missing
+     from the harvest, an id is there twice, pass 1 places and lookups
+     do not line up, or a catalogue has no readable name.
+  9. Reads harvest_2026_10_20, the two Fir runs
+     needs_llm_qwen3.6-35b-a3b_nofa and
+     needs_llm_new35b_qwen3.6-35b-a3b_nofa, and the 2026-10-20 filter 2
+     runs by default, written into the code: a new harvest needs these
+     changed or given.
+Details: below.
 
 Writes backend/data/lunaris_export/lunaris_datasets.parquet, the Lunaris datasets the
 website's Datasets tab shows: one row per copy group whose best front end

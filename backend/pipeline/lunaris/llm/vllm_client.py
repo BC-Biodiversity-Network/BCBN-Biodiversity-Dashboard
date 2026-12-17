@@ -1,4 +1,20 @@
 """
+What it does: Sends one question to a vLLM server (plan B for filter 2),
+  in the same shape as the Ollama one.
+When to run: Never run on its own; used by run_batch.py, only with
+  --backend vllm (L3b).
+Where it runs: Fir (GPU job).
+Input:
+  - The vLLM server, at the address given.
+Output: none; it returns the answer or the error to its caller.
+Rules:
+  1. The request: the same prompt as one user message, the answer
+     schema, thinking off, temperature 0, presence_penalty 1.5 (the
+     value Ollama's qwen3.5:4b uses), at most 4,096 answer tokens.
+  2. The model's fingerprint is taken from its weight files, so a run
+     can tell two models apart.
+Details: below.
+
 Talk to a vLLM server: ask one question, and check the server is ready.
 
 This is plan B for the cluster run: the same model (Qwen3.5-4B, from Hugging

@@ -1,4 +1,25 @@
 """
+What it does: Holds the place lookup trial's model prompt (version P1):
+  for each place name left to the model, which listed GeoNames place
+  the record means, or why none, with a quote from the record.
+When to run: Never run on its own; used by place_pick_prepare.py,
+  place_pick_run.py and place_pick_checks.py. Part of the place lookup
+  trial planned 2026-11-03, not of the update.
+Where it runs: either.
+Input: none (the stage 1 item comes from the caller).
+Output: none; it returns prompts and checked answers.
+Rules:
+  1. A record with many names is split into prompts of at most 8 names,
+     each with the whole record.
+  2. Each record is asked twice: with each name's places in the
+     lookup's order, and in a shuffled order fixed by the record id and
+     the name.
+  3. "None" must give one of: not_a_place, not_a_study_place,
+     too_broad, not_in_list, ambiguous.
+  4. A quote may be at most 400 characters.
+  5. Whether a place is drawn is never asked; code decides it later.
+Details: below.
+
 The prompt of the new place lookup's model step (version P1), planned
 2026-11-03: for each place name the rules left to the model
 (../place_lookup_rules.py), which listed GeoNames place the record means,

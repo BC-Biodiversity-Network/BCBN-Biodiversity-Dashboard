@@ -1,5 +1,36 @@
 """
-place_pick_checks.py
+What it does: Stage 3 of the place lookup trial: checks the model's
+  answers and decides, for every name asked, whether one place would be
+  drawn; writes the list for the hand check.
+When to run: Not part of the update: stage 3 of the place lookup trial
+  planned 2026-11-03; kept for the record. Nothing it writes is read by
+  the site.
+Where it runs: the Mac.
+Input:
+  - --input: items.jsonl.gz. Written by place_pick_prepare.py.
+  - --run: answers.jsonl and failed.csv. Written by place_pick_run.py
+    and copied back.
+  - --geonames: data/geonames/geonames_lookup.parquet. Written by
+    build_geonames_lookup.py (L5).
+  - --cgn: data/geonames/cgn_bc_csv_eng.csv (the Canadian names file
+    for BC, downloaded by hand) and place_rules_lakes_never_drawn.csv
+    (hand-kept, in git), through place_drawing_rules.py.
+  - --check-points: the Water Hub page points, for distances only, and
+    --drafts: Claude's draft readings, if given.
+Output: in --out, which must not exist yet.
+  - names.csv and hand_check.csv. Read by place_pick_groups.py.
+  - check_points.csv, lakes_at_one_million.csv and report.txt: for a
+    person to read.
+Rules:
+  1. A name's place is drawn only if both orders chose the same place,
+     both quotes are in the record, and place_drawing_rules allows it.
+  2. A quote must be in the record as the prompt showed it, unchanged
+     but for runs of spaces; a quote joined with "..." passes only if
+     every piece is there in that order.
+  3. A prompt that failed is not asked again; its names are not drawn.
+  4. --sample all lists every name for the hand check; --sample drawn
+     only those that would be drawn.
+Details: below.
 
 Stage 3 of the new place lookup, on the Mac: check the model step's answers
 (prompt P1, a run folder from llm/place_pick_run.py) and decide, for every

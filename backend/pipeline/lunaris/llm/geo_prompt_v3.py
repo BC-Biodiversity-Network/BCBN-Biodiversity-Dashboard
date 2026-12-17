@@ -1,4 +1,22 @@
 """
+What it does: Holds pass 1 of filter 3's geography prompt (version 3),
+  which asks the model only for the place names in a record and the
+  role of each, and the checks on its answer.
+When to run: Never run on its own; used by geo_filter_prepare.py (L6a),
+  geo_filter_run.py (L6b), geo_prompt_variants.py and
+  geo_pass1_trial.py.
+Where it runs: either.
+Input: none (the record and BC's outline come from the caller).
+Output: none; it returns the prompt and the checked places.
+Rules:
+  1. An answer fits only if it has one field, places, a list of items
+     with exactly as_written, name and role, all text; role is one of
+     study_location, affiliation, indigenous_nation_or_territory, other.
+  2. A place whose as_written is not in the record's own text (the
+     prompt without our notes) is dropped.
+  3. Repeats of one name and role are removed; the first is kept.
+Details: below.
+
 Pass 1 of the Lunaris BC filter's geography step: geography prompt version 3.
 
 Like versions 1 and 2, pass 1 only finds the place names in a record and says

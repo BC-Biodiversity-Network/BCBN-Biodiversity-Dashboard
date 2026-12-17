@@ -1,5 +1,61 @@
 """
-build_filter3_final.py
+What it does: Puts filter 3's rule results and the geography run
+  together into one table, one row per record, with each record's final
+  class, front end group and copy group, and writes checks to read.
+When to run: With a new Lunaris harvest, step L7 (how often is not
+  decided yet), once the L6b run is copied back from Fir.
+Where it runs: the Mac.
+Input:
+  - --rules (default data/lunaris_bc_filter/rules_2026_10_v2.csv).
+    Written by build_bc_filter_rules.py (L4).
+  - --run (default data/lunaris_bc_filter/fir_runs/
+    needs_llm_qwen3.6-35b-a3b_nofa): pass1/answers.jsonl,
+    pass2/answers.jsonl and run.json. Written by geo_filter_run.py
+    (L6b) and copied back.
+  - --harvest: lunaris_full_harvest.parquet. Written by
+    lunaris_harvest_only.py (L1).
+  - --labels: the checked label set (in the Results folder) and
+    --label-run: the earlier 150-record Fir run, for the accuracy check.
+    Written by hand and by geo_filter_run.py.
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+  - bc_filter_sources.csv next to this script. Hand-kept, in git.
+  - --previous: an earlier filter3_merged.csv, if given.
+Output: in --out (default data/lunaris_bc_filter/filter3_final).
+  - filter3_merged.csv: one row per record. Read by
+    compare_filter2_35b.py (L8a), build_filter3_union.py (L8c) and
+    filter2_35b_followups.py.
+  - bc_catalogue_changes.csv, dfo_trawl_handcheck.csv,
+    hakai_handcheck.csv, duplicate_conflicts.csv, filter3_checks.xlsx
+    and filter3_final_report.md: for a person to read; read by no
+    script.
+Rules:
+  1. Rules said bc: bc_only; rules said not_bc: elsewhere ("rule").
+  2. Rules said needs_llm: the class from the model's facts ("llm").
+  3. A record from one of the 16 BC-only catalogues
+     (bc_filter_sources.csv, class bc) whose model class is elsewhere,
+     unknown, all_canada or global becomes bc_only
+     ("bc_only_catalogue").
+  4. The 7 DFO trawl series datasets (by UUID) and 3 Hakai records take
+     the class checked by hand (Lucia, 2026-10-27), and so does every
+     copy in their copy group; the run stops if two hand checks in one
+     copy group disagree. filter3_hand_decisions.csv is not used here.
+  5. Front end group: bc_only, canada_incl_bc and
+     bc_and_outside_canada are bc_data; all_canada and global are
+     pending; elsewhere and unknown are dropped. A model's
+     bc_and_outside_canada without in_bc yes goes to pending.
+  6. Copies (same trailing UUID, or same title and non-empty abstract)
+     share a dup_group_id and are never removed; the shown copy is the
+     one in the best front end group, then the lowest record id.
+  7. Stops if the run's records are not exactly the rules file's
+     needs_llm records, or one has no class, or --out is inside the run
+     folder.
+  8. Samples in the checks use the seed 20261027.
+  9. Reads harvest_2026_10_20, rules_2026_10_v2.csv,
+     needs_llm_qwen3.6-35b-a3b_nofa and label150_qwen3.6-35b-a3b_nofa by
+     default, written into the code: a new harvest needs these changed
+     or given.
+Details: below.
 
 The last step of the Lunaris BC filter (filter 3): put the step 1 rule
 results and the full LLM run together into one table, one row per record,

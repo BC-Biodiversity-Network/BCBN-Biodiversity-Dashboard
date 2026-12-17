@@ -1,4 +1,18 @@
 #!/bin/bash
+# What it does: Shows a filter 2 run's progress and errors, by running
+#   status.py in the right Python environment.
+# When to run: With a new Lunaris harvest, during step L3b, as often as
+#   wanted (how often the harvest is run is not decided yet).
+# Where it runs: Fir (login node).
+# Input:
+#   - The run folder given (default: the current folder). Written by
+#     make_batches.py (L3a) and run_batch.py (L3b).
+#   - The login Python environment on /scratch (LUNARIS_LLM_VENV, default
+#     $LUNARIS_BASE/venv).
+# Output: none; status.py only prints.
+# Rules: None: it only loads Python and runs status.py.
+# Details: in the comments below.
+#
 # Show a run's progress and errors in one command, on the Fir login node.
 #
 #   /scratch/$USER/lunaris_llm/code/fir/status.sh /scratch/$USER/lunaris_llm/runs/test900

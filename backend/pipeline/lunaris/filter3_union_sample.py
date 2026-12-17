@@ -1,5 +1,25 @@
 """
-filter3_union_sample.py
+What it does: A blind check of the union build: a sample of 30 datasets
+  the site gains from the 35b filter 2 run.
+When to run: Not part of the update: a one-off check after
+  build_filter3_union.py (no date given); kept for the record.
+Where it runs: the Mac.
+Input:
+  - --union: filter3_final_union/filter3_merged.csv. Written by
+    build_filter3_union.py (L8c).
+  - The 35b full run's merged CSV. Written by merge_results.py (L3c).
+  - filter2_hand_decisions.csv next to this script. Hand-kept, in git.
+  - lunaris_full_harvest.parquet. Written by lunaris_harvest_only.py
+    (L1).
+Output: in --results; read by no script.
+  - sample30_union_new_bcdata_records.txt and
+    sample30_union_new_bcdata_answers.csv.
+Rules:
+  1. The pool: front end group bc_data, kept only by the 35b run, the
+     shown copy of each copy group.
+  2. 30 records, seed 20261027.
+  3. Stops if either output file exists already.
+Details: below.
 
 An independent check of the union build (build_filter3_union.py): a sample
 of the records the front end would gain from the 35b run, that is

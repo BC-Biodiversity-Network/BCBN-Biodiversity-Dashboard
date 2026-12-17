@@ -1,5 +1,27 @@
 """
-place_pick_groups.py
+What it does: Statistics only: looks for a group of the place lookup's
+  drawn names in which none of Claude's draft readings was wrong or
+  unsure.
+When to run: Not part of the update: a statistics-only look at the place
+  lookup trial (2026-11-03); kept for the record. Nothing it writes is
+  read by the site.
+Where it runs: the Mac.
+Input:
+  - --stage3: hand_check.csv and names.csv. Written by
+    place_pick_checks.py.
+  - --run: answers.jsonl. Written by place_pick_run.py.
+  - --input: items.jsonl.gz. Written by place_pick_prepare.py.
+  - --datasets: data/lunaris_export/lunaris_datasets.parquet. Written by
+    export_lunaris_datasets.py (L9).
+Output: in --out, which must not exist yet; read by no script.
+  - features.csv, groups.csv and report.txt.
+Rules:
+  1. Ten features per drawn name (class, catalogue, feature class,
+     drawing rule, province next to the name, same number, one
+     candidate, in title, quote from the list, large-area word).
+  2. Every group of one, two or three features is counted; groups of
+     at least 15 names with no wrong and no unsure reading are listed.
+Details: below.
 
 Statistics only (2026-11-03): look for a group of the place lookup's drawn
 names (stage 3's hand_check.csv, 349 names with Claude's draft readings)

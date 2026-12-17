@@ -1,13 +1,35 @@
 """
-build_lunaris_candidates.py
+What it does: Applies the old biodiversity keyword filter
+  (lunaris_keywords.py) to a Lunaris harvest and writes the records it
+  keeps, with the words that kept each one.
+When to run: Not part of the update: the old keyword filter (filter 1),
+  which the model filter (filter 2, L3) replaced; kept for the record.
+  Nothing in the update reads its output.
+Where it runs: the Mac.
+Input:
+  - --harvest (default exploration/lunaris/harvest/
+    lunaris_full_harvest.parquet). Written by lunaris_harvest_only.py
+    (L1).
+Output:
+  - --out (default data/lunaris_biodiv_candidates.parquet): the kept
+    records, every column plus matched_keywords. Read only by
+    build_lunaris_taxa.py.
+Rules:
+  1. A record is kept when lunaris_keywords.is_biodiversity says so
+     (the rules are listed there).
+  2. The harvest's row order is kept; an existing output is written
+     over.
+Details: below.
 
 Apply the biodiversity keyword filter to the Lunaris harvest and write the
 records that survive.
 
 This is the Lunaris counterpart of build_bc_clean.py: the harvest is the wide
-unfiltered copy, and this step turns it into the product everything downstream
-reads. Until this existed the surviving records were only ever a number printed
-by a one-off script, never a file.
+unfiltered copy, and this step turned it into the product everything
+downstream read. Filter 2 (llm/make_batches.py) now reads the full harvest
+instead, and only build_lunaris_taxa.py reads this file. Until this existed
+the surviving records were only ever a number printed by a one-off script,
+never a file.
 
 The rules live in lunaris_keywords.py and are imported, never copied. Each
 script used to keep its own copy of the keyword list and they drifted apart,

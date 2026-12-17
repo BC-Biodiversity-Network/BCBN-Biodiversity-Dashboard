@@ -1,5 +1,35 @@
 """
-filter2_35b_followups.py
+What it does: Two follow-ups to compare_filter2_35b.py: a fair score of
+  the two filter 2 models on the reviewed test records in the harvest,
+  and a blind sample of records filter 3 shows but the 35b run no
+  longer keeps.
+When to run: Not part of the update: a one-off comparison from October
+  2026 (Results/filter2_35b_compare_2026-10-27); kept for the record.
+  Its helpers are used by filter2_35b_check_new.py and
+  filter3_union_sample.py.
+Where it runs: the Mac.
+Input:
+  - The two full runs' and the two test900 runs' merged CSVs. Written
+    by merge_results.py (L3c).
+  - filter2_hand_decisions.csv next to this script. Hand-kept, in git.
+  - filter3_final/filter3_merged.csv. Written by build_filter3_final.py
+    (L7).
+  - lunaris_full_harvest.parquet. Written by lunaris_harvest_only.py
+    (L1).
+  - exploration/llm/test_set_reviewed_harvest_2026_10.csv: the reviewed
+    test labels.
+Output: none of it is read by a script; it is for a person to read.
+  - in --out: fair_scores_249.csv, full_runs_disagree_249.csv,
+    bc_data_dropped_by_35b_split.csv and followups_report.md.
+  - in --results: sample40_records.txt and sample40_answers.csv.
+Rules:
+  1. Scores as score_table.py does (decide(), the reviewed weights), on
+     the reviewed records that are in the harvest; a full run's verdict
+     is its keep set (decide() plus the hand decisions).
+  2. The sample: 40 records, seed 20261027; the record text and the
+     answers go in separate files, so the reader is not anchored.
+  3. Stops if an output file exists already.
+Details: below.
 
 Two follow-ups to compare_filter2_35b.py. Reads only; writes new files.
 

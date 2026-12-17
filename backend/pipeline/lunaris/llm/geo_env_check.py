@@ -1,5 +1,26 @@
 """
-geo_env_check.py
+What it does: Checks in a few seconds that the Python packages the
+  geography job needs are there and measure boxes exactly as on the
+  Mac, and finds pyproj's data folder.
+When to run: With a new Lunaris harvest, step L6b (how often is not
+  decided yet): fir/geo_filter.sbatch runs it before anything else.
+Where it runs: Fir (GPU job); on the Mac it prints nothing for
+  --proj-data.
+Input:
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+  - The loaded PROJ library and its proj.db.
+Output: none; it prints the PROJ data folder (--proj-data) or the
+  check lines, and exits 0 or 1.
+Rules:
+  1. The point (-123, 49) projected to EPSG:6933 and three fixed boxes'
+     shares must match the Mac's numbers (MAC_POINT, MAC_SHARES) within
+     a relative 1e-9, or it exits 1.
+  2. pyproj must find its data folder without a warning, and proj.db
+     must be from the same PROJ version as the library, or it exits 1.
+  3. The PROJ data folder is the share/proj next to the loaded PROJ
+     library.
+Details: below.
 
 Check, in a few seconds, that the Python packages the BC filter's job needs
 are there and work as on the Mac, before the job does anything else

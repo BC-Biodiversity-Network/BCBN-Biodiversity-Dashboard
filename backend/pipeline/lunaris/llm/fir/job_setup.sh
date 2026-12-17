@@ -1,4 +1,34 @@
-# Shared setup for the Fir job scripts (llm_array.sbatch and bench_decode.sbatch).
+# What it does: Shared setup for the Fir jobs: copies the code, the
+#   Ollama program and the model to the node's own disk, builds Python
+#   there, and starts a private Ollama server.
+# When to run: Never run on its own; sourced by fir/llm_array.sbatch
+#   (L3b), fir/geo_filter.sbatch (L6b), fir/place_pick.sbatch and
+#   fir/bench_decode.sbatch.
+# Where it runs: Fir (GPU job).
+# Input:
+#   - The code folder (LUNARIS_LLM_CODE, default $LUNARIS_BASE/code).
+#   - The Ollama program (LUNARIS_OLLAMA_DIR, default
+#     $LUNARIS_BASE/ollama) and model store (LUNARIS_MODELS_DIR, default
+#     $LUNARIS_BASE/models).
+#   - The Alliance's Python wheels (pandas 3.0.5, duckdb 1.5.3 and any
+#     EXTRA_WHEELS); nothing is downloaded from the internet.
+# Output:
+#   - The copies on the node's temporary disk ($SLURM_TMPDIR/lunaris),
+#     which Slurm empties after the job. The server log goes to the file
+#     the job script names.
+# Rules:
+#   1. Each copy or install may take 600 seconds (STAGE_TIMEOUT); a copy
+#      is tried up to 3 times; then the job stops with exit 6.
+#   2. A copy must hold as many files and as many executable files as its
+#      source, or the job stops with exit 6.
+#   3. Copies keep links and file times only, not owners or permission
+#      lists.
+#   4. Ollama uses only its CUDA 13 libraries (OLLAMA_LLM_LIBRARY
+#      cuda_v13) unless set otherwise, and keeps the model loaded.
+# Details: in the comments below.
+#
+# Shared setup for the Fir job scripts (llm_array.sbatch, geo_filter.sbatch,
+# place_pick.sbatch and bench_decode.sbatch).
 # It is sourced by them, not run on its own.
 #
 # Why it exists. On 2026-10-19 Fir's /home was unreachable from some nodes for

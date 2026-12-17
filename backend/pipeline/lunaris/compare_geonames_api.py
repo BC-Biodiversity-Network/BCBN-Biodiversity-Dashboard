@@ -1,5 +1,16 @@
 """
-compare_geonames_api.py  (placeholder, not written yet)
+What it does: Nothing yet: a placeholder that was never written. The
+  plan below is to compare our local GeoNames lookup with the GeoNames
+  search API on a sample of pass 1 place names.
+When to run: Not part of the update: a placeholder for a comparison
+  that was never written; kept for the record. Run now, it only prints
+  one line, ignores any arguments and sends nothing.
+Where it runs: the Mac.
+Input: none today (the plan: a pass 1 run folder and the
+  GEONAMES_USERNAME environment variable).
+Output: none.
+Rules: None: it only prints that it is a placeholder.
+Details: below.
 
 Later: compare our local lookup (geonames_lookup.py) with the GeoNames
 search API (https://secure.geonames.org/searchJSON) on a sample of place

@@ -1,5 +1,44 @@
 """
-export_dataset_source_checks.py
+What it does: Writes what the November 2026 check of the original
+  catalogues found for each shown Lunaris dataset (access, licences,
+  still there), for the dataset page and the Access filter.
+When to run: With a new Lunaris harvest, step L10 (how often is not
+  decided yet), after L9. A new harvest also needs a new source check:
+  this script only turns that check into the site's file.
+Where it runs: the Mac.
+Input:
+  - --table and --not-checked: source_check_table.csv and
+    not_checked.csv in Results/lunaris_source_check_2026-11/, from the
+    November 2026 source check (its script is not in this repo).
+  - --hand: hand_check_2026-11-02.csv in the same folder: Lucia's hand
+    checks.
+  - --datasets: data/lunaris_export/lunaris_datasets.parquet. Written by
+    export_lunaris_datasets.py (L9).
+Output:
+  - --out (default data/api/dataset_source_checks.parquet): one row per
+    checked dataset. Read by the site's API (backend/api/db.py,
+    datasets.py, dataset_licences.py).
+Rules:
+  1. Stops if the output file exists already (move it aside first).
+  2. The API check's datasets listed in not_checked.csv are left out; a
+     hand check replaces the API check's row for the same dataset.
+  3. Stops if the check names a dataset the site does not show, or a
+     dataset is checked twice by hand.
+  4. Access words become one of 12 values; the BC Data Catalogue's
+     "restricted" is split by its download_audience.
+  5. A hand check is matched by record id for the Water Hub copies in
+     CanWIN and for PANGAEA, by link for the rest; it stops when no
+     shown dataset matches.
+  6. FRDR, Water Hub and PANGAEA hand checks must say Open, or it stops;
+     a hand check from a catalogue it does not know stops it.
+  7. Checked on 2026-11-02; the FRDR, Water Hub and PANGAEA hand checks
+     2026-11-03.
+  8. Zenodo's licence id is replaced by the name and link of Zenodo's
+     own DataCite record when that names the same licence.
+  9. Reads Results/lunaris_source_check_2026-11 (an absolute path on
+     the Mac) by default, written into the code: a new source check
+     needs this changed or given.
+Details: below.
 
 Writes backend/data/api/dataset_source_checks.parquet: what the November
 2026 source check found for each shown Lunaris dataset it checked, for the

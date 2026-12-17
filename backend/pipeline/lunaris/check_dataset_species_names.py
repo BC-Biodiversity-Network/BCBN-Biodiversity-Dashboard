@@ -1,5 +1,52 @@
 """
-check_dataset_species_names.py
+What it does: Checks every row of the hand-checked name list by fixed
+  rules, partly by asking GBIF's species API, and writes each row's
+  status (confirmed, deferred or rejected) back into the list.
+When to run: Every month, step L11b, when rows were added to
+  dataset_species_names_manual.csv: it must follow every GBIF update,
+  because it checks names against the species in
+  species_card_gbif.parquet. Run match_dataset_species.py (L11a) again
+  afterwards, so the new confirmed rows are used.
+Where it runs: the Mac (it asks GBIF's API unless --offline).
+Input:
+  - --manual: dataset_species_names_manual.csv next to this script.
+    Hand-kept, in git.
+  - --matches: data/lunaris_species_match/
+    dataset_species_matches.parquet, for the names as written. Written
+    by match_dataset_species.py (L11a).
+  - data/api/species_card_gbif.parquet and
+    data/api/bcsee_status_by_gbif_species.parquet. Written by
+    pipeline/gbif/build_species_tables.py (step 6) and
+    pipeline/bcsee/build_bcsee_status_display.py (step 10).
+  - --cache: data/lunaris_species_match/gbif_name_checks.json, earlier
+    GBIF answers, if there.
+  - GBIF's species API (species/match and species), for names not in
+    the cache.
+Output:
+  - dataset_species_names_manual.csv, written over with status,
+    evidence, checked_by and checked_date filled. Read by
+    match_dataset_species.py (L11a) and export_dataset_species_links.py
+    (L11c).
+  - gbif_name_checks.json: the cache, with any new answers. Read by this
+    script on its next run.
+Rules:
+  1. Rows listed in FOR_REVIEW (subspecies, varieties, populations,
+     common names BCSEE lacks, other Latin endings) are always deferred.
+  2. Rows whose reason starts "Plural:" are confirmed only if the name
+     without its final "s" or "es" is a species-level BCSEE English name
+     of that species.
+  3. Common names are confirmed only if they differ from a species-level
+     BCSEE English name only by spaces, hyphens, apostrophes, case, a
+     final "s" or "es", or a US spelling (gray, harbor, color, colored).
+  4. Scientific names: rejected if GBIF has that exact name for another
+     species; confirmed if GBIF has no other taxon with that name and
+     its match goes to our species; otherwise deferred.
+  5. Names are compared without subgenus and without case.
+  6. New GBIF calls wait 1 second apart; --offline uses only the cache.
+  7. Every row it confirms or rejects gets checked_by "Lucia" and
+     checked_date 2026-10-29, written into the code: a later run stamps
+     that same date.
+Details: below.
 
 Checks the rows of the hand-checked name list for species matching
 (dataset_species_names_manual.csv, read by match_dataset_species.py) by

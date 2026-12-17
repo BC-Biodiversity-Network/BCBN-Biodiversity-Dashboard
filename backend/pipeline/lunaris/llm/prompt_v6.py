@@ -1,4 +1,29 @@
 """
+What it does: Holds the filter 2 question: the instructions, the worked
+  examples, the answer schema, the check that an answer fits it, and
+  how a record is turned into prompt text.
+When to run: Never run on its own; used by make_batches.py (L3a),
+  run_batch.py (L3b), merge_results.py (L3c), prompt_variants.py,
+  run_files.py, ollama_client.py, vllm_client.py, geo_filter_prepare.py,
+  geo_filter_run.py, bench_decode.py, place_pick_prepare.py,
+  place_pick_run.py, exploration/llm/run_trial.py and DataONE's
+  filter 2 scripts.
+Where it runs: either.
+Input:
+  - prompt_examples_v6.json next to this file: the worked examples.
+    Hand-kept, in git.
+Output: none; it only returns text and checks.
+Rules:
+  1. Only the title, the subjects and the abstract go into the prompt;
+     a missing or empty field is left out.
+  2. An answer fits only if it has every field and no other, each of
+     the right kind, and every fixed-list field uses one of its values.
+  3. It does not decide whether a record is biodiversity data: that is
+     decide() in exploration/llm/score_trial.py, run afterwards.
+  4. Changing anything that ends up in the prompt means raising
+     PROMPT_VERSION (now 6).
+Details: below.
+
 The question the Lunaris LLM filter asks about each record: prompt version 6.
 
 Everything that decides what the model is asked lives here: the written
@@ -6,7 +31,7 @@ instructions, the worked examples (in prompt_examples_v6.json next to this
 file), the answer schema, the check that an answer fits that schema, and how
 one record is turned into prompt text.
 
-It is shared by two callers:
+It is shared by two main callers (the others are listed under When to run):
 
   exploration/llm/run_trial.py   the Mac run, Gemini or Ollama, one record at
                                  a time with a cache folder

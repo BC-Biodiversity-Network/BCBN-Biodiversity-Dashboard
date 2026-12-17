@@ -1,4 +1,26 @@
 """
+What it does: Holds pass 2 of filter 3's geography prompt (version C4),
+  which asks the model for facts about where the data were collected,
+  and the checks on its answer.
+When to run: Never run on its own; used by geo_filter_prepare.py (L6a),
+  geo_filter_run.py (L6b), geo_prompt_variants.py and
+  geo_pass2_trial.py.
+Where it runs: either.
+Input: none (the record, BC's outline, pass 1's places and their
+  lookups come from the caller).
+Output: none; it returns the prompt and the checks.
+Rules:
+  1. The prompt is the instructions, the record (with each box's share
+     inside and outside BC), then the Place list with GeoNames
+     candidates (geo_pass2_places.py).
+  2. The model gives facts only: in_bc (yes, no, unclear) and
+     other_canada, outside_canada, canada_wide, global (yes, no). Code
+     works out the class (geo_pass2_classes.py).
+  3. Evidence items are checked against the prompt after the
+     instructions, and the reason against in_bc; both only flag and
+     never change an answer.
+Details: below.
+
 Pass 2 of the Lunaris BC filter's geography step: prompt version C4, the
 version the filter uses.
 

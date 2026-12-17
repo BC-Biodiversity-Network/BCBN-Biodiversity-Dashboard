@@ -1,5 +1,35 @@
 """
-build_geonames_lookup.py
+What it does: Builds the GeoNames place-name table that the geography
+  run's lookup reads, from GeoNames' export files.
+When to run: Not with every harvest: step L5, run once before the first
+  L6 run, and again only when the GeoNames files in data/geonames/ are
+  replaced. The table is then copied to Fir.
+Where it runs: the Mac.
+Input: in --geonames (default backend/data/geonames/).
+  - allCountries.txt, alternateNamesV2.txt, admin1CodesASCII.txt,
+    countryInfo.txt and featureCodes_en.txt: GeoNames' export files,
+    downloaded by hand (see SOURCE_geonames.md there).
+Output: next to --out (default data/geonames/geonames_lookup.parquet).
+  - geonames_lookup.parquet: one row per name of each place. Read by
+    geonames_lookup.py, and so by geo_filter_run.py (L6b) on Fir, and by
+    place_lookup_rules.py and place_pick_checks.py.
+  - geonames_codes.json: the name of each code. Read by
+    geonames_lookup.py.
+  - geonames_lookup_build.txt: counts and what was skipped. Read by no
+    script; it is for checking by hand.
+Rules:
+  1. One row per main name, per ASCII name where it differs from the
+     main name, and per alternate name.
+  2. Skips 13 kinds of alternate "names" that are not names (web links,
+     Wikidata ids, postal codes, airport and station codes and so on;
+     SKIPPED_CODES).
+  3. Skips a name that is empty once normalised.
+  4. region is bc for country CA and province code 02, canada_other for
+     the rest of Canada, outside_canada for everything else.
+  5. Rows are sorted by the normalised name, 100,000 rows per group.
+  6. DuckDB may use 8 GB of memory (--memory-limit) and spills to disk
+     beyond it.
+Details: below.
 
 Build the GeoNames lookup table that geonames_lookup.py queries, from the
 GeoNames export files already in backend/data/geonames/ (see

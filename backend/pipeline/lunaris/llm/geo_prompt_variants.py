@@ -1,4 +1,23 @@
 """
+What it does: Makes the two variants of the geography prompts: lunaris
+  (as every Lunaris run used them) and dataone.
+When to run: Never run on its own; used by geo_filter_run.py (L6b),
+  geo_pass2_trial.py and DataONE's prepare_filter3_input.py and
+  build_filter3_final.py.
+Where it runs: either.
+Input: input.json's geo_prompt_variant, from the caller. Written by
+  geo_filter_prepare.py (L6a) or DataONE's prepare_filter3_input.py.
+Output: none; it returns prompts and the instructions' fingerprints.
+Rules:
+  1. An input folder with no geo_prompt_variant is lunaris.
+  2. dataone: "from a Canadian research data catalogue" becomes "from a
+     research data catalogue" in both passes' instructions, and the
+     record part is DataONE's layout.
+  3. The prompt builders have no default variant: every caller must
+     name one, or it fails.
+  4. Any other variant name is refused.
+Details: below.
+
 Variants of the BC filter's geography prompts (filter 3): pass 1 v3
 (geo_prompt_v3.py) and pass 2 C4 (geo_pass2_prompt_c4.py), the way
 prompt_variants.py makes variants of filter 2's prompt v6.

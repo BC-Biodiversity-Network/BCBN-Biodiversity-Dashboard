@@ -42,6 +42,25 @@
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 #SBATCH --time=03:00:00
+#
+# What it does: The Slurm job for one part of the place lookup trial's
+#   model step: copies what it runs to the node, starts Ollama and runs
+#   place_pick_run.py.
+# When to run: Not part of the update: stage 2 of the place lookup trial
+#   planned 2026-11-03; kept for the record. Submitted by
+#   fir/place_pick_submit.sh.
+# Where it runs: Fir (GPU job).
+# Input:
+#   - INPUT_DIR: the input folder. Written by place_pick_prepare.py.
+#   - The code, Ollama program and model store, copied by
+#     fir/job_setup.sh.
+# Output: in RUN_DIR: the server log, flash_attention.txt, and everything
+#   place_pick_run.py writes.
+# Rules:
+#   1. Stops (exit 1) if the flash attention setting differs from the run
+#      folder's record.
+#   2. Defaults: 2 CPUs, 8G, 3 hours.
+# Details: in the comments above the #SBATCH lines.
 
 # Modules first: some module scripts trip over "set -u".
 module load python/3.12

@@ -1,5 +1,29 @@
 """
-filter3_checks.py
+What it does: Writes the checks on filter 3's table for a person to read:
+  counts, samples with each record's text as harvested, the accuracy on
+  the labelled records, and what changed since an earlier table.
+When to run: Never run on its own; used by build_filter3_final.py (L7),
+  and its helpers by compare_filter2_35b.py (L8a),
+  filter2_35b_followups.py and DataONE's build_filter2_union.py and
+  build_filter3_final.py.
+Where it runs: the Mac.
+Input: from build_filter3_final.py: the table, the rules, both passes'
+  answers, the harvest, the label set and the earlier label run, and the
+  previous filter3_merged.csv if given.
+Output:
+  - filter3_checks.xlsx in the output folder: the samples. Read by no
+    script.
+  - The report as Markdown, returned to build_filter3_final.py, which
+    writes it.
+Rules:
+  1. It changes no class; it only counts and samples.
+  2. Every sample uses the seed 20261027.
+  3. Samples: 25 records the box rule filled in, 20 per catalogue
+     checked, and the unknown records (all of them up to 100, else 30).
+  4. Prompts over 80% of the context are reported as close to the
+     limit.
+  5. Characters Excel refuses are replaced and counted.
+Details: below.
 
 The checks on filter 3's merged table (build_filter3_final.py), written for
 a person to read: counts, samples drawn with a fixed seed, the accuracy on

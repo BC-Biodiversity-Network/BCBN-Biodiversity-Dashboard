@@ -1,5 +1,53 @@
 """
-geo_filter_run.py
+What it does: Runs filter 3's two model passes on a list of records with
+  one model: pass 1 finds the place names, the GeoNames lookup finds
+  each one's places, pass 2 gives the facts, and code works out the
+  class.
+When to run: With a new Lunaris harvest, step L6b (how often is not
+  decided yet), and again in L8b for the records the second filter 2
+  run adds. Started by fir/geo_filter.sbatch.
+Where it runs: Fir (GPU job); on the Mac only for a test.
+Input:
+  - --input: sample.csv, records.jsonl.gz and input.json. Written by
+    geo_filter_prepare.py (L6a), or by compare_filter2_35b.py (L8a)
+    through it.
+  - --table and --codes: geonames_lookup.parquet and
+    geonames_codes.json. Written by build_geonames_lookup.py (L5).
+  - geonames_hand_entries.csv and the other GeoNames word lists next to
+    geonames_lookup.py. Hand-kept, in git.
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+  - The Ollama server the job started, and its log (--server-log).
+  - The run folder's own files from earlier jobs, if any.
+Output: in --out, the run folder (listed below). pass1/answers.jsonl,
+  pass1/lookup.jsonl, pass2/answers.jsonl and run.json are read by
+  build_filter3_final.py (L7), build_filter3_union.py (L8c),
+  export_lunaris_datasets.py (L9, pass 1 only), geo_pass2_score.py and
+  DataONE's build_filter3_final.py; the progress files and logs by
+  geo_filter_status.py.
+Rules:
+  1. Stops before asking anything (exit 1) if a pass 1 prompt rebuilt
+     here differs from the Mac's fingerprint, or the folder holds
+     answers from another model, digest or prompt variant.
+  2. The same GPU, loading and flash attention checks as run_batch.py
+     (exit 5, 6 or 1).
+  3. Pass 1 for every record without an answer; the lookup for every
+     place pass 1 kept; pass 2 for every record without an answer or
+     whose pass 2 prompt would now differ. A record whose pass 1 failed
+     is not asked pass 2.
+  4. Pass 1 places whose as_written is not in the record's own text are
+     dropped, and repeats of a name and role removed.
+  5. A failed answer is asked once more at once, except a context_full
+     one (Ollama cut the prompt), kept for a run with a larger context.
+  6. Pass 2's class is worked out by geo_pass2_classes.decide.
+  7. --part K of --parts N does the records whose number leaves K when
+     divided by N; another job holding the part's lock stops this one
+     (exit 3).
+  8. The merged files are written only when every record of the run
+     has a result from both passes.
+  9. Defaults: model qwen3.5:4b, context 16,384 tokens, load timeout
+     360 seconds.
+Details: below.
 
 Run the BC filter's two LLM passes on a list of records with one model:
 pass 1 v3 (geo_prompt_v3.py, the place names), the local GeoNames lookup

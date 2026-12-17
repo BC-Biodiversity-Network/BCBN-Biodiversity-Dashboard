@@ -1,4 +1,19 @@
 """
+What it does: Makes variants of the filter 2 prompt (v6) that differ
+  only in their first sentence.
+When to run: Never run on its own; used by run_batch.py (L3b) and
+  DataONE's filter 2 scripts.
+Where it runs: either.
+Input: none (prompt v6 from prompt_v6.py).
+Output: none; it only returns prompt text.
+Rules:
+  1. v6: prompt v6 exactly, the default and what every Lunaris run
+     used.
+  2. v6_dataone: the first sentence says "a research data catalogue"
+     instead of "a Canadian research data catalogue".
+  3. A run folder whose run.json has no prompt_variant is v6.
+Details: below.
+
 Variants of prompt v6: the same question with a different first sentence.
 
 prompt_v6.py is not changed. A variant takes v6's instructions (the

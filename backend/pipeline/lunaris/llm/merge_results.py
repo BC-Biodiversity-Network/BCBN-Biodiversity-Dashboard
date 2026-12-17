@@ -1,4 +1,27 @@
 """
+What it does: Gathers a filter 2 run's answers into one CSV, one row per
+  record, in the run's input order.
+When to run: With a new Lunaris harvest, step L3c (how often is not
+  decided yet), once status.py shows every batch done.
+Where it runs: either (on Fir after the run, or on the Mac on a copy).
+Input:
+  - The run folder: run.json, inputs/, results/ and errors/. Written by
+    make_batches.py (L3a) and run_batch.py (L3b).
+Output:
+  - trial_<label>_v6_<run folder>.csv in the run folder (or --out): one
+    row per record. Read by build_bc_filter_rules.py (L4),
+    compare_filter2_35b.py (L8a), build_filter3_union.py (L8c),
+    export_lunaris_datasets.py (L9) and the follow-up checks.
+  - the same name ending .about.json: model digest, settings and
+    timings. Read by no script; it is for telling runs apart.
+Rules:
+  1. A record with no valid answer gets a row with only record_id and
+     model_error (its last error, or "not run yet").
+  2. Writes nothing if any record failed or was not run, unless
+     --allow-incomplete.
+  3. Writes nothing if the answers come from more than one model digest.
+Details: below.
+
 Gather a run's answers into one CSV, in the same format as run_trial.py's.
 
 The rows come out in the order of the run's input records, built by the same

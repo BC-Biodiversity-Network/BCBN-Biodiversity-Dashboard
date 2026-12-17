@@ -1,6 +1,33 @@
 """
-The record part of the geography prompts (geo_prompt_v3.py, and the earlier
-versions 1 and 2).
+What it does: Writes the record part of the geography prompts: every
+  field exactly as harvested, with our notes on boxes and points on
+  lines of their own.
+When to run: Never run on its own; used by geo_prompt_v3.py,
+  geo_pass2_prompt_c4.py and geo_prompt_variants.py (so by L6a and
+  L6b), build_label_sample.py, and DataONE's export_dataone_datasets.py
+  and filter3_records.py.
+Where it runs: either.
+Input: none (the record and BC's outline come from the caller).
+Output: none; it returns the text.
+Rules:
+  1. Fields are shown as harvested, never corrected; empty ones are
+     left out. Order: title, keywords, abstract, place-name field,
+     publisher, record identifier, boxes, points.
+  2. A box's note gives its share in BC and its cover of BC, measured by
+     bc_filter_rules.measure_box; pass 2 also gives the share outside
+     BC. A share under 1% is "less than 1%"; a box not wholly in BC is
+     never shown as 100% in BC.
+  3. Boxes that look swapped, or that cross the 180 degree line, get a
+     note; their numbers stay as recorded.
+  4. A point outside BC that would fall in BC with a minus sign on its
+     longitude gets a note that the sign is probably missing.
+  5. DataONE records get their own layout (dataone_record_text), in
+     which a west > east box is measured under each of its readings.
+Details: below.
+
+The record part of the geography prompts (pass 1, geo_prompt_v3.py, and the
+earlier versions 1 and 2; pass 2, geo_pass2_prompt_c4.py), and, below,
+its DataONE layout (dataone_record_text).
 
 Every version of the geography prompt shows the model the record in the same
 way, so the versions can be compared on their instructions alone. Every field

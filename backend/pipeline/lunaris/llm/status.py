@@ -1,4 +1,24 @@
 """
+What it does: Shows how far a filter 2 run has got: records and batches
+  done, open errors, speed, time left, and the command that resubmits
+  what is unfinished.
+When to run: With a new Lunaris harvest, during step L3b, as often as
+  wanted (how often the harvest is run is not decided yet).
+Where it runs: Fir (login node), through fir/status.sh.
+Input:
+  - The run folder: run.json, inputs/, results/, errors/ and
+    logs/gpu_failures.jsonl. Written by make_batches.py (L3a) and
+    run_batch.py (L3b).
+  - The Slurm queue (squeue), for this user's lunaris-llm jobs.
+Output: none; it only prints.
+Rules:
+  1. A record is done when it has a valid answer, by the same rule as
+     run_batch.py (run_files.valid_results).
+  2. The speed is measured over the last hour.
+  3. The suggested resubmit command runs 18 batches at once by default
+     (--throttle).
+Details: below.
+
 Show how far a run has got, in one command.
 
 Prints: records done out of the total, batches done, part done and not

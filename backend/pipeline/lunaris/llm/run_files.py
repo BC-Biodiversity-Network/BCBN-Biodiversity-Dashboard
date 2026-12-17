@@ -1,4 +1,24 @@
 """
+What it does: Names the files of one filter 2 run folder and reads and
+  writes them, so every script agrees on what counts as done.
+When to run: Never run on its own; used by make_batches.py (L3a),
+  run_batch.py (L3b), status.py, merge_results.py (L3c),
+  geo_filter_prepare.py, geo_filter_run.py, place_pick_run.py,
+  bench_decode.py and DataONE's filter 2 and 3 scripts.
+Where it runs: either.
+Input: the run folder's run.json, inputs/, results/ and errors/.
+Output: lines appended to results/, errors/ and
+  logs/gpu_failures.jsonl, for its callers.
+Rules:
+  1. An answer counts only if it has this prompt version (6), the run's
+     model and the prompt fingerprint made on the Mac, and fits the
+     schema. If a record has two, the first is kept.
+  2. A half-written last line of a results or errors file is cut off
+     before more is added.
+  3. Each error is grouped by how its message starts (context_full,
+     schema, bad_json, timeout_or_network and so on).
+Details: below.
+
 The files of one cluster run, and the small helpers that read and write them.
 
 A run is one folder, for example ~/scratch/lunaris_llm/runs/test900 on Fir or

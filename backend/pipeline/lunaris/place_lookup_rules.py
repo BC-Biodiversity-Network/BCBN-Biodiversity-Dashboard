@@ -1,5 +1,42 @@
 """
-place_lookup_rules.py
+What it does: Stage 1 of the place lookup trial: for every place name
+  pass 1 found in a shown dataset, decides by rules whether one GeoNames
+  place is drawn, none is, or the model must decide, and writes the
+  candidate lists the model will see.
+When to run: Not part of the update: stage 1 of the place lookup trial
+  planned 2026-11-03; kept for the record. Nothing it writes is read by
+  the site. Its in_map_scope and is_large are used by
+  record_text_coordinates.py and place_drawing_rules.py.
+Where it runs: the Mac.
+Input:
+  - --datasets: data/lunaris_export/lunaris_datasets.parquet (its
+    looked_up_places). Written by export_lunaris_datasets.py (L9).
+  - The GeoNames table, data/geonames/geonames_lookup.parquet, and the
+    word lists next to geonames_lookup.py. Written by
+    build_geonames_lookup.py (L5); the lists are hand-kept, in git.
+  - place_rules_too_broad.csv next to this script. Hand-kept, in git.
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+Output: in --out (default data/lunaris_place_lookup/stage1), which must
+  not exist yet.
+  - names.csv and counts.txt: for a person to read.
+  - model_items.jsonl: the datasets with names left to the model. Read
+    by llm/place_pick_prepare.py.
+Rules:
+  1. The first that applies decides: affiliation (every mention is an
+     author's institution), too_broad_list, too_generic, not_found,
+     approximate_only (all not drawn); model_contains (names of at
+     least 5 letters found inside longer GeoNames names: the model
+     decides); record_place_list; written_with_hint; large_area (not
+     drawn); otherwise the model decides.
+  2. The two hint rules use exact matches only.
+  3. Large areas: countries, provinces, regions, oceans, seas, gulfs,
+     ranges, straits, island chains and second-level divisions (BC's
+     regional districts, US counties), or a place with no coordinates.
+  4. A name with more than 40 candidates shows every one in BC, across
+     its border or in Canada, and the best 20 of the rest; the others
+     only as counts by country.
+Details: below.
 
 Stage 1 of the new place lookup (planned 2026-11-03): for every place name
 pass 1 found in a shown Lunaris dataset, decide by simple rules whether it

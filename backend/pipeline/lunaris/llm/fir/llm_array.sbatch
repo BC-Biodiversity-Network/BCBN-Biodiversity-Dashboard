@@ -53,6 +53,36 @@
 # 3 hours or less lands in gpubase_bygpu_b1, the partition that starts soonest.
 #SBATCH --time=03:00:00
 #SBATCH --output=logs/%x_%A_%a.out
+#
+# What it does: The Slurm job for one filter 2 batch: copies what it runs
+#   to the node, starts a private model server, runs run_batch.py, and
+#   stops the server.
+# When to run: With a new Lunaris harvest, step L3b (how often is not
+#   decided yet). Submitted by fir/submit.sh, not by hand.
+# Where it runs: Fir (GPU job).
+# Input:
+#   - The run folder (the folder it was submitted from): run.json for the
+#     model, and the batch the array task number names. Written by
+#     make_batches.py (L3a) or new_model_run.py.
+#   - The code, the Ollama program and the model store on /scratch,
+#     copied to the node by fir/job_setup.sh.
+# Output: in the run folder.
+#   - logs/ollama_<array>_<batch>.log (or vllm_...): the server's log.
+#     Read by run_batch.py, for the GPU and flash attention checks.
+#   - flash_attention.txt, written by the first job of a run. Read by
+#     later jobs and by submit.sh.
+#   - results/ and errors/ of the batch, through run_batch.py (L3b).
+#   - The Slurm log in logs/, ending "end ... exit N".
+# Rules:
+#   1. Stops (exit 1) if the flash attention setting differs from the one
+#      the run folder records.
+#   2. Warns when WORKERS times NUM_CTX is more than 16,384 on the
+#      1g.10gb slice.
+#   3. Defaults: 1g.10gb slice, 2 CPUs, 8G, 3 hours, context 16,384,
+#      threads as many as the job's CPUs, load timeout 360 seconds.
+#   4. Exit codes are run_batch.py's, plus 6 when copying to the node or
+#      building Python there failed.
+# Details: in the comments above the #SBATCH lines.
 
 # Modules first: some module scripts trip over "set -u". VLLM_MODULES can
 # name extra modules the vLLM test needs, if any.

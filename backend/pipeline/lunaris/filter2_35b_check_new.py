@@ -1,5 +1,31 @@
 """
-filter2_35b_check_new.py
+What it does: A second blind check of the 35b filter 2 run: a sample of
+  40 records only the 35b run keeps, and more facts added to the
+  earlier 40-record sample.
+When to run: Not part of the update: a one-off check from October 2026
+  (Results/filter2_35b_compare_2026-10-27); kept for the record. Its
+  helpers are used by filter3_union_sample.py.
+Where it runs: the Mac.
+Input:
+  - The two full runs' merged CSVs. Written by merge_results.py (L3c).
+  - filter2_hand_decisions.csv next to this script. Hand-kept, in git.
+  - filter3_final/filter3_merged.csv. Written by build_filter3_final.py
+    (L7).
+  - rules_newly_kept_35b.csv. Written by compare_filter2_35b.py (L8a).
+  - lunaris_full_harvest.parquet. Written by lunaris_harvest_only.py
+    (L1).
+  - sample40_answers.csv in --results. Written by
+    filter2_35b_followups.py.
+Output: in --results; read by no script.
+  - sample40_new35b_records.txt, sample40_new35b_answers.csv and
+    sample40_answers_full.csv.
+Rules:
+  1. 25 records the rules call bc and 15 left for the geography prompt,
+     seed 20261027, shuffled together so the number does not give the
+     pool away.
+  2. Stops if an output file exists already; the earlier file is only
+     read.
+Details: below.
 
 A second independent check, in the same format as filter2_35b_followups.py.
 Reads only; writes new files, and stops if any of them already exists.

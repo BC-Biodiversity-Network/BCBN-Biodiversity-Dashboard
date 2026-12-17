@@ -1,5 +1,48 @@
 """
-bc_filter_rules.py
+What it does: Holds filter 3's rules, which decide that a record is in
+  BC or outside it only where its own boxes, points or catalogue settle
+  it, and leave every other record to the geography prompt.
+When to run: Never run on its own; used by build_bc_filter_rules.py
+  (L4), geo_filter_prepare.py (L6a), geo_filter_run.py (L6b),
+  geo_env_check.py, geo_record_text.py, build_filter3_final.py (L7),
+  compare_filter2_35b.py (L8a), export_lunaris_datasets.py (L9),
+  build_label_sample.py, geo_pass1_trial.py, geo_pass2_trial.py,
+  place_lookup_rules.py, record_text_coordinates.py and DataONE's
+  filter 3 and export scripts.
+Where it runs: either.
+Input:
+  - BC's outline, bc_boundary_gbif.wkt, from the caller. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+  - bc_places.csv (BC place names) and bc_filter_sources.csv (the
+    catalogues that hold only BC data, or only another province's),
+    next to this file. Hand-kept, in git.
+Output: none; it returns one row per record to its caller.
+Rules:
+  1. Boxes are measured in an equal-area projection (EPSG:6933). Swapped
+     edges are put back, a box over the 180 degree line is split, and
+     latitudes are kept within 85 degrees.
+  2. A box is outside when under 2% of it is in BC and it covers under
+     2% of BC (not_bc).
+  3. Else it is huge when it is 5 times BC's area or more (decides
+     nothing).
+  4. Else it is inside when 90% or more of it is in BC (bc).
+  5. Else it covers BC when it covers 80% or more of BC and each edge is
+     within 1 degree of BC's bounding rectangle (bc).
+  6. Else it is mostly in BC (50% or more) or partly in BC; neither
+     decides.
+  7. A point in BC says bc, a point outside says not_bc. A point that
+     lands in BC once its longitude sign is flipped decides nothing. A
+     box with no width or height counts as a point at its centre.
+  8. A catalogue listed in bc_filter_sources.csv says bc or not_bc.
+  9. If everything that says something agrees, that is the class; if
+     they disagree or nothing says anything, needs_llm.
+  10. The catalogue alone never decides for a record with a huge box:
+      needs_llm.
+  11. The place field and BC words in the text are written out as
+      cross-checks only; they decide nothing.
+  12. bc_filter_sources.csv must use only bc or not_bc and list each
+      catalogue once, or it stops.
+Details: below.
 
 The rules of the Lunaris BC filter (filter 3). They decide whether a
 biodiversity record is about British Columbia only where a record's own

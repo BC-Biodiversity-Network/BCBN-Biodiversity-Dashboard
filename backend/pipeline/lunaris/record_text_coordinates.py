@@ -1,5 +1,30 @@
 """
-record_text_coordinates.py
+What it does: A report only: finds the coordinates authors wrote in a
+  record's own text, to see whether they could be drawn as the record's
+  own points.
+When to run: Not part of the update: a report-only check from
+  2026-11-03; kept for the record. Nothing it writes is read by the
+  site.
+Where it runs: the Mac.
+Input:
+  - --datasets: data/lunaris_export/lunaris_datasets.parquet. Written by
+    export_lunaris_datasets.py (L9).
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+Output: in --out, which must not exist yet; read by no script.
+  - pairs.csv, left_out.csv and report.txt.
+Rules:
+  1. Two halves make a point when they are in the same field, at most
+     60 characters apart, with no place-list separator between them.
+  2. Bare pairs need at least 3 decimals each and both at least 10 from
+     0.
+  3. Checks: out of range; a missing west sign (east 50 to 170, latitude
+     15 to 72); farther than 0.5 degrees from BC (bc_only) or Canada's
+     extent; outside the record's own boxes (with 0.5 degrees).
+  4. The role is read from the 160 characters on each side.
+  5. UTM, degrees with no letter or label, malformed values and
+     attached files are left out.
+Details: below.
 
 A report only (2026-11-03): find the coordinates the authors wrote in a
 record's own text, to see whether they could be drawn as the record's own

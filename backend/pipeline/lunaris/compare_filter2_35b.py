@@ -1,5 +1,54 @@
 """
-compare_filter2_35b.py
+What it does: Compares the keep sets of the two filter 2 runs (qwen3.5:4b
+  and qwen3.6:35b-a3b), and makes what filter 3 needs for the records
+  only the second run keeps: their rule results and their Fir input
+  folder.
+When to run: With a new Lunaris harvest, step L8a (how often is not
+  decided yet), after L7 and before the L8b Fir run. Its name says
+  "compare", but build_filter3_union.py (L8c) needs two of its outputs.
+Where it runs: the Mac.
+Input:
+  - --answers-4b and --answers-35b: the two filter 2 runs' merged CSVs.
+    Written by merge_results.py (L3c).
+  - --hand: filter2_hand_decisions.csv next to this script. Hand-kept,
+    in git.
+  - --filter3: filter3_final/filter3_merged.csv. Written by
+    build_filter3_final.py (L7).
+  - --rules-v2: rules_2026_10_v2.csv. Written by
+    build_bc_filter_rules.py (L4).
+  - --harvest: lunaris_full_harvest.parquet. Written by
+    lunaris_harvest_only.py (L1).
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+  - --labels: exploration/llm/test_set_reviewed_harvest_2026_10.csv and
+    --test900-35b: the 35b run on the 900 test records, for the score
+    check. Written by hand and by merge_results.py.
+Output: in --out, which must be empty or new.
+  - rules_newly_kept_35b.csv: the rules on the records only 35b keeps.
+    Read by build_filter3_union.py (L8c) and filter2_35b_check_new.py.
+  - fir_input_needs_llm/: their needs_llm records, made by running
+    geo_filter_prepare.py. Copied to Fir for the L8b run.
+  - keep_groups.csv, changed_by_catalogue.csv, changed_samples.xlsx,
+    filter3_reused_kept_by_both.csv, no_longer_kept_filter3.csv,
+    no_longer_kept_bc_data.csv, newly_kept_copies.csv,
+    reviewed_compare.csv and filter2_35b_compare_report.md: for a
+    person to read; read by no script.
+Rules:
+  1. 4b keep set: decide() yes, plus the 3 failed records counted by
+     hand (build_bc_filter_rules.biodiversity_ids). It must be exactly
+     the records of filter3_merged.csv, or the run stops.
+  2. 35b keep set: decide() yes, then each hand decision applied as
+     written (yes adds, no removes).
+  3. Stops if a failed 35b record has no hand decision, if a hand
+     decision names a record the run does not hold, if the hand file
+     lists a record twice or uses anything but yes or no.
+  4. The rules on the newly kept records are the same code as rules v2;
+     the 4b records are run again and compared with rules v2.
+  5. Samples: 30 records from each changed group, seed 20261027.
+  6. Reads harvest_2026_10_20, the 2026-10-20 runs of both models,
+     filter3_final and rules_2026_10_v2.csv by default, written into
+     the code: a new harvest needs these changed or given.
+Details: below.
 
 Compare filter 2's keep set from the qwen3.6:35b-a3b full run with the
 current keep set from the qwen3.5:4b full run (the one filter 3 was built

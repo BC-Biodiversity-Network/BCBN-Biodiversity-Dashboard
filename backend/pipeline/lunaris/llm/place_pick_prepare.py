@@ -1,5 +1,20 @@
 """
-place_pick_prepare.py
+What it does: Builds the input folder for the place lookup trial's model
+  step: every record's prompts, each with its fingerprint.
+When to run: Not part of the update: stage 2 of the place lookup trial
+  planned 2026-11-03; kept for the record.
+Where it runs: the Mac; the folder is then copied to Fir.
+Input:
+  - --items: model_items.jsonl. Written by place_lookup_rules.py.
+Output: in --out, which must not exist yet.
+  - items.jsonl.gz and sample.csv. Read by place_pick_run.py,
+    fir/place_pick_submit.sh and place_pick_checks.py.
+  - prompt_sizes.txt and examples/: for a person to read.
+Rules:
+  1. Prompts are built by place_pick_prompt.py (both orders, at most 8
+     names each).
+  2. Rough tokens are counted as characters divided by 3.5.
+Details: below.
 
 Build the input folder of the place lookup's model step (prompt P1,
 place_pick_prompt.py) from stage 1's model_items.jsonl

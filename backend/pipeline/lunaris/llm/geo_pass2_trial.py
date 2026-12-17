@@ -1,5 +1,32 @@
 """
-geo_pass2_trial.py
+What it does: Tries pass 2 of the geography prompt (version C4) on the
+  records of a pass 1 trial, on the local Ollama, and writes the
+  answers, the classes code works out, and a report.
+When to run: Not part of the update: a trial (no date given; its output
+  folder is pass2_trial_c4); kept for the record. Its finish_answer is
+  used by geo_filter_run.py (L6b), so the file must stay.
+Where it runs: the Mac.
+Input:
+  - --pass1 (default data/lunaris_bc_filter/pass1_trial_v3):
+    sample.csv and answers.jsonl, written by geo_pass1_trial.py, and
+    lookup.jsonl, written by geonames_lookup.py --pass1.
+  - --harvest: lunaris_full_harvest.parquet (harvest_2026_10_20).
+    Written by lunaris_harvest_only.py (L1).
+  - --bc-boundary: bc_boundary_gbif.wkt. Written by
+    pipeline/gbif/make_gbif_boundary.py.
+  - The local Ollama server (not with --reclassify or --prompts-only).
+Output: in --out (default data/lunaris_bc_filter/pass2_trial_c4).
+  - prompts/NN.txt, answers.jsonl and report.txt; with --reclassify,
+    answers_reclassified.jsonl and report_reclassified.txt. Read by
+    geo_pass2_score.py (--run).
+Rules:
+  1. The class is worked out by geo_pass2_classes.decide (the box rule,
+     then the class table).
+  2. Settings as the Mac runs: temperature 0, thinking off, a
+     16,384-token context; prompts over 80% of it are reported.
+  3. --reclassify asks nothing and works the classes out again from
+     the saved answers, without changing the run's own files.
+Details: below.
 
 Try pass 2 of the geography step on the records of a pass 1 trial, on the
 local Ollama, and write what came back. The prompt is version C4

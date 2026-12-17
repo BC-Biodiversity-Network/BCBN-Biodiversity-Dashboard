@@ -1,4 +1,25 @@
 #!/bin/bash
+# What it does: Submits the place lookup trial's model step
+#   (fir/place_pick.sbatch) for one model and one input folder.
+# When to run: Not part of the update: stage 2 of the place lookup trial
+#   planned 2026-11-03; kept for the record.
+# Where it runs: Fir (login node).
+# Input:
+#   - $B/places/inputs/<input>/items.jsonl.gz. Written by
+#     place_pick_prepare.py on the Mac and copied to Fir.
+#   - ONLY_IDS: a file of dataset ids, if given.
+#   - The model store $B/bcf/models/<model>, or MODELS_DIR. It must exist.
+# Output:
+#   - One Slurm array job, logging to $B/places/runs/<input>_<model>/logs/
+#     (with _limitN or _only-<list> for a test).
+# Rules:
+#   1. The slice by model: qwen3.5:9b 2g.20gb (4 CPUs, 16G);
+#      qwen3.6:35b-a3b 3g.40gb (6 CPUs, 32G). Any other needs GPU=...
+#   2. qwen3.6 models: flash attention off unless set on purpose.
+#   3. Refused: LIMIT and ONLY_IDS together, no input, no model store, a
+#      flash attention setting that differs from the run's record.
+# Details: in the comments below.
+#
 # Submit the place lookup's model step (fir/place_pick.sbatch) for one model
 # and one input folder, choosing the GPU slice to fit the model.
 #

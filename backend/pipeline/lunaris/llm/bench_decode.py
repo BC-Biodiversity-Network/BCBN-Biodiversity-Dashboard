@@ -1,4 +1,26 @@
 """
+What it does: Measures how fast Ollama writes filter 2 answers on one GPU
+  slice, under a few settings, to see whether the CPUs hold it back.
+When to run: Not part of the update: a benchmark after the first filter 2
+  run on Fir (no date given); kept for the record. Started by
+  fir/bench_decode.sbatch.
+Where it runs: Fir (GPU job).
+Input:
+  - A filter 2 run folder, for its records: run.json and inputs/.
+    Written by make_batches.py (L3a).
+  - The Ollama server the job started, and its log (--server-log).
+Output:
+  - --out: a CSV, one row per request. Read by no script. Nothing is
+    written into the run folder.
+Rules:
+  1. Four settings in order: as run; num_thread set to the job's CPUs;
+     that without the presence penalty; that without the answer schema.
+  2. 24 records per setting by default; the first 2 of each are a
+     warm-up and not counted.
+  3. The same GPU and loading checks as run_batch.py (exit 5 or 6);
+     3 failed requests in a row stop it (exit 2).
+Details: below.
+
 Measure how fast Ollama writes answers on one GPU slice, under a few settings.
 
 Run 1 on Fir showed that reading the prompt is quick (the shared instructions

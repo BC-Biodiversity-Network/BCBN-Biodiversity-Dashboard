@@ -1,4 +1,25 @@
 """
+What it does: Writes the Place list part of the pass 2 prompt (the
+  places pass 1 kept, each with its GeoNames candidates), and two checks
+  on pass 2's answer.
+When to run: Never run on its own; used by geo_pass2_prompt_c4.py and
+  geo_prompt_variants.py (so by L6a and L6b).
+Where it runs: either.
+Input: none (the places and lookups come from the caller).
+Output: none; it returns the text and the checks.
+Rules:
+  1. At most 5 GeoNames candidates per place, as GeoNames has them, with
+     each code's name, and how many there were in all.
+  2. Affiliations get no candidates, with a note saying why.
+  3. Our own summary of the candidates (in BC only and so on) is never
+     shown.
+  4. An evidence item matches when it is in the prompt after the
+     instructions, exactly or ignoring case and spaces.
+  5. The answer is flagged when its reason's wording says unsure,
+     outside BC or in BC but its location says otherwise; nothing is
+     changed.
+Details: below.
+
 The part of the pass 2 prompt that follows the record (pass 2 version C4,
 geo_pass2_prompt_c4.py), and two checks on the model's answer.
 

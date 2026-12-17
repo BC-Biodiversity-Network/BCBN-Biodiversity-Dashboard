@@ -1,5 +1,35 @@
 """
-check_harvest.py
+What it does: Prints the numbers that show whether a finished Lunaris
+  harvest is complete, and compares them with an earlier harvest.
+When to run: With a new Lunaris harvest, step L2 (how often is not
+  decided yet), right after L1 and before anything is built from it.
+Where it runs: the Mac.
+Input:
+  - The harvest folder, or its lunaris_full_harvest.parquet. Written by
+    lunaris_harvest_only.py (L1).
+  - lunaris_raw_xml.parquet next to it, if there, to count the records
+    fetched. Written by lunaris_harvest_only.py (L1).
+  - --compare: an earlier harvest, the same two files.
+  - --live: the Lunaris feed, asked twice for its record counts
+    (nothing is downloaded).
+Output: none; it only prints. Its source_of() (the catalogue of a
+  record id) is also used by bc_filter_rules.py, compare_filter2_35b.py,
+  export_lunaris_datasets.py, filter2_35b_followups.py and DataONE's
+  match_lunaris.py.
+Rules:
+  1. A catalogue counts as changed when its record count moved by at
+     least 50 records and at least 10%, or it appeared or disappeared.
+  2. Warns when, with --live, the records fetched differ from the
+     feed's total by more than 1%, or the Dryad records from the feed's
+     Dryad set by more than 5%.
+  3. Warns when a catalogue other than Dryad disappears with at least 20
+     records, or loses at least half its records and at least 50.
+  4. Warns when Dryad falls below half its earlier count.
+  5. Warns when any record could not be read, when there is no raw XML
+     file, or when there is no datestamp column (make_batches.py needs
+     it).
+  6. A warning never stops anything: it is something to look at.
+Details: below.
 
 Check a finished Lunaris harvest before anything is built from it, and
 compare it with an earlier one.

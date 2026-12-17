@@ -200,7 +200,7 @@ runs" means a laptop with the repository (section 5).
 | L9 | `export_lunaris_datasets.py` | Mac | Writes the table of Lunaris datasets the Datasets page shows: one row per copy group in bc_data or pending, with text, links, licences, location and organisms. | The union table; the harvest and its raw XML; both geography runs' `pass1/`; both merged CSVs; `bc_boundary_gbif.wkt`; `lunaris_catalogue_names.csv` | `data/lunaris_export/lunaris_datasets.parquet` | L10, L11a, L11c, `build_api_datasets.py`; DataONE D9 |
 | L10 | `export_dataset_source_checks.py` | Mac | Turns the November 2026 check of the original catalogues into the site's file. | `source_check_table.csv`, `not_checked.csv`, `hand_check_2026-11-02.csv` in `Results/lunaris_source_check_2026-11/`; `lunaris_datasets.parquet` | `data/api/dataset_source_checks.parquet` | The website's API |
 | L11a | `match_dataset_species.py` | Mac | **Monthly.** Matches the organism names of the shown datasets to the species on the site. | `lunaris_datasets.parquet`; `species_card_gbif.parquet` (GBIF step 6); `bcsee_status_by_gbif_species.parquet` (BCSEE step 10); `dataset_species_names_manual.csv` | `data/lunaris_species_match/dataset_species_matches.parquet`; `sample30.csv` in `--report-dir` | L11b, L11c |
-| L11b | `check_dataset_species_names.py` | Mac (asks GBIF's species API unless `--offline`) | Checks the rows of the hand-checked name list by fixed rules and writes each row's status back. Only when rows were added; then L11a again. | The hand list; the match table; the species card and BCSEE files; its cache of GBIF answers | `dataset_species_names_manual.csv` (written over); the cache | L11a, L11c |
+| L11b | `check_dataset_species_names.py` | Mac (asks GBIF's species API unless `--offline`) | Checks the rows of the hand-checked name list by fixed rules and writes each row's status back; rows decided by hand (`decided_by` `hand`) are left as they are. Needs `--checked-by "<your name>"`. Only when rows were added; then L11a again. | The hand list; the match table; the species card and BCSEE files; its cache of GBIF answers | `dataset_species_names_manual.csv` (written over); the cache | L11a, L11c |
 | L11c | `export_dataset_species_links.py` | Mac | **Monthly.** Writes the links between datasets and species, after checking the match table is up to date. | The match table; the hand list; `lunaris_datasets.parquet`; `species_card_gbif.parquet` | `data/lunaris_export/dataset_species_links.parquet` | `build_api_datasets.py` |
 | Last | `../build_api_datasets.py` | Mac | **Monthly, the last step before deploying.** Merges the Lunaris and DataONE tables and links into the files the API reads, after checking them. | L9 and L11c's files; DataONE D9 and D10's files | `datasets.parquet`, `dataset_species_links.parquet`, `datasets_info.json` in `data/api_build/` | Copied by hand to `data/api/`, where the API reads them |
 
@@ -229,8 +229,9 @@ runs" means a laptop with the repository (section 5).
 
 Each of these is a CSV in git that a person writes and checks; the steps
 only read it (L11b also writes the status columns of the species name
-list). After a new harvest, record ids, catalogues and titles can change,
-so each list has to be checked against the new data.
+list, on its rows with `decided_by` `rules`). After a new harvest, record
+ids, catalogues and titles can change, so each list has to be checked
+against the new data.
 
 | File | What a row means | Read by | After a new harvest, check |
 |---|---|---|---|
@@ -238,7 +239,7 @@ so each list has to be checked against the new data.
 | `bc_places.csv` | A BC place name and whether its mention counts as BC (`yes`, `no`, or `special` for Vancouver). Used only for cross-check columns, never to decide. | `bc_filter_rules.py` (L4); DataONE D8b and the label sets | Nothing needed: it decides nothing. |
 | `filter2_hand_decisions.csv` | A record kept (`yes`) or left out (`no`) by hand in filter 2, whatever the models said, with the reason, who and when. | L4 (only for records whose answer failed), L8a, L8c and the follow-up checks | That every id is still in the harvest and still needs the decision; failed records of the new runs need new rows. |
 | `filter3_hand_decisions.csv` | A record's filter 3 class set by hand, passed on to its whole copy group. | L8c | That every id is still in the harvest, and the class still holds for the new text. |
-| `dataset_species_names_manual.csv` | An organism name as written in the datasets, the species it is, why, and how it was checked (`status` confirmed, deferred or rejected). Only confirmed rows link. | L11a, L11c (and DataONE D10 through them); L11b fills the status columns | New names the matcher cannot link; and, every month, that each confirmed row's species key still has a card (L11a stops if not). |
+| `dataset_species_names_manual.csv` | An organism name as written in the datasets, the species it is, why, and how it was checked (`status` confirmed, deferred or rejected; `decided_by` `hand` for a person's decision, `rules` for L11b's). Only confirmed rows link. | L11a, L11c (and DataONE D10 through them); L11b fills the status columns of the `rules` rows | New names the matcher cannot link; and, every month, that each confirmed row's species key still has a card (L11a stops if not). |
 | `lunaris_catalogue_names.csv` | A catalogue id and the readable name the site shows. | L9 | L9 stops if a catalogue has no name: add new catalogues. |
 | `geonames_hand_entries.csv` | A BC region GeoNames lacks, another name for a GeoNames place, or a place that crosses the BC border although GeoNames does not show it. | `geonames_lookup.py` (L6b) | Nothing tied to the harvest; new rows only if a new geography run shows a gap. |
 | `geonames_abbreviations.csv`, `geonames_generic_words.csv`, `geonames_feature_words.csv`, `geonames_contains_bc.csv` | Word lists of the lookup: abbreviations to write out, words too generic to look up, words that say the kind of feature, and the large areas that contain BC. | `geonames_lookup.py` (L6b) | As above. |
@@ -286,8 +287,24 @@ checks, not names of a harvest:
 | File | What is written in | What it stands for |
 |---|---|---|
 | `build_filter3_final.py` (L7) | The 7 DFO trawl series datasets (by UUID) and 3 Hakai records, with their hand-checked classes (2026-10-27) | Hand checks written into the code, not in `filter3_hand_decisions.csv`. |
-| `check_dataset_species_names.py` (L11b) | `checked_by` "Lucia" | The name written on a row whose result is new or changed; that row's `checked_date` is the day of the run, and an unchanged row keeps its own. |
 | `export_dataset_source_checks.py` (L10) | The catalogues checked by hand and the access each gets | The November 2026 source check's hand checks; the check dates are settings (`SOURCE_CHECK_DATE`, `SOURCE_CHECK_HAND_DATE`). |
+
+**Hand decisions in the species name list (L11b).** In
+`dataset_species_names_manual.csv`, the `decided_by` column says who
+decided a row's status. `rules`: L11b's fixed rules; L11b writes the row
+again on every run. `hand`: a person; L11b writes the row back exactly as
+it was, whatever the rules say, and only prints a note when the rules
+would give another status or evidence. To settle a row by hand (for
+example one the rules defer), write its `status` and `evidence`,
+`decided_by` `hand`, your name in `checked_by` and the day in
+`checked_date`; L11b stops if a `hand` row lacks any of these. A new row
+can leave `decided_by` empty: L11b treats it as `rules`. The name L11b
+writes in `checked_by` comes from `--checked-by` (required), and only on
+a row whose confirmed or rejected result is new or changed (with the day
+of the run as `checked_date`); every other row keeps its `checked_by` and
+`checked_date`. On 2026-12-16 one row was `hand`: `douglas fir`
+(confirmed by Lucia on 2026-11-30; the rules defer it because BCSEE lists
+only the two varieties).
 
 **Failed filter 2 answers (L4).** A record whose filter 2 answer failed is
 kept or left out by its row in `filter2_hand_decisions.csv` (kept yes or

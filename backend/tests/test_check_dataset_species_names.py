@@ -1,7 +1,8 @@
 """Tests for pipeline/lunaris/check_dataset_species_names.py, with made-up
 species facts and GBIF answers (no calls to GBIF): which kind each row is,
 the plural and common-name rules, the GBIF rules for scientific spellings
-(confirmed, rejected, deferred), the review list, and the answer cache."""
+(confirmed, rejected, deferred), the review list, the answer cache, hand
+decisions (never changed) and --checked-by (required)."""
 
 import json
 import sys
@@ -31,7 +32,8 @@ FACTS = {
 def row(name, key, reason="Spelling: test"):
     """Return a made-up row of the hand-checked list."""
     return {"name_as_written": name, "specieskey": key, "species_name": FACTS[key]["col_name"], "reason": reason,
-            "datasets_affected": "1", "status": "", "evidence": "", "checked_by": "", "checked_date": ""}
+            "datasets_affected": "1", "status": "", "evidence": "", "decided_by": "", "checked_by": "",
+            "checked_date": ""}
 
 
 def test_row_kinds():
@@ -128,7 +130,7 @@ def test_a_match_above_species_or_no_match_is_deferred():
 def test_the_review_list_is_always_deferred(tmp_path):
     """The names to look at by hand stay deferred, with no checker and no GBIF call."""
     cache = ck.GbifCache(str(tmp_path / "cache.json"), offline=True)
-    checked, kinds = ck.check_rows([row("kokanee", "WOLF")], FACTS, {}, cache)
+    checked, kinds, _ = ck.check_rows([row("kokanee", "WOLF")], FACTS, {}, cache, "Tester")
     assert kinds == ["review"]
     assert (checked[0]["status"], checked[0]["checked_by"]) == ("deferred", "")
     assert checked[0]["evidence"].startswith("needs human review")
@@ -156,11 +158,11 @@ def test_scientific_rows_use_the_name_as_written_and_the_kingdom(tmp_path):
                          opener=lambda url: asked.append(url) or ({"results": []} if "datasetKey" in url else
                                                                   {"matchType": "FUZZY",
                                                                    "species": "Lithobates catesbeianus"}))
-    checked, _ = ck.check_rows([row("lithobates catesbianus", "FROG")], FACTS,
-                               {"lithobates catesbianus": "Lithobates catesbianus"}, cache)
+    checked, _, _ = ck.check_rows([row("lithobates catesbianus", "FROG")], FACTS,
+                                  {"lithobates catesbianus": "Lithobates catesbianus"}, cache, "Tester")
     assert "name=Lithobates+catesbianus" in asked[0] and "kingdom=Animalia" in asked[0]
     assert (checked[0]["status"], checked[0]["checked_by"], checked[0]["checked_date"]) == (
-        "confirmed", "Lucia", date.today().isoformat())
+        "confirmed", "Tester", date.today().isoformat())
 
 
 def test_a_new_result_gets_the_run_day_and_an_unchanged_one_keeps_its_date(tmp_path):
@@ -169,16 +171,107 @@ def test_a_new_result_gets_the_run_day_and_an_unchanged_one_keeps_its_date(tmp_p
                          opener=lambda url: {"results": []} if "datasetKey" in url else
                          {"matchType": "FUZZY", "species": "Lithobates catesbeianus"})
     written = {"lithobates catesbianus": "Lithobates catesbianus"}
-    first, _ = ck.check_rows([row("lithobates catesbianus", "FROG")], FACTS, written, cache, today="2027-01-05")
+    first, _, _ = ck.check_rows([row("lithobates catesbianus", "FROG")], FACTS, written, cache, "Tester",
+                                today="2027-01-05")
     assert first[0]["checked_date"] == "2027-01-05"
-    again, _ = ck.check_rows([{**first[0], "checked_by": "Someone"}], FACTS, written, cache, today="2027-02-01")
+    again, _, _ = ck.check_rows([{**first[0], "checked_by": "Someone"}], FACTS, written, cache, "Tester",
+                                today="2027-02-01")
     assert (again[0]["checked_by"], again[0]["checked_date"]) == ("Someone", "2027-01-05")
-    changed, _ = ck.check_rows([{**first[0], "evidence": "older evidence"}], FACTS, written, cache,
-                               today="2027-02-01")
-    assert (changed[0]["checked_by"], changed[0]["checked_date"]) == ("Lucia", "2027-02-01")
+    changed, _, _ = ck.check_rows([{**first[0], "evidence": "older evidence"}], FACTS, written, cache, "Tester",
+                                  today="2027-02-01")
+    assert (changed[0]["checked_by"], changed[0]["checked_date"]) == ("Tester", "2027-02-01")
 
 
 def test_gbif_requests_carry_the_project_contact():
     """The User-Agent names the project and its contact address."""
     assert ck.settings.HEADERS == {
         "User-Agent": "BCBN-Dashboard (BC Biodiversity Network, UBC; bcbn@biodiversity.ubc.ca)"}
+
+
+# --- Hand decisions and --checked-by ----------------------------------------
+
+def hand_row(**change):
+    """Return a common-name row a person confirmed by hand that the rules cannot settle (only a variety in BCSEE)."""
+    return {**row("reed canary grass", "GRASS"), "status": "confirmed", "evidence": "checked by a person",
+            "decided_by": "hand", "checked_by": "Someone", "checked_date": "2026-11-30", **change}
+
+
+def test_a_hand_confirmed_row_the_rules_cannot_settle_stays_confirmed(tmp_path):
+    """The rules would defer the row; it comes back exactly as it was, with a note saying what the rules say."""
+    cache = ck.GbifCache(str(tmp_path / "cache.json"), offline=True)
+    assert ck.rule_result(hand_row(), FACTS, {}, cache)[1] == "deferred"
+    checked, kinds, notes = ck.check_rows([hand_row()], FACTS, {}, cache, "Tester", today="2027-02-01")
+    assert checked == [hand_row()] and kinds == ["hand"]
+    assert len(notes) == 1 and "'reed canary grass' (hand, confirmed): the rules would say deferred" in notes[0]
+
+
+def test_a_hand_row_needing_gbif_offline_stays_with_a_note(tmp_path):
+    """A hand scientific row whose GBIF answer is not cached does not stop an offline run; it is left as it is."""
+    cache = ck.GbifCache(str(tmp_path / "cache.json"), offline=True)
+    hand = {**row("lithobates catesbianus", "FROG"), "status": "rejected", "evidence": "x", "decided_by": "hand",
+            "checked_by": "Someone", "checked_date": "2026-11-30"}
+    checked, kinds, notes = ck.check_rows([hand], FACTS, {}, cache, "Tester")
+    assert checked == [hand] and kinds == ["hand"] and "no cached GBIF answer" in notes[0]
+
+
+def test_a_rules_row_still_updates_and_says_rules(tmp_path):
+    """A rules row (or a new row with decided_by empty) gets the rules' result, decided_by rules and the run's checker."""
+    cache = ck.GbifCache(str(tmp_path / "cache.json"), offline=True)
+    old = {**row("gray wolf", "WOLF"), "status": "deferred", "evidence": "older evidence", "decided_by": "rules"}
+    checked, kinds, notes = ck.check_rows([old, row("harbor seal", "SEAL")], FACTS, {}, cache, "Tester",
+                                          today="2027-02-01")
+    assert kinds == ["common", "common"] and notes == []
+    for result in checked:
+        assert (result["status"], result["decided_by"], result["checked_by"], result["checked_date"]) == (
+            "confirmed", "rules", "Tester", "2027-02-01")
+    later, _, _ = ck.check_rows([{**checked[0], "status": "confirmed", "evidence": "older evidence"}], FACTS, {},
+                                cache, "Tester")
+    assert later[0]["evidence"].startswith("BCSEE English name 'Grey Wolf'")
+    deferred, _, _ = ck.check_rows([{**hand_row(), "decided_by": "rules"}], FACTS, {}, cache, "Tester")
+    assert (deferred[0]["status"], deferred[0]["checked_by"], deferred[0]["checked_date"]) == ("deferred", "", "")
+
+
+def test_unchanged_rows_keep_their_checker_and_date(tmp_path):
+    """Rows whose result is the same keep checked_by and checked_date, whoever runs the check and whenever."""
+    cache = ck.GbifCache(str(tmp_path / "cache.json"), offline=True)
+    first, _, _ = ck.check_rows([row("gray wolf", "WOLF"), row("kokanee", "WOLF")], FACTS, {}, cache, "Someone",
+                                today="2026-10-29")
+    again, _, _ = ck.check_rows(first, FACTS, {}, cache, "Tester", today="2027-02-01")
+    assert again == first
+    assert (again[0]["checked_by"], again[0]["checked_date"]) == ("Someone", "2026-10-29")
+    assert (again[1]["status"], again[1]["checked_by"], again[1]["checked_date"]) == ("deferred", "", "")
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"decided_by": "Lucia"}, "decided_by 'Lucia' is not hand or rules"),
+    ({"status": ""}, "a hand row needs status confirmed, deferred or rejected"),
+    ({"checked_by": ""}, "a hand row needs checked_by and checked_date"),
+    ({"checked_date": ""}, "a hand row needs checked_by and checked_date"),
+])
+def test_bad_decided_by_or_an_incomplete_hand_row_stops(tmp_path, change, message):
+    """decided_by is hand, rules or empty; a hand row must say its status, who and when."""
+    cache = ck.GbifCache(str(tmp_path / "cache.json"), offline=True)
+    with pytest.raises(SystemExit, match=message):
+        ck.check_rows([hand_row(**change)], FACTS, {}, cache, "Tester")
+
+
+def test_checked_by_is_required(tmp_path, monkeypatch):
+    """The command stops without --checked-by, and an empty name is refused; no name is written in the code."""
+    monkeypatch.setattr(sys, "argv", ["check_dataset_species_names.py", "--offline"])
+    with pytest.raises(SystemExit) as stop:
+        ck.main()
+    assert stop.value.code == 2
+    cache = ck.GbifCache(str(tmp_path / "cache.json"), offline=True)
+    with pytest.raises(SystemExit, match="checked_by is empty"):
+        ck.check_rows([row("gray wolf", "WOLF")], FACTS, {}, cache, "  ")
+    assert not hasattr(ck, "CHECKED_BY")
+    assert "Lucia" not in (BACKEND / "pipeline" / "lunaris" / "check_dataset_species_names.py").read_text()
+
+
+def test_the_list_in_git_has_one_hand_row():
+    """The list in git: every row says hand or rules; douglas fir (confirmed by Lucia, 2026-11-30) is the hand row."""
+    rows = ck.ms.read_manual_names(ck.ms.DEFAULT_MANUAL)
+    assert {r["decided_by"] for r in rows} == {"hand", "rules"}
+    hand = [r for r in rows if r["decided_by"] == "hand"]
+    assert [(r["name_as_written"], r["status"], r["checked_by"], r["checked_date"]) for r in hand] == [
+        ("douglas fir", "confirmed", "Lucia", "2026-11-30")]

@@ -18,8 +18,10 @@ Input:
   - --bcsee: data/api/bcsee_status_by_gbif_species.parquet. Written by
     pipeline/bcsee/build_bcsee_status_display.py (step 10).
   - --manual: dataset_species_names_manual.csv next to this script: the
-    hand-checked names. Hand-kept, in git; its status columns are filled
-    by check_dataset_species_names.py (L11b).
+    hand-checked names. Hand-kept, in git; the status columns of its
+    rows with decided_by "rules" are filled by
+    check_dataset_species_names.py (L11b), those of rows with decided_by
+    "hand" by a person.
 Output:
   - --out (default data/lunaris_species_match/
     dataset_species_matches.parquet): one row per dataset and name. Read
@@ -131,8 +133,11 @@ DEFAULT_MANUAL = os.path.join(HERE, "dataset_species_names_manual.csv")
 
 # The columns of the hand-checked list. datasets_affected is for the reader
 # only (how many datasets had the name when the row was written).
+# decided_by says who decided the row's status: "hand" (a person; L11b
+# never changes the row) or "rules" (L11b's fixed rules; empty on a new row
+# means the same).
 MANUAL_COLUMNS = ["name_as_written", "specieskey", "species_name", "reason", "datasets_affected",
-                  "status", "evidence", "checked_by", "checked_date"]
+                  "status", "evidence", "decided_by", "checked_by", "checked_date"]
 # The statuses a row of the hand-checked list can have (empty: not checked
 # yet). Only confirmed rows are used.
 MANUAL_STATUSES = {"", "confirmed", "deferred", "rejected"}

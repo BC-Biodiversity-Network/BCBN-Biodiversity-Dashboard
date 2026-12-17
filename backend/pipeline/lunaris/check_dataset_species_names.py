@@ -1,12 +1,14 @@
 """
-What it does: Checks every row of the hand-checked name list by fixed
+What it does: Checks the rows of the hand-checked name list by fixed
   rules, partly by asking GBIF's species API, and writes each row's
-  status (confirmed, deferred or rejected) back into the list.
+  status (confirmed, deferred or rejected) back into the list. Rows a
+  person decided (decided_by "hand") are never changed.
 When to run: Every month, step L11b, when rows were added to
   dataset_species_names_manual.csv: it must follow every GBIF update,
   because it checks names against the species in
   species_card_gbif.parquet. Run match_dataset_species.py (L11a) again
-  afterwards, so the new confirmed rows are used.
+  afterwards, so the new confirmed rows are used. Needs --checked-by,
+  the name of the person running it.
 Where it runs: the Mac (it asks GBIF's API unless --offline).
 Input:
   - --manual: dataset_species_names_manual.csv next to this script.
@@ -24,12 +26,20 @@ Input:
     the cache.
 Output:
   - dataset_species_names_manual.csv, written over with status,
-    evidence, checked_by and checked_date filled. Read by
+    evidence, decided_by, checked_by and checked_date filled (rows with
+    decided_by "hand" exactly as they were). Read by
     match_dataset_species.py (L11a) and export_dataset_species_links.py
     (L11c).
   - gbif_name_checks.json: the cache, with any new answers. Read by this
     script on its next run.
 Rules:
+  0. A row with decided_by "hand" was decided by a person and is
+     written back exactly as it was, whatever the rules say; if the
+     rules would give another status or evidence, that is printed as a
+     note. Every other row (decided_by "rules", or empty on a new row)
+     is checked by rules 1 to 5 and gets decided_by "rules". Stops if
+     decided_by is anything else, or a hand row has no status,
+     checked_by or checked_date.
   1. Rows listed in FOR_REVIEW (subspecies, varieties, populations,
      common names BCSEE lacks, other Latin endings) are always deferred.
   2. Rows whose reason starts "Plural:" are confirmed only if the name
@@ -44,9 +54,10 @@ Rules:
   5. Names are compared without subgenus and without case.
   6. New GBIF calls wait 1 second apart; --offline uses only the cache.
   7. A row it confirms or rejects for the first time, or with a result
-     different from the one the list holds, gets checked_by "Lucia" and
-     checked_date the day of the run; a row whose status and evidence come
-     out the same keeps its own checked_by and checked_date.
+     different from the one the list holds, gets checked_by from
+     --checked-by (required) and checked_date the day of the run; a row
+     whose status and evidence come out the same keeps its own checked_by
+     and checked_date. A row the rules defer has neither.
   8. Requests carry the User-Agent of lunaris_settings.py (USER_AGENT:
      the project and a contact).
 Details: below.
@@ -54,8 +65,14 @@ Details: below.
 Checks the rows of the hand-checked name list for species matching
 (dataset_species_names_manual.csv, read by match_dataset_species.py) by
 fixed rules, and fills in each row's status (confirmed, deferred or
-rejected), evidence, checked_by and checked_date. Only confirmed rows are
-ever used by the matcher.
+rejected), evidence, decided_by, checked_by and checked_date. Only
+confirmed rows are ever used by the matcher.
+
+Hand decisions: a person who settles a row the rules cannot (or overrules
+them) writes its status and evidence, decided_by "hand", their name in
+checked_by and the day in checked_date. This script then leaves the row as
+it is on every run; it only prints what the rules would say if that
+differs. To hand a row back to the rules, set decided_by to "rules".
 
 Each row is one of four kinds, checked in this order:
   review      the names listed in FOR_REVIEW: a subspecies, variety,
@@ -93,7 +110,7 @@ GBIF answers are kept in a cache file (DEFAULT_CACHE), so the check can be
 run again without calling GBIF; new calls wait CALL_DELAY seconds apart.
 
 Run, from backend/:
-    python pipeline/lunaris/check_dataset_species_names.py
+    python pipeline/lunaris/check_dataset_species_names.py --checked-by "<your name>"
 """
 
 import argparse
@@ -116,7 +133,11 @@ import lunaris_settings as settings  # noqa: E402
 
 DEFAULT_MATCHES = ms.DEFAULT_OUT
 DEFAULT_CACHE = "data/lunaris_species_match/gbif_name_checks.json"
-CHECKED_BY = "Lucia"
+
+# Who decided a row's status (the decided_by column): a person, or this
+# script's rules. Empty on a new row means "rules".
+HAND, RULES = "hand", "rules"
+DECIDED_BY = {"", HAND, RULES}
 
 GBIF_MATCH = "https://api.gbif.org/v1/species/match"
 GBIF_NAMES = "https://api.gbif.org/v1/species"
@@ -332,6 +353,10 @@ def check_scientific(name_norm, written, our_name, match, exact):
 
 # --- GBIF ------------------------------------------------------------------
 
+class MissingAnswer(SystemExit):
+    """Raised offline when a GBIF answer is not in the cache."""
+
+
 class GbifCache:
     """GBIF answers by request address, read from and written to a JSON file; new calls wait CALL_DELAY apart."""
 
@@ -353,7 +378,7 @@ class GbifCache:
         """Return the answer for url, from the cache or from GBIF (then saved to the cache)."""
         if url not in self.answers:
             if self.offline:
-                raise SystemExit(f"ERROR: no cached GBIF answer for {url}")
+                raise MissingAnswer(f"ERROR: no cached GBIF answer for {url}")
             if self.calls:
                 time.sleep(CALL_DELAY)
             self.answers[url] = self.opener(url)
@@ -374,35 +399,89 @@ def gbif_answers(cache, written, kingdom):
 
 # --- The whole list --------------------------------------------------------
 
-def check_rows(rows, facts, written, cache, today=None):
+def check_hand_rows(rows):
     """
-    Return the rows with status, evidence, checked_by and checked_date
-    filled, and the kind of each row. A confirmed or rejected row whose
-    status and evidence come out as the list already holds them keeps its
-    checked_by and checked_date; a new or changed result gets CHECKED_BY
-    and today (the day of the run, unless given).
+    Stop, listing every problem, if a row's decided_by is not hand, rules or
+    empty, or a hand row has no status (confirmed, deferred or rejected),
+    checked_by or checked_date.
     """
-    today = today or date.today().isoformat()
-    checked, kinds = [], []
+    problems = []
     for row in rows:
-        name, species = row["name_as_written"], facts[row["specieskey"]]
-        kind = row_kind(row, facts)
-        if kind == "review":
-            status, evidence = "deferred", FOR_REVIEW[name]
-        elif kind == "plural":
-            status, evidence = check_plural(name, species)
-        elif kind == "common":
-            status, evidence = check_common(name, species)
+        decided_by = row.get("decided_by", "")
+        if decided_by not in DECIDED_BY:
+            problems.append(f"{row['name_as_written']!r}: decided_by {decided_by!r} is not hand or rules (or empty)")
+        elif decided_by == HAND:
+            if row["status"] not in {"confirmed", "deferred", "rejected"}:
+                problems.append(f"{row['name_as_written']!r}: a hand row needs status confirmed, deferred or "
+                                f"rejected, not {row['status']!r}")
+            if not (row["checked_by"] and row["checked_date"]):
+                problems.append(f"{row['name_as_written']!r}: a hand row needs checked_by and checked_date")
+    if problems:
+        raise SystemExit("ERROR: rows refused:\n  " + "\n  ".join(problems))
+
+
+def rule_result(row, facts, written, cache):
+    """Return (kind, status, evidence): what the fixed rules say for a row (see the top of this file)."""
+    name, species = row["name_as_written"], facts[row["specieskey"]]
+    kind = row_kind(row, facts)
+    if kind == "review":
+        status, evidence = "deferred", FOR_REVIEW[name]
+    elif kind == "plural":
+        status, evidence = check_plural(name, species)
+    elif kind == "common":
+        status, evidence = check_common(name, species)
+    else:
+        form = written.get(name, name.capitalize())
+        match, exact = gbif_answers(cache, form, species["kingdom"])
+        status, evidence = check_scientific(name, form, species["col_name"], match, exact)
+    return kind, status, evidence
+
+
+def check_rows(rows, facts, written, cache, checked_by, today=None):
+    """
+    Return the rows with status, evidence, decided_by, checked_by and
+    checked_date filled, the kind of each row ("hand" for a hand row), and
+    notes on the hand rows whose rules result differs.
+
+    A hand row (decided_by "hand") comes back exactly as it was. Every
+    other row gets the rules' status and evidence and decided_by "rules".
+    A rules row whose status and evidence come out as the list already
+    holds them keeps its checked_by and checked_date (a confirmed or
+    rejected one only if it has a date); a new or changed confirmed or
+    rejected result gets checked_by and today (the day of the run, unless
+    given); a new or changed deferred one has neither.
+    """
+    if not (checked_by or "").strip():
+        raise SystemExit("ERROR: checked_by is empty: give the name of the person running the check")
+    check_hand_rows(rows)
+    today = today or date.today().isoformat()
+    checked, kinds, notes = [], [], []
+    for row in rows:
+        if row.get("decided_by", "") == HAND:
+            checked.append(dict(row))
+            kinds.append(HAND)
+            try:
+                _, status, evidence = rule_result(row, facts, written, cache)
+            except MissingAnswer:
+                notes.append(f"{row['name_as_written']!r} (hand, {row['status']}): rules not checked, "
+                             f"no cached GBIF answer offline")
+                continue
+            if (status, evidence) != (row["status"], row["evidence"]):
+                notes.append(f"{row['name_as_written']!r} (hand, {row['status']}): the rules would say "
+                             f"{status}: {evidence}")
+            continue
+        kind, status, evidence = rule_result(row, facts, written, cache)
+        same = (row["status"], row["evidence"]) == (status, evidence)
+        if same and (status == "deferred" or row["checked_date"]):
+            by, on = row["checked_by"], row["checked_date"]
+        elif status == "deferred":
+            by, on = "", ""
         else:
-            form = written.get(name, name.capitalize())
-            match, exact = gbif_answers(cache, form, species["kingdom"])
-            status, evidence = check_scientific(name, form, species["col_name"], match, exact)
-        done = status != "deferred"
-        same = (row["status"], row["evidence"]) == (status, evidence) and row["checked_date"]
-        by, on = ((row["checked_by"], row["checked_date"]) if same else (CHECKED_BY, today)) if done else ("", "")
-        checked.append({**row, "status": status, "evidence": evidence, "checked_by": by, "checked_date": on})
+            by, on = checked_by.strip(), today
+        checked.append({**row, "status": status, "evidence": evidence, "decided_by": RULES,
+                        "checked_by": by, "checked_date": on})
         kinds.append(kind)
-    return checked, kinds
+    return checked, kinds, notes
 
 
 def main():
@@ -412,6 +491,9 @@ def main():
     parser.add_argument("--matches", default=DEFAULT_MATCHES, help="the match table, for the names as written")
     parser.add_argument("--cache", default=DEFAULT_CACHE)
     parser.add_argument("--offline", action="store_true", help="use only cached GBIF answers")
+    parser.add_argument("--checked-by", required=True,
+                        help="the name of the person running the check, written as checked_by on new or changed "
+                             "results")
     settings.add_set_option(parser)
     args = parser.parse_args()
 
@@ -419,11 +501,15 @@ def main():
     facts = species_facts(con)
     rows = ms.read_manual_names(args.manual)
     cache = GbifCache(args.cache, offline=args.offline)
-    checked, kinds = check_rows(rows, facts, written_forms(args.matches), cache)
+    checked, kinds, notes = check_rows(rows, facts, written_forms(args.matches), cache, args.checked_by)
     table = pd.DataFrame(checked, columns=ms.MANUAL_COLUMNS)
     table.to_csv(args.manual, index=False)
     print(f"checked {len(table)} rows; {cache.calls} new GBIF calls (cache {args.cache})")
     print(pd.crosstab(pd.Series(kinds, name="kind"), table["status"], margins=True, margins_name="total").to_string())
+    if notes:
+        print(f"{len(notes)} hand row(s) left as they are, where the rules would say otherwise (note only):")
+        for note in notes:
+            print(f"  {note}")
     return 0
 
 

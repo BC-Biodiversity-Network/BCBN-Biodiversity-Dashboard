@@ -16,10 +16,12 @@ Input:
   - --matches: data/lunaris_species_match/
     dataset_species_matches.parquet, for the names as written. Written
     by match_dataset_species.py (L11a).
-  - data/api/species_card_gbif.parquet and
+  - --species and --bcsee: data/api/species_card_gbif.parquet and
     data/api/bcsee_status_by_gbif_species.parquet. Written by
     pipeline/gbif/build_species_tables.py (step 6) and
-    pipeline/bcsee/build_bcsee_status_display.py (step 10).
+    pipeline/bcsee/build_bcsee_status_display.py (step 10). Give this
+    month's files (pipeline/monthly_dataset_links.py gives those of the
+    site files).
   - --cache: data/lunaris_species_match/gbif_name_checks.json, earlier
     GBIF answers, if there.
   - GBIF's species API (species/match and species), for names not in
@@ -490,6 +492,8 @@ def main():
     parser.add_argument("--manual", default=ms.DEFAULT_MANUAL)
     parser.add_argument("--matches", default=DEFAULT_MATCHES, help="the match table, for the names as written")
     parser.add_argument("--cache", default=DEFAULT_CACHE)
+    parser.add_argument("--species", default=ms.DEFAULT_SPECIES, help="the species cards to check against")
+    parser.add_argument("--bcsee", default=ms.DEFAULT_BCSEE, help="the BC statuses by species")
     parser.add_argument("--offline", action="store_true", help="use only cached GBIF answers")
     parser.add_argument("--checked-by", required=True,
                         help="the name of the person running the check, written as checked_by on new or changed "
@@ -497,7 +501,7 @@ def main():
     settings.add_set_option(parser)
     args = parser.parse_args()
 
-    con = ms.open_species(ms.DEFAULT_SPECIES, ms.DEFAULT_BCSEE)
+    con = ms.open_species(args.species, args.bcsee)
     facts = species_facts(con)
     rows = ms.read_manual_names(args.manual)
     cache = GbifCache(args.cache, offline=args.offline)

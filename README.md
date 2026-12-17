@@ -285,10 +285,12 @@ species summary is. The DataONE harvest and export are in
 ## Updating the data
 
 Every month, on the server mank03: the GBIF steps 1 to 7, then the BC status
-steps 8 to 10. Then, on the Mac: the dataset to species links (Lunaris L11,
-DataONE D10) and `backend/pipeline/build_api_datasets.py`, whose output in
-`backend/data/api_build/` is copied by hand to `backend/data/api/`. Then deploy
-with `--with-data` ([deploy/README.md](deploy/README.md)). A new dataset
+steps 8 to 10 (one command: `backend/pipeline/monthly_gbif_bcsee.py`). Then,
+on the Mac: the dataset to species links (Lunaris L11, DataONE D10) and
+`backend/pipeline/build_api_datasets.py`, run against the new site files and
+installed into `backend/data/api/` by one command,
+`backend/pipeline/monthly_dataset_links.py`. Then deploy with `--with-data`
+([deploy/README.md](deploy/README.md)). A new dataset
 harvest (Lunaris or DataONE) is a separate job, done by hand; how often is not
 decided yet. When to run each step: the opening lines of the
 [gbif](backend/pipeline/gbif/README.md) and [bcsee](backend/pipeline/bcsee/README.md)
@@ -296,4 +298,4 @@ guides, section 0 of the [lunaris](backend/pipeline/lunaris/README.md#0-two-kind
 and [dataone](backend/pipeline/dataone/README.md#0-two-kinds-of-update) guides,
 and each script's "When to run" line. The step-by-step guide to the monthly
 update is [docs/monthly-update.md](docs/monthly-update.md) (Part 1, the server
-steps, is written; Part 2, the dataset links, is coming).
+steps; Part 2, the dataset links on the laptop; Part 3, the deploy).

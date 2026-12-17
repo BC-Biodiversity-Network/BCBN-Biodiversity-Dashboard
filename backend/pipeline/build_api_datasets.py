@@ -22,7 +22,10 @@ Input:
     (HARVEST_NAME in dataone/dataone_settings.py, now harvest_2026_11_18),
     for the links of the copies inside DataONE. Written by
     mark_versions.py (D2).
-Output: in data/api_build/ (stops if a file is there, unless --replace).
+Output: in data/api_build/, or --out-dir (stops if a file is there,
+  unless --replace). --lunaris-links and --dataone-links read the two
+  link files from elsewhere (pipeline/monthly_dataset_links.py gives all
+  three, inside its run folder).
   - datasets.parquet, dataset_species_links.parquet and
     datasets_info.json. Copied by hand to data/api/, where the API reads
     them (backend/api/db.py).
@@ -115,6 +118,7 @@ before anything is written:
 
 Run, from backend/:
     ../.venv/bin/python pipeline/build_api_datasets.py [--replace]
+        [--lunaris-links PATH] [--dataone-links PATH] [--out-dir FOLDER]
 """
 
 import argparse
@@ -444,18 +448,25 @@ def report(datasets, links, paths):
           f"{sum(sum(c['catalogue'] == DATAONE_NAME for c in r['other_copies']) for r in got):,} copies")
     print(f"species links: {links.num_rows:,} names")
     for path in paths:
-        print(f"wrote {os.path.relpath(path, BACKEND)} ({os.path.getsize(path) / 1e6:.2f} MB)")
+        shown = os.path.relpath(path, BACKEND) if os.path.abspath(path).startswith(BACKEND + os.sep) else path
+        print(f"wrote {shown} ({os.path.getsize(path) / 1e6:.2f} MB)")
 
 
 def main():
     """Build, check, write and report the merged files."""
     parser = argparse.ArgumentParser(description="Merge the Lunaris and DataONE datasets for the API.")
     parser.add_argument("--replace", action="store_true", help="write over earlier output files")
+    parser.add_argument("--lunaris-links", default=LUNARIS_LINKS,
+                        help=f"the Lunaris links, from L11c (default {os.path.relpath(LUNARIS_LINKS, BACKEND)})")
+    parser.add_argument("--dataone-links", default=DATAONE_LINKS,
+                        help=f"the DataONE links, from D10 (default {os.path.relpath(DATAONE_LINKS, BACKEND)})")
+    parser.add_argument("--out-dir", default=OUT_DIR,
+                        help=f"where the three files go (default {os.path.relpath(OUT_DIR, BACKEND)})")
     dataone_export.settings.add_set_option(parser)
     args = parser.parse_args()
     try:
-        datasets, links, info = build()
-        paths = write(datasets, links, info, replace=args.replace)
+        datasets, links, info = build(lunaris_links_path=args.lunaris_links, dataone_links_path=args.dataone_links)
+        paths = write(datasets, links, info, out_dir=args.out_dir, replace=args.replace)
     except MergeError as error:
         raise SystemExit(f"STOPPED: {error}")
     report(datasets, links, paths)

@@ -2062,21 +2062,13 @@ def section_site_files(run, lines):
                  "(deploy/README.md and pipeline/gbif/README.md do not describe one). Copy the "
                  f"whole folder {folder} to the Mac the way you usually do.")
     lines.append("")
-    lines.append("Then, on the Mac, from the top folder of the repository (this replaces the "
-                 "files there; keep a copy first if you want to compare):")
+    lines.append("Then, on the Mac, do not copy them into backend/data/api by hand: run "
+                 "pipeline/monthly_dataset_links.py --site-files <the copied folder> (Part 2 of "
+                 "docs/monthly-update.md). It rebuilds the dataset links against these species "
+                 "cards, checks the API would start, compares with the current files, and installs "
+                 "them (with a backup) only when given --install.")
     lines.append("")
-    lines.append("```")
-    lines.append("cp site_files/species_card_gbif.parquet site_files/species_hex.parquet "
-                 "site_files/bcsee_status_by_gbif_species.parquet site_files/download_info.json "
-                 "backend/data/api/")
-    lines.append("cp site_files/frontend_public_data/bc_hex_r*.csv.gz frontend/public/data/")
-    lines.append("```")
-    lines.append("")
-    lines.append("- The four CSV files are compared with the committed ones and committed from "
-                 "the Mac (pipeline/gbif/README.md, section 5).")
-    lines.append("- dataset_species_links.parquet reads the species cards and BC statuses, so "
-                 "rebuild it on the Mac with pipeline/lunaris/match_dataset_species.py (step "
-                 "L11a) before deploying.")
+    lines.append("- The four CSV files are committed from the Mac after the install (Part 2).")
     lines.append("- The website's other data files (" + ", ".join(SITE_FILES_FROM_ELSEWHERE)
                  + ") come from other steps and are not in this folder.")
     lines.append("- Then deploy with deploy/deploy.sh --with-data (deploy/README.md).")

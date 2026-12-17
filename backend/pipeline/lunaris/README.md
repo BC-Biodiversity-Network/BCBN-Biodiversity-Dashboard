@@ -361,6 +361,12 @@ with a larger `NUM_CTX`.
 writes its three files there, not to `data/api/`. They are copied by hand
 to `data/api/`, where the API reads them.
 
+**The monthly steps run in one command.** `pipeline/monthly_dataset_links.py`
+runs L11a, L11c, DataONE D10 and `build_api_datasets.py` with the new
+month's species card and BCSEE files (the scripts' defaults are last
+month's, in `data/api/`), and L11b only with `--with-name-check NAME`
+([docs/monthly-update.md](../../../docs/monthly-update.md), Part 2).
+
 **L11b asks GBIF.** It is the only step here, besides L1, L2 `--live` and
 the Fir runs, that uses the network: it asks GBIF's species API for names
 not in its cache (`--offline` uses only the cache).

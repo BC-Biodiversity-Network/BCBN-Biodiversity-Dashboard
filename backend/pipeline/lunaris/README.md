@@ -140,7 +140,7 @@ flowchart TD
   L11c --> links["dataset_species_links.parquet"]
   lds --> api["build_api_datasets.py"]
   links --> api
-  api --> apifiles["data/api_build, copied by hand to data/api"]
+  api --> apifiles["data/api_build, then data/api"]
   harv --> D6["DataONE D6 and D7c"]
   union --> D8["DataONE D6, D8a and D8d"]
   lds --> D9["DataONE D9"]
@@ -358,8 +358,10 @@ Ollama cuts without saying so becomes a `context_full` error, asked again
 with a larger `NUM_CTX`.
 
 **The last step writes to `data/api_build/`.** `build_api_datasets.py`
-writes its three files there, not to `data/api/`. They are copied by hand
-to `data/api/`, where the API reads them.
+writes its three files there, not to `data/api/`, where the API reads
+them. Every month, `pipeline/monthly_dataset_links.py` runs it into its
+own run folder and puts the files in `data/api/` with `--install`; after a
+new harvest they are copied there by hand.
 
 **The monthly steps run in one command.** `pipeline/monthly_dataset_links.py`
 runs L11a, L11c, DataONE D10 and `build_api_datasets.py` with the new
@@ -635,9 +637,9 @@ Not done for now.
 
 ---
 
-The monthly routine, in order with the exact commands, will be in
-`monthly-update/README.md` (coming), and the step-by-step guide for a new
-harvest in `docs/datasets-refresh.md` (coming). This guide does not repeat
-them. The Fir details are in [llm/fir/README.md](llm/fir/README.md): a
+The monthly routine, in order with the exact commands, is in
+[monthly-update/README.md](../../../monthly-update/README.md), and the
+step-by-step guide for a new harvest will be in `datasets-refresh/`, at the
+repository's top folder (coming). This guide does not repeat them. The Fir details are in [llm/fir/README.md](llm/fir/README.md): a
 dated working log of the runs so far, tied to one person's account on
 Fir, not a general guide.

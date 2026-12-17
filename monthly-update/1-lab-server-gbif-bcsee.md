@@ -2,6 +2,36 @@
 
 This is Part 1 of the [monthly update](README.md): the GBIF and BC status data, made by `backend/pipeline/monthly_gbif_bcsee.py` on the lab server mank03, and the copy of its site files to your laptop. Previous part: none, this is the first. Next part: [Part 2, dataset links on your laptop](2-laptop-dataset-links.md).
 
+## The order of the steps
+
+**The normal path:**
+
+1. Log in to mank03, turn on the environment, get the newest code (3.1).
+2. Look at the plan with a dry run (3.2).
+3. Start the real run in the background (3.4).
+4. Check on it, by its log (3.5).
+5. When it ends well, read the report and the lists to review (3.7).
+6. Copy the site files to your laptop and check them (3.8).
+7. Go to Part 2. Do not deploy yet.
+
+**The path after a stop:**
+
+1. Read why it stopped: the last lines of the log, or the top of the
+   report (3.6).
+2. Fix the cause, by 3.6 and section 4, or any other way.
+3. Paste the line the script printed, on mank03.
+4. Follow the new log, `monthly_<run folder>_from_step_<N>.log` (3.5).
+5. When it ends well, go on as if the first run had ended well: read the
+   report (3.7). It can stop again: then start this list again at 1.
+
+```mermaid
+flowchart TD
+  A["3.1 Get ready"] --> B["3.2 Dry run"] --> C["3.4 Real run"] --> D["3.5 Check on it"]
+  D -->|Ended well| E["3.7 Read the report"] --> F["3.8 Copy the site files"] --> G["Part 2"]
+  D -->|STOPPED or FAILED| S["3.6 Read why, fix the cause"]
+  S --> P["Paste the printed line"] --> D
+```
+
 This guide is for the person who runs the monthly data update. You need a
 terminal and an account on the lab's servers. You do not need to know the
 code.
@@ -13,7 +43,8 @@ The update has three parts:
 3. Deploy, from your laptop to the website.
 
 Lines that start with "TO CONFIRM:" are facts that are not settled yet.
-They are all listed again at the end of Part 1 and Part 2.
+They are all listed again at the end of each part (for this part,
+section 5).
 
 ## How to read the commands
 
@@ -39,9 +70,12 @@ part:
 | `<previous run folder>` | The full path of last month's run folder | |
 
 **The run folder is named after the day it starts.** A second run on the
-same day gets `_2` at the end, a third `_3`, and so on: the run of
-December 17, 2026 was `2026-12-17_2`. To see the newest run folders, on
-mank03:
+same day always gets `_2` at the end, a third `_3`, and so on. That is why
+the examples say `2026-12-17_2`: on December 17, 2026, the first December
+run was started, a problem was found, and that run was given up; a new run
+was started the same day, so its folder is `2026-12-17_2`. In a normal
+month the name is the date alone, like `2027-01-15`. To see the newest run
+folders, on mank03:
 
 ```
 ls -t ~/bcbn/data/monthly/ | head -3
@@ -56,11 +90,14 @@ machine you are typing on:
 |---|---|
 | mank03 | `(bcbn) mank03:backend <user>$` (with the environment on, in `backend`) |
 | files.zoology | `[<user>@files ~]$` |
-| Your Mac | `<user>@<computer> ~ %` |
+| Your laptop, a Mac | `<user>@<computer> ~ %` |
+| Your laptop, Windows with WSL (the Ubuntu terminal) | `<user>@<computer>:~$` |
 
-**Long text opens in a scrolling view.** `less`, and `git diff`, show long
-text one screen at a time: use the arrow keys or the space bar to scroll;
-press q to leave.
+**Long text opens in a reader.** `less`, `git diff`, `git log` and the
+deploy's list of commits (Part 3) show long text one screen at a time. The
+bottom line shows `:` (more to come) or `(END)`. Press the space bar for
+the next page, `G` for the end, and `q` to leave. The command waits there
+until you press `q`; the deploy, too, does nothing more until then.
 
 ## 1. What this does and where it runs
 
@@ -99,6 +136,9 @@ How long it takes: 45 minutes in the steps in December 2026, plus the time
 GBIF needs to prepare and send the download (about 55 and 30 minutes on
 December 16). Steps 4 and 11 print nothing for several minutes at a time.
 This is normal: they are working.
+
+Next: [2. First time only](#2-first-time-only) if you have never run it;
+otherwise [3. Every month](#3-every-month).
 
 ## 2. First time only
 
@@ -150,6 +190,8 @@ department.
 TO CONFIRM: whether a new user's files.zoology account reaches flex and
 mank03, and where that user's home folder is.
 
+Next: [2.2](#22-turn-on-the-python-environment).
+
 ### 2.2 Turn on the Python environment
 
 Every time you log in to mank03, run these two lines.
@@ -195,6 +237,8 @@ TO CONFIRM: there is no file in the repository yet to build the `bcbn`
 environment for a new user. Until there is, someone who has it must help
 set it up.
 
+Next: [2.3](#23-get-a-copy-of-the-code).
+
 ### 2.3 Get a copy of the code
 
 **What it does:** makes the folder for the code and the data.
@@ -221,6 +265,8 @@ mank03 has no access to the repository on GitHub yet.
 TO CONFIRM: how a new user on mank03 gets access to the GitHub repository
 (an SSH key, or another way).
 
+Next: [2.4](#24-make-the-data-and-log-folders).
+
 ### 2.4 Make the data and log folders
 
 **What it does:** makes the folder for the data and the folder for the
@@ -237,6 +283,8 @@ script's report and messages write it as `~/bcbn/data`. Temporary files go
 in there too: `/tmp` on mank03 has only about 43 GB free, which is not
 enough.
 **If not:** ask for help: the data must not go anywhere else.
+
+Next: [2.5](#25-save-your-gbif-login-in-a-private-file).
 
 ### 2.5 Save your GBIF login in a private file
 
@@ -291,12 +339,16 @@ line again. The script refuses the file if anyone but you can read it.
 The script never prints, logs or saves the password or the email. It hands
 them to GBIF's step only.
 
+Next: [2.6](#26-the-very-first-run-of-a-new-person).
+
 ### 2.6 The very first run of a new person
 
 The script compares each run with the previous one, and looks for it in
 `~/bcbn/data/monthly/` of **your own** account. If you have never run it,
 that folder is empty, and the script stops with "No previous run found".
 See "Which run is the previous one" in section 3.3.
+
+Next: [3. Every month](#3-every-month).
 
 ## 3. Every month
 
@@ -340,6 +392,8 @@ See "Which run is the previous one" in section 3.3.
    about 11 GB for the zip, about 60 GB of temporary space while it unpacks
    the zip, and a few GB for the results.
    **If not:** if there is less, see "Not enough disk space" in section 4.
+
+Next: [3.2](#32-look-at-the-plan-first-dry-run).
 
 ### 3.2 Look at the plan first (dry run)
 
@@ -405,12 +459,19 @@ This download's Catalogue of Life release: 316691 (from 0006179-261214114630708.
   It differs from the previous run's: the real run would stop at step 2 (unless --accept-col-release 316691).
 ```
 
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
+
 The last line only says that the real run will stop at step 2. That is
 expected when GBIF has moved to a new release (3.6).
 **If not:** "The zip does not exist": check the download key with
 `ls ~/bcbn/data/gbif_dwca/`. "must sit next to the zip": the
 `.download.json` file is missing; it is written by step 1, so the zip must
 come from a run of step 1.
+
+Next: [3.3](#33-which-run-is-the-previous-one) if the dry run said "No
+previous run found" or you did not run last month; otherwise
+[3.4](#34-start-the-real-run).
 
 ### 3.3 Which run is the previous one
 
@@ -460,6 +521,8 @@ python pipeline/monthly_gbif_bcsee.py --previous-run <previous run folder> --dry
 **Example:** none from December 2026 (that run used `--previous-flat`).
 Last month's folder of another person looks like
 `/SciBorg/array0/<their user>/bcbn/data/monthly/2026-12-17_2`.
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
 **Good result:** `Previous run:` shows that folder, then the plan.
 **If not:** "The previous run's folder does not exist": check the path with
 `ls`; you may not be allowed to read it.
@@ -535,6 +598,8 @@ TO CONFIRM: where last month's run folder will live so the next person can
 read it. Each person's `~/bcbn/data` is their own, so a new person must
 either be able to read the previous person's folder (and give it with
 `--previous-run`), or the runs must move to a shared folder.
+
+Next: [3.4](#34-start-the-real-run).
 
 ### 3.4 Start the real run
 
@@ -644,6 +709,8 @@ half a minute and run `tail` again. If it shows an error, see section 4.
 You can now log out (type `exit` three times). GBIF also sends an email to
 the address in your credentials file when the download is ready.
 
+Next: [3.5](#35-check-on-it).
+
 ### 3.5 Check on it
 
 Log in again (2.1), and turn on the environment (2.2).
@@ -693,7 +760,9 @@ the commands below in place of `monthly_$(date +%F).log`.
 
 **After a stop and a resume (3.6), the run writes to a new log**, named
 after the step it went on from: `monthly_<run folder>_from_step_<N>.log`.
-Follow that one, not the first log.
+Follow that one, not the first log: the first log ends at the stop and
+never grows again. Every `tail` below works on the new log when you put
+its name in place of `monthly_$(date +%F).log`.
 
 **What it does:** shows the log as it grows.
 **Where:** mank03.
@@ -707,6 +776,9 @@ tail -f ~/bcbn/logs/monthly_$(date +%F).log
 ```
 tail -f ~/bcbn/logs/monthly_2026-12-17_2_from_step_2.log
 ```
+
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
 
 **Good result:** new lines appear as the run goes on. `tail -f` never stops
 by itself: when the last line is `Ended well`, `STOPPED` or `FAILED`, the
@@ -740,6 +812,9 @@ less ~/bcbn/data/monthly/<run folder>/report.md
 less ~/bcbn/data/monthly/2026-12-17_2/report.md
 ```
 
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
+
 **Good result:** the report opens; use the arrow keys or the space bar to
 scroll; press q to leave. Near the top it says `**Result:** still running
 (now at step N).`, `ended well.`, `stopped at step N` or `failed at step N`.
@@ -748,16 +823,24 @@ name with `ls -t ~/bcbn/data/monthly/ | head -3`.
 
 The last line of the log also tells you how the run ended:
 
-- `Ended well. Report: ...` (section 3.7);
+- `Ended well. Report: ...`, then the line
+  `Next: copy the site files to your laptop (Part 1, 3.8), then Part 2. Don't deploy yet: ...`
+  (section 3.7);
 - `STOPPED: ...` (section 3.6, a new Catalogue of Life release or fewer
   records kept);
 - `FAILED at step N ...` (section 3.6, a failed step).
+
+Next: [3.7](#37-when-it-ends) when it ended well;
+[3.6](#36-when-it-stops) when it stopped or failed.
 
 ### 3.6 When it stops
 
 **In short:** read why it stopped, then copy the line at the top of the
 report and paste it; then go back to 3.5 and follow the new log. A stopped
-run never starts over.
+run never starts over. However you find and fix the cause, go on with the
+line the script printed. You do not start over: it runs the step that
+stopped again, and every step after it. When it ends well, go on as if the
+first run had ended well (3.7).
 
 **Step 1, read why.**
 
@@ -773,6 +856,9 @@ less ~/bcbn/data/monthly/<run folder>/report.md
 ```
 less ~/bcbn/data/monthly/2026-12-17_2/report.md
 ```
+
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
 
 **Good result:** the first lines give the Result line, like
 `**Result:** stopped at step 2 (download_checks). The Catalogue of Life
@@ -795,7 +881,9 @@ If you are not sure, do not paste. Ask first.
 **Step 3, paste.**
 
 The report gives the line to paste, under its Result line, and the end of
-the log gives it too. Its shape:
+the log gives it too. Right under the line, both say:
+`You do not need to start over: this runs the step that stopped again, and every step after it.`
+Its shape:
 
 > `cd ~/bcbn/BCBN-Biodiversity-Dashboard/backend && nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/<run folder> --from-step <N> > ~/bcbn/logs/monthly_<run folder>_from_step_<N>.log 2>&1 &`
 >
@@ -810,6 +898,9 @@ at step 2:
 ```
 cd ~/bcbn/BCBN-Biodiversity-Dashboard/backend && nohup python -u pipeline/monthly_gbif_bcsee.py --run-dir ~/bcbn/data/monthly/2026-12-17_2 --from-step 2 --accept-col-release 316691 > ~/bcbn/logs/monthly_2026-12-17_2_from_step_2.log 2>&1 &
 ```
+
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
 
 **Good result:** `[1] 192008` (another number for you) and the prompt back.
 **If not:** if it prints `SyntaxError`, the environment is not on (2.2).
@@ -855,6 +946,10 @@ passed in 0 s
    longer needed. It was deleted from `bcsee_gbif_overrides.csv` (in git),
    committed, pulled on mank03 with `git pull`, and the run went on from
    step 12.
+
+In all three, the cause was fixed in a different way (going on with the new
+release, a change in the code, a row deleted from a hand-checked list), and
+each time the run went on with the line the script printed.
 
 **Details, only if you need them.**
 
@@ -925,10 +1020,18 @@ passed in 0 s
   **If not:** "No such file or directory": there is no `tmp` folder left,
   so there is nothing to delete. Never delete anything else.
 
+Next: after pasting the line, back to [3.5](#35-check-on-it), with the new
+log.
+
 ### 3.7 When it ends
 
-The log ends with `Ended well. Report: ...`, and the script has deleted the
-run's temporary folder `RUN/tmp`.
+The log ends with these two lines, and the script has deleted the run's
+temporary folder `RUN/tmp`:
+
+```
+Ended well. Report: ~/bcbn/data/monthly/<run folder>/report.md
+Next: copy the site files to your laptop (Part 1, 3.8), then Part 2. Don't deploy yet: the dataset links still point to last month's species keys, and the API would refuse to start until Part 2 rebuilds them.
+```
 
 **What it does:** opens the report.
 **Where:** mank03.
@@ -942,6 +1045,9 @@ less ~/bcbn/data/monthly/<run folder>/report.md
 ```
 less ~/bcbn/data/monthly/2026-12-17_2/report.md
 ```
+
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
 
 **Good result:** the top of the report says:
 
@@ -992,6 +1098,9 @@ sed -n '/## Compared with the previous run/,$p' ~/bcbn/data/monthly/<run folder>
 sed -n '/## Compared with the previous run/,$p' ~/bcbn/data/monthly/2026-12-17_2/report.md
 ```
 
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
+
 **Good result:** the report from the line `## Compared with the previous
 run` to its end, in the terminal, ready to copy.
 **If not:** if it prints nothing, the run has not reached step 13 yet.
@@ -1011,6 +1120,9 @@ cd ~/bcbn/data/monthly/<run folder>/to_review
 ```
 cd ~/bcbn/data/monthly/2026-12-17_2/to_review
 ```
+
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
 
 **Good result:** no output; the prompt shows `to_review`.
 **If not:** check the run folder's name with
@@ -1084,6 +1196,8 @@ species.
 TO CONFIRM: who to contact when a list needs someone who knows the code
 (for example `hand_rows_no_longer_match.csv`).
 
+Next: [3.8](#38-copy-the-site-files-to-your-laptop).
+
 ### 3.8 Copy the site files to your laptop
 
 The run puts every file the website needs in `RUN/site_files/`, with a list
@@ -1129,6 +1243,9 @@ to files.zoology, then from files.zoology to your laptop.
    scp -r 'flex:~/bcbn/data/monthly/2026-12-17_2/site_files' ~/bcbn_transfer/site_files_2026-12-17_2
    ```
 
+   The `_2` is there only because the December run was started twice that
+   day; in a normal month the name is the date alone, like `2027-01-15`.
+
    **Good result:** one line per file, each at 100%.
    **If not:** if it asks for your password, type the one you use on flex.
    If it says `Could not resolve hostname flex`, you are on the wrong
@@ -1162,6 +1279,9 @@ to files.zoology, then from files.zoology to your laptop.
    scp -r '<user>@files.zoology.ubc.ca:~/bcbn_transfer/site_files_2026-12-17_2' ~/bcbn_site_files/
    ```
 
+   The `_2` is there only because the December run was started twice that
+   day; in a normal month the name is the date alone, like `2027-01-15`.
+
    **Good result:** one line per file, each at 100%. On a Mac it may first
    print `** WARNING: connection is not using a post-quantum key exchange
    algorithm ... The server may need to be upgraded`: this is harmless; the
@@ -1182,6 +1302,9 @@ to files.zoology, then from files.zoology to your laptop.
    ```
    cd ~/bcbn_site_files/site_files_2026-12-17_2
    ```
+
+   The `_2` is there only because the December run was started twice that
+   day; in a normal month the name is the date alone, like `2027-01-15`.
 
    Then, on a Mac:
 
@@ -1225,15 +1348,28 @@ to files.zoology, then from files.zoology to your laptop.
    ssh <user>@files.zoology.ubc.ca 'rm -r ~/bcbn_transfer/site_files_2026-12-17_2'
    ```
 
+   The `_2` is there only because the December run was started twice that
+   day; in a normal month the name is the date alone, like `2027-01-15`.
+
    **Good result:** nothing printed, apart from the same post-quantum
    warning as in step 5.
    **If not:** "No such file or directory": the folder name is wrong, or it
    is already gone.
 
-What to do with the files on the laptop is in [Part 2](2-laptop-dataset-links.md) and [Part 3](3-deploy.md). The
-report's "Site files" section also lists them.
+What to do with the files on the laptop is in [Part 2](2-laptop-dataset-links.md). The
+report's "Site files" section also lists them, and ends with the same
+advice as this guide: `- Deploy with deploy/deploy.sh --with-data (deploy/README.md) only after Part 2.`
+and `**Next: copy the site files to your laptop (Part 1, 3.8), then Part 2. Don't deploy yet: ...**`.
+
+Next: [Part 2](2-laptop-dataset-links.md). Don't deploy after Part 1: Part 2
+must rebuild the dataset links first, or the API refuses to start.
 
 ## 4. Troubleshooting
+
+When a fix below says "go on from step N", paste the line the script
+printed (3.6). However you find and fix the cause, go on with the line the
+script printed. You do not start over: it runs the step that stopped again,
+and every step after it.
 
 **`-bash: date: No such file or directory` (or another word in place of
 `date`).** A placeholder was typed as it is, like `<date>` or
@@ -1393,6 +1529,8 @@ copy from the laptop straight to flex or mank03. Use the two copies in 3.8:
 first from flex to files.zoology (logged in on files.zoology), then from
 files.zoology to the laptop.
 
+Next: back to the section you came from (usually 3.6).
+
 ## 5. Not settled yet (TO CONFIRM)
 
 - Whether a new user's files.zoology account reaches flex and mank03, and
@@ -1404,3 +1542,5 @@ files.zoology to the laptop.
   (with `--previous-run`), or whether the runs move to a shared folder
   (3.3).
 - Who to contact when a list needs someone who knows the code (3.7).
+
+Next: [Part 2](2-laptop-dataset-links.md).

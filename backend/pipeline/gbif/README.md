@@ -421,10 +421,14 @@ left blank in `species_key_merge.csv`; step 6 prints the records moved.
   - **Time:** roughly an hour on DuckDB 0.10.3, scaled up from the test
     download; a rough guess. The script prints the time at each step and
     the temporary space it used.
-- **The overview CSVs are copied by hand.** On the server, step 7's
-  `--frontend-dir` is a folder outside the repository. The CSVs are copied
-  to the Mac, compared with the committed ones, copied into
-  `frontend/public/data/` and committed from the Mac.
+- **The overview CSVs reach the repository through the laptop.** On the
+  server, step 7's `--frontend-dir` is a folder outside the repository.
+  Every month the CSVs travel with the site files to the laptop, where
+  `pipeline/monthly_dataset_links.py --install` compares them with the
+  committed ones and copies them into `frontend/public/data/`; they are
+  committed from the laptop
+  ([monthly-update/2-laptop-dataset-links.md](../../../monthly-update/2-laptop-dataset-links.md),
+  2.7 and 2.9).
 - **Two old test files sit in `~/bcbn/data/gbif_tables/hex/` on the
   server**: `bc_hex_r5_turdus_migratorius.parquet` and
   `bc_hex_r6_turdus_migratorius.parquet` (robin), from an old version of
@@ -600,9 +604,12 @@ two latest complete years of this run's own records); the lists to
 review, each with a CSV in `RUN/to_review/` and what to do with it; the
 warnings the steps printed and any outside service that failed; and the
 site files. Those are in `RUN/site_files/`, with `MANIFEST.txt` (size,
-sha256 and the step that made each file); the report says how to put them
-in place on the Mac. No copy route from mank03 to the Mac is written down
-yet.
+sha256 and the step that made each file). The copy to the laptop (two
+`scp` copies through files.zoology) is in
+[monthly-update/1-lab-server-gbif-bcsee.md](../../../monthly-update/1-lab-server-gbif-bcsee.md),
+3.8; on the laptop, `pipeline/monthly_dataset_links.py` puts them in place
+(Part 2). Do not deploy after this part alone: the dataset links must be
+rebuilt first.
 
 ---
 

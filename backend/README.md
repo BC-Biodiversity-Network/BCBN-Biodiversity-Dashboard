@@ -84,7 +84,7 @@ is never written to disk or kept between requests.
 Each line says what the folder builds and roughly how often it is run.
 **The step-by-step guide to the monthly update is
 [monthly-update/README.md](../monthly-update/README.md)** (Part 1, the server
-steps, is written; Part 2, the dataset links, is coming).
+steps; Part 2, the dataset links on the laptop; Part 3, the deploy).
 [pipeline/gbif/README.md](pipeline/gbif/README.md)
 and [pipeline/bcsee/README.md](pipeline/bcsee/README.md) describe each of
 its steps, and [pipeline/lunaris/README.md](pipeline/lunaris/README.md) and
@@ -97,7 +97,7 @@ its steps, and [pipeline/lunaris/README.md](pipeline/lunaris/README.md) and
 | `reserves/` | The First Nations reserve outlines and which hexagons touch them, from a Natural Resources Canada file downloaded by hand. | Rarely: when that file is updated. |
 | `lunaris/` | The Lunaris datasets: the harvest, the filters that keep BC biodiversity datasets, their links to species, and the November 2026 check of the original catalogues. Its own guide: [pipeline/lunaris/README.md](pipeline/lunaris/README.md). The harvest and run folders are set in `lunaris/lunaris_settings.py` (or with `--set NAME=VALUE` for one run). | The species links (L11): every month, after each GBIF update. The full harvest: by hand, how often not decided yet (ask Evan). Current harvest: 2026-10-20. |
 | `dataone/` | The same for DataONE's datasets. It has its own guide, [pipeline/dataone/README.md](pipeline/dataone/README.md). The harvest and run folders are set in `dataone/dataone_settings.py` (or with `--set NAME=VALUE` for one run). | The species links (D10): every month, after each GBIF update. The full harvest: by hand, how often not decided yet (ask Evan). Current harvest: 2026-11-18. |
-| `build_api_datasets.py` | Joins the Lunaris and DataONE results into the three dataset files the API reads. It writes them to `data/api_build/`; they are then copied by hand to `data/api/`. | Every month, as the last step, after the two link steps (and after a new harvest). |
+| `build_api_datasets.py` | Joins the Lunaris and DataONE results into the three dataset files the API reads. It writes them to `data/api_build/`; after a new harvest they are copied by hand to `data/api/`. Every month, `pipeline/monthly_dataset_links.py` runs it into its own run folder and puts the result in `data/api/` with `--install`. | Every month, as the last step, after the two link steps (and after a new harvest). |
 
 The exploration folder (`exploration/`) is not run as part of any update,
 and no update step reads from it. The files the steps used from it (filter

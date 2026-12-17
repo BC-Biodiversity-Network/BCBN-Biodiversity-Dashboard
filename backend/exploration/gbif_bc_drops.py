@@ -1,7 +1,11 @@
 """
+Status: old approach from 2026-09-08; not part of any update; kept for the record.
+
 gbif_bc_drops.py
 
-Filter-attribution report for the BC occurrence pipeline.
+Filter-attribution report for the first way of building BC's records,
+straight from GBIF's cloud snapshot (replaced by the GBIF download in
+pipeline/gbif/).
 
 This is the diagnostic companion to gbif_bc_filtered.py. That script answers
 "how many records survive?"; this one answers "where do the records go?" -

@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-18; not part of any update; kept for the record.
+
 check_dataone_bboxes.py
 
 When an original metadata record has several bounding boxes, what does

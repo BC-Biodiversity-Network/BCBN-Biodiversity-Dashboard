@@ -1,4 +1,7 @@
 """
+Status: one-off check from 2026-11-18; not part of any update; kept for the record.
+Could still be useful: checking a new DataONE harvest before building on it.
+
 check_dataone_harvest.py
 
 Read-only checks of a finished DataONE harvest (pipeline/dataone/harvest_dataone.py).

@@ -1,5 +1,7 @@
 """
-gbif_bc_polygon.py
+Status: old approach from 2026-09-08; not part of any update; kept for the record.
+
+gbif_bc_filtered.py
 
 Count the GBIF occurrence records that fall inside British Columbia,
 using BC's exact shape (not just its bounding box) plus a set of
@@ -40,8 +42,8 @@ Filters applied (a record is kept only if it passes all of these):
      the GEO_ISSUES flags (see the list below).
   No deduplication, matching Evan's pipeline.
 
-This script only does a COUNT, to confirm the pipeline works and see the
-number before pulling any real data.
+This script only does a COUNT, to confirm that this way of working (reading
+GBIF's cloud snapshot) works and see the number before pulling any real data.
 
 Run (needs internet):
     pip install duckdb geopandas shapely requests

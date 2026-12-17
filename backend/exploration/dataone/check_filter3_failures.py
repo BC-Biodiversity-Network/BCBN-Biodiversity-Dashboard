@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-24; not part of any update; kept for the record.
+
 check_filter3_failures.py
 
 Look at the records that failed in the DataONE filter 3 full run (job

@@ -1,4 +1,7 @@
 """
+Status: one-off check from 2026-10-15; not part of any update; kept for the record.
+Could still be useful: measuring what a change to the image credit rule would give.
+
 count_passing_images.py
 
 Counts how many species could have a card photo if the species image were

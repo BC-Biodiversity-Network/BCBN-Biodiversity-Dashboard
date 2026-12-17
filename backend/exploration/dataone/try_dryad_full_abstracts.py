@@ -1,4 +1,6 @@
 """
+Status: probe from 2026-11-23; not part of any update; kept for the record.
+
 try_dryad_full_abstracts.py
 
 Find out whether DataONE's original document for a Dryad record holds the

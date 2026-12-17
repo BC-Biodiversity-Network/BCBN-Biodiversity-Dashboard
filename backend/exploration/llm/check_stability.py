@@ -1,4 +1,6 @@
 """
+Status: trial from 2026-09-21; not part of any update; kept for the record.
+
 Ask the model the same question several times and see whether the answer moves.
 
 temperature is set to 0 in run_trial.py, which turns off the random part of how

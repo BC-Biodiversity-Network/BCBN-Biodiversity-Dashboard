@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-24; not part of any update; kept for the record.
+
 check_filter2_repeat.py
 
 Read only. Check F: the 200 records of the DataONE filter 2 test (test200,

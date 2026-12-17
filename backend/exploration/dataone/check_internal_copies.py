@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-30; not part of any update; kept for the record.
+
 check_internal_copies.py (read only, 2026-11-30)
 
 Looks for copies inside DataONE that the DOI rule did not catch, before the

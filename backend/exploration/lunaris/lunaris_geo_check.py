@@ -1,4 +1,7 @@
 """
+Status: probe from 2026-10-09; not part of any update; kept for the record.
+Could still be useful: measuring what reading geoLocationPolygon would add, if the harvester is ever changed to read it.
+
 lunaris_geo_check.py
 
 Read-only check of how Lunaris records describe geography. The harvester

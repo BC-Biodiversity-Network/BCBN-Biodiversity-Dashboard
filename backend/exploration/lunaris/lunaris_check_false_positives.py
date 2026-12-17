@@ -1,4 +1,6 @@
 """
+Status: old approach from September 2026; not part of any update; kept for the record.
+
 lunaris_check_false_positives.py
 
 Evidence check for changes to the keyword filter, run against the full local

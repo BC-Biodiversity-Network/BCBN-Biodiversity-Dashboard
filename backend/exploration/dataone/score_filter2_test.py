@@ -1,4 +1,7 @@
 """
+Status: trial from 2026-11-20; not part of any update; kept for the record.
+Could still be useful: scoring a new model or prompt on the DataONE filter 2 label set.
+
 score_filter2_test.py
 
 Score the DataONE filter 2 test runs (the 200 label set records, prompt v6

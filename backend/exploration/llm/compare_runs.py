@@ -1,4 +1,7 @@
 """
+Status: trial from 2026-10-19; not part of any update; kept for the record.
+Could still be useful: comparing a new filter 2 run with an earlier one, record by record (pipeline/lunaris/llm/fir/README.md).
+
 Compare two runs of the LLM filter record by record, such as the Mac and Fir.
 
 score_trial.py gives each run's precision and recall. Those two numbers are a

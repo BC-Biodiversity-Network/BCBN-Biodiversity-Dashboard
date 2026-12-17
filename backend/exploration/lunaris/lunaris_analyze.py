@@ -1,4 +1,6 @@
 """
+Status: old approach from September 2026; not part of any update; kept for the record.
+
 lunaris_analyze.py
 
 Read the full local Lunaris harvest and run two analyses to tune the

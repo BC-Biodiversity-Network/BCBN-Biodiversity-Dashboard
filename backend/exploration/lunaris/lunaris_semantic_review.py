@@ -1,4 +1,6 @@
 """
+Status: old approach from September 2026; not part of any update; kept for the record.
+
 lunaris_semantic_review.py
 
 Attach semantic (LLM) biodiversity judgments to sample_for_review.csv and

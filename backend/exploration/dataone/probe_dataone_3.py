@@ -1,4 +1,6 @@
 """
+Status: probe from 2026-11-17; not part of any update; kept for the record.
+
 Third pass on DataONE: measure what a harvest of BC records would look like,
 before anything is built.
 

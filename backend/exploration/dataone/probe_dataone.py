@@ -1,4 +1,6 @@
 """
+Status: probe from 2026-09-24; not part of any update; kept for the record.
+
 Find out how much of DataONE is worth harvesting for a BC biodiversity platform.
 
 This does not build anything. It answers four questions so we can decide

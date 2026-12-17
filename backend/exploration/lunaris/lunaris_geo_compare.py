@@ -1,4 +1,6 @@
 """
+Status: probe from 2026-10-09; not part of any update; kept for the record.
+
 lunaris_geo_compare.py
 
 Read-only comparison of geography in the live Lunaris feed against our saved

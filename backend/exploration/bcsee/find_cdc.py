@@ -1,4 +1,6 @@
 """
+Status: probe from 2026-09-26; not part of any update; kept for the record.
+
 Find every Conservation Data Centre package, without guessing at words.
 
 The earlier attempts searched for phrases like "Conservation Data Centre".

@@ -1,9 +1,13 @@
 """
+Status: trial from 2026-09-21; not part of any update; kept for the record.
+Could still be useful: trying a new model on the Mac before a Fir run.
+
 Ask a model about each record in the test set, and save what it says.
 
 This script does NOT decide whether a record is biodiversity data. It only
 collects facts about each record. The yes or no decision is worked out
-afterwards, in code, by score_trial.py. The reason for splitting it that way:
+afterwards, in code, by score_trial.py (pipeline/lunaris/llm/ since
+2026-12-16). The reason for splitting it that way:
 the criteria are still being confirmed with Evan, and if the rules are baked
 into the prompt then every rule change means paying to run the whole thing
 again. Facts do not change when the rules do.

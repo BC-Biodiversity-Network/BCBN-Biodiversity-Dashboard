@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-27; not part of any update; kept for the record.
+
 pick_lunaris_examples_for_hand_check.py (read only, 2026-11-27)
 
 Picks 6 examples from the 594 Dryad Lunaris-DataONE copy pairs, for a hand

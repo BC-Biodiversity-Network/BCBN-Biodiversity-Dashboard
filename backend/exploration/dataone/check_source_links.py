@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-30; not part of any update; kept for the record.
+
 check_source_links.py (read only, 2026-11-30)
 
 For the DataONE records the site would link to their DataONE page (no DOI:

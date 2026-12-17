@@ -1,4 +1,6 @@
 """
+Status: one-off check from November 2026; not part of any update; kept for the record.
+
 check_multibox_boxes.py
 
 Read-only checks on the boxes fetch_multibox_documents.py --parse read from

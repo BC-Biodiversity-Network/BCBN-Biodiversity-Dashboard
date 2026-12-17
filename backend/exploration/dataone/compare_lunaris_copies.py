@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-25; not part of any update; kept for the record.
+
 compare_lunaris_copies.py (read only, 2026-11-25)
 
 Compares the 1,080 DataONE records that filter 3 shows (bc_data or pending)

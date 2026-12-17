@@ -1,4 +1,6 @@
 """
+Status: trial from 2026-09-21; not part of any update; kept for the record.
+
 Build a labelling sheet for the LLM trial.
 
 The point of the trial is to find out whether a language model does a better

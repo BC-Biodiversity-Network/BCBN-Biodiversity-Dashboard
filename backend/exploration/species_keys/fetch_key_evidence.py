@@ -1,4 +1,7 @@
 """
+Status: one-off check from 2026-10-14; not part of any update; kept for the record.
+Could still be useful: gathering evidence for new key pairs that GBIF step 5 keeps apart.
+
 fetch_key_evidence.py
 
 Collect evidence for the pairs of specieskeys that make_species_key_merge.py

@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-30; not part of any update; kept for the record.
+
 check_export_markup.py (read only, 2026-11-30)
 
 Counts the markup left in the text of the DataONE export

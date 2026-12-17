@@ -1,4 +1,6 @@
 """
+Status: probe from 2026-09-24; not part of any update; kept for the record.
+
 Find out what the BC Species and Ecosystems Explorer actually publishes.
 
 BCSEE is the province's record of conservation status for species and

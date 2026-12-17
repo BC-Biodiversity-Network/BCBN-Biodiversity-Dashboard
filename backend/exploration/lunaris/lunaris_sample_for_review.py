@@ -1,4 +1,6 @@
 """
+Status: old approach from September 2026; not part of any update; kept for the record.
+
 lunaris_sample_for_review.py
 
 Pull a small, REPRESENTATIVE sample of Lunaris records to test semantic

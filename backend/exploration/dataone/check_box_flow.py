@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-24; not part of any update; kept for the record.
+
 check_box_flow.py
 
 Read only. Check D: for each group of records picked by its box, how many

@@ -1,4 +1,6 @@
 """
+Status: old approach from September 2026; not part of any update; kept for the record.
+
 lunaris_check_missed.py
 
 Check whether the keyword filter is MISSING biodiversity datasets, by
@@ -19,6 +21,10 @@ the current keyword list, then looks only at the dropped set:
 
 Run:
     python lunaris_check_missed.py --harvest harvest/lunaris_full_harvest.parquet
+
+It no longer starts (checked 2026-12-16): "forest" and "marine" were later
+added to the keywords, and the check below that no probe word is already a
+keyword stops it.
 """
 
 import argparse

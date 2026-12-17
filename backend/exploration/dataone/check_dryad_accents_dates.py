@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-27; not part of any update; kept for the record.
+
 check_dryad_accents_dates.py (read only, 2026-11-27)
 
 Two checks on DataONE's Dryad records, for deciding how the Datasets page

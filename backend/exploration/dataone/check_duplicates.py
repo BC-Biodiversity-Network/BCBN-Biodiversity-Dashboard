@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-20; not part of any update; kept for the record.
+
 check_duplicates.py
 
 Read only (writes one example CSV outside the repo). How many latest

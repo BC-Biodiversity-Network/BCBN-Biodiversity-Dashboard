@@ -1,4 +1,6 @@
 """
+Status: trial from 2026-09-21; not part of any update; kept for the record.
+
 Fix the stratum column in the labelled sheet, and bring back the filter 2
 information that was lost when the sheet was built.
 
@@ -15,7 +17,8 @@ This script does two things:
      filter 2 actually found an organism in it.
 
 The labels you wrote are not touched. The result is written to a new file, so
-the original is left alone.
+the original is left alone. (The original, test_set_labelled.csv, is no longer
+kept; test_set_labelled_fixed.csv is its fixed copy.)
 
 Usage:
 

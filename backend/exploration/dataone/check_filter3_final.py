@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-24; not part of any update; kept for the record.
+
 check_filter3_final.py
 
 Read only. Checks A, B, C and G on the DataONE filter 3 final table

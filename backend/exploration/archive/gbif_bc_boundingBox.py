@@ -1,5 +1,7 @@
 """
-gbif_bc_filter.py
+Status: archive from 2026-09-08; not part of any update; kept for the record.
+
+gbif_bc_boundingBox.py
 
 Goal (Evan's task): geographically filter the entire GBIF cloud archive
 down to just British Columbia, using Python, and see if the download
@@ -14,7 +16,7 @@ Approach:
 
 Run on your own machine (needs internet):
     pip install duckdb pygadm geopandas
-    python gbif_bc_filter.py
+    python gbif_bc_boundingBox.py
 """
 
 import duckdb

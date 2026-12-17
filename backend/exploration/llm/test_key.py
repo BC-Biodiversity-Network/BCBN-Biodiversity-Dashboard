@@ -1,4 +1,7 @@
 """
+Status: trial from 2026-09-21; not part of any update; kept for the record.
+Could still be useful: checking a Gemini API key before run_trial.py.
+
 Check that the API key works, before spending time on anything bigger.
 
 This sends one tiny request and prints what comes back, including how many

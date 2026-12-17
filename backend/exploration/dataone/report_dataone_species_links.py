@@ -1,4 +1,7 @@
 """
+Status: one-off check from 2026-11-30; not part of any update; kept for the record.
+Could still be useful: checking the DataONE species links after step D10.
+
 report_dataone_species_links.py (read only, 2026-11-30)
 
 A report on the species links of the DataONE export, for Lucia's hand

@@ -1,4 +1,6 @@
 """
+Status: probe from 2026-09-24; not part of any update; kept for the record.
+
 Second pass on DataONE, after the first one turned out to be measuring the
 wrong thing.
 

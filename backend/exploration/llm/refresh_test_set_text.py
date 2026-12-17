@@ -1,4 +1,7 @@
 """
+Status: trial from 2026-10-14; not part of any update; kept for the record.
+Could still be useful: giving the test set the text of a newer Lunaris harvest before trying a model on it.
+
 Refresh the title, subjects and abstract of the 900-record test set from a
 newer Lunaris harvest, keeping every label exactly as it is.
 

@@ -1,4 +1,6 @@
 """
+Status: trial from 2026-09-23; not part of any update; kept for the record.
+
 Pick the records worth reviewing by hand, and write them out for blind review.
 
 The findings all rest on the records where the labels and the keyword filter

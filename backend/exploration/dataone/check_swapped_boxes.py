@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-24; not part of any update; kept for the record.
+
 check_swapped_boxes.py
 
 Read only. Check E: would any box in the "entirely outside BC" group land

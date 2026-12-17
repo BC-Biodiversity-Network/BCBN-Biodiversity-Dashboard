@@ -1,4 +1,7 @@
 """
+Status: one-off check from 2026-11-20; not part of any update; kept for the record.
+Could still be useful: checking the DOI and UUID matches after D6 on a new harvest.
+
 check_lunaris_match.py
 
 Read only (writes one review CSV outside the repo). Checks that the

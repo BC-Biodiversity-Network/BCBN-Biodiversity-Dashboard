@@ -1,4 +1,6 @@
 """
+Status: trial from 2026-09-21; not part of any update; kept for the record.
+
 Work out what one LLM pass over the Lunaris records would cost, before
 spending anything.
 
@@ -17,8 +19,8 @@ has to read every record, not just the ones the keywords already kept.
 
 Usage:
 
-    python exploration/llm/cost_estimate.py --everything data/lunaris_full_harvest.parquet
-    python exploration/llm/cost_estimate.py --everything data/lunaris_full_harvest.parquet \
+    python exploration/llm/cost_estimate.py --everything exploration/lunaris/harvest/lunaris_full_harvest.parquet
+    python exploration/llm/cost_estimate.py --everything exploration/lunaris/harvest/lunaris_full_harvest.parquet \
                                 --candidates data/lunaris_taxa.parquet
 
 Either argument can be left out.

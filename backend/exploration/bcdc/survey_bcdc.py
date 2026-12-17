@@ -1,4 +1,7 @@
 """
+Status: probe from 2026-09-26; not part of any update; kept for the record.
+Could still be useful: looking for new BC data sources in the BC Data Catalogue.
+
 Take the whole BC Data Catalogue down once, then answer questions locally.
 
 Every survey we have done so far searched for words we thought of ourselves.

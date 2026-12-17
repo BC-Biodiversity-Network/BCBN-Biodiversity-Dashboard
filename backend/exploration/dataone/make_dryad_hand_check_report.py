@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-27; not part of any update; kept for the record.
+
 make_dryad_hand_check_report.py (read only, 2026-11-27)
 
 Makes one HTML page for Lucia's hand check of the 14 examples picked

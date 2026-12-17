@@ -1,4 +1,6 @@
 """
+Status: one-off check from 2026-11-25; not part of any update; kept for the record.
+
 check_licences.py (read only, 2026-11-25)
 
 A licence check of the DataONE records that filter 3 shows on the site

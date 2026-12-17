@@ -1,5 +1,7 @@
 """
-gbif_bc_polygon_filtered.py
+Status: archive from 2026-09-08; not part of any update; kept for the record.
+
+gbif_bc_polygon.py
 
 Filter the GBIF cloud archive to British Columbia, with Evan's quality filters.
 
@@ -18,7 +20,7 @@ No deduplication (Evan's pipeline doesn't dedupe, so neither do we).
 
 Run:
     pip install duckdb pygadm geopandas
-    python gbif_bc_polygon_filtered.py
+    python gbif_bc_polygon.py
 """
 
 import duckdb

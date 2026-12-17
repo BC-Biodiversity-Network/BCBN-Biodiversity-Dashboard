@@ -35,7 +35,27 @@ import build_bcsee_status_display as bcsee  # noqa: E402
 import build_species_tables as tables  # noqa: E402
 import make_species_key_merge as merge  # noqa: E402
 
-REAL_COL = BACKEND / "data" / "col" / "315557" / "col_names_315557.parquet"
+# The Catalogue of Life release the tracked manual file is checked against:
+# that of the newest monthly run (December 2026: release 316691, as its
+# species cards say). Change it when the monthly run moves to a new release.
+# On Lucia's Mac on 2026-12-17 only release 315557's file was in data/col/.
+MANUAL_RELEASE = 316691
+REAL_COL = BACKEND / "data" / "col" / str(MANUAL_RELEASE) / f"col_names_{MANUAL_RELEASE}.parquet"
+
+# The Cooper's Hawk row exactly as it stood in species_key_merge_manual.csv
+# from 2026-10-16 until December 2026. It was removed because release 316691
+# has no VP2T6 and GBIF files Accipiter cooperii records under CVW5J itself;
+# it is kept here so the rule it showed stays tested, on the tiny file below.
+COOPERS_HAWK_ROW = {
+    "old_key": "VP2T6", "kept_key": "CVW5J", "old_name": "Accipiter cooperii",
+    "old_authorship": "(Bonaparte, 1828)", "kept_name": "Astur cooperii",
+    "kept_authorship": "(Bonaparte, 1828)", "col_synonym_id": "64FV9",
+    "reason": "Cooper's Hawk. Catalogue of Life 315557 has Accipiter cooperii (Bonaparte, 1828) "
+              "both as its own accepted key VP2T6 and as synonym 64FV9 under Astur cooperii "
+              "CVW5J. BCSEE's Yellow (ABNKC12040) was matched to VP2T6 (667 records) while "
+              "CVW5J holds 104,036.",
+    "checked_by": "Lucia", "checked_date": "2026-10-16",
+}
 
 # A tiny Catalogue of Life file: (id, parent_id, status, scientific_name,
 # authorship). Cooper's Hawk as in release 315557, a plant genus move whose
@@ -137,13 +157,43 @@ def test_manual_rows_need_the_col_file():
         merge.check_manual([manual_row()], None, "manual.csv")
 
 
-@pytest.mark.skipif(not REAL_COL.exists(), reason="the real Catalogue of Life file is not here")
 def test_the_tracked_manual_file_passes_against_the_real_col_file():
-    """Every row of the real species_key_merge_manual.csv passes the rules
-    against the real Catalogue of Life release 315557."""
+    """Every row of the tracked species_key_merge_manual.csv passes the rules
+    against the real Catalogue of Life file of release MANUAL_RELEASE (316691,
+    the December 2026 run's). A file with only its header passes with no
+    Catalogue of Life file at all. A file with rows needs that release's file
+    (data/col/316691/col_names_316691.parquet, written by fetch_col_names.py);
+    without it the test is skipped rather than checking the rows against an
+    older release. On Lucia's Mac on 2026-12-17 only release 315557's file
+    was there."""
     rows = merge.read_manual(merge.DEFAULT_MANUAL)
-    assert any(r["old_key"] == "VP2T6" and r["kept_key"] == "CVW5J" for r in rows)
+    if not rows:
+        assert merge.check_manual(rows, None, merge.DEFAULT_MANUAL) == {}
+        return
+    if not REAL_COL.exists():
+        pytest.skip(f"species_key_merge_manual.csv has {len(rows)} row(s), but the Catalogue of "
+                    f"Life file of release {MANUAL_RELEASE} ({REAL_COL}) is not on this machine; "
+                    f"the rows are not checked against an older release")
     merge.check_manual(rows, str(REAL_COL), merge.DEFAULT_MANUAL)
+
+
+def test_a_header_only_manual_file_needs_no_col_file(tmp_path):
+    """A manual file with only its header has no rows, and passes without a
+    Catalogue of Life file."""
+    path = tmp_path / "manual.csv"
+    path.write_text(",".join(merge.MANUAL_COLUMNS) + "\n", encoding="utf-8")
+    rows = merge.read_manual(str(path))
+    assert rows == []
+    assert merge.check_manual(rows, None, str(path)) == {}
+
+
+def test_the_coopers_hawk_row_as_it_was_tracked_passes(col_names):
+    """The Cooper's Hawk row, copied word for word from the tracked file of
+    October 2026, passes every rule against Cooper's Hawk as in release
+    315557 (the tiny file): VP2T6 is accepted, and 64FV9 is a synonym under
+    CVW5J with the same name and authorship."""
+    by_id = merge.check_manual([dict(COOPERS_HAWK_ROW)], str(col_names), "manual.csv")
+    assert set(by_id) == {"VP2T6", "CVW5J"}
 
 
 def write_csv(path, rows):

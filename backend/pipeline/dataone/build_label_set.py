@@ -14,10 +14,11 @@ Input: in the harvest folder (HARVEST_NAME in dataone_settings.py).
     originals_boxes.parquet (D3).
   - prompt_v6.py and pipeline/lunaris/llm/score_trial.py, whose words are
     copied into the README (and checked).
-Output: in --out, or RESULTS_DIR/LABEL_SET_FIRST_DIR in
-  dataone_settings.py (now dataone_label_set_2026-11-19 in Lucia's
-  Results folder); it stops if RESULTS_DIR is not filled in and no
-  --out is given, and if the folder holds files, unless --replace.
+Output: in --out, or LABEL_SETS_DIR/LABEL_SET_FIRST_DIR in
+  dataone_settings.py (now pipeline/dataone/label_sets/
+  dataone_label_set_2026-11-19, in git: label_set.csv, README.txt and
+  the filled-in labels were copied there from Lucia's Results folder on
+  2026-12-17); it stops if the folder holds files, unless --replace.
   - label_set.csv and label_set.xlsx: read by prepare_filter2_input.py
     (D7a) and build_bc_label_set.py.
   - answers_hidden.csv and README.txt: for a person to read.
@@ -55,7 +56,7 @@ would skip filter 2:
   DOI or UUID Lunaris matches              14: 7 Lunaris filter 2 yes, 7 no
 The rows are then shuffled, so the buckets are not in blocks.
 
-Outputs, in OUT_DIR (outside the repo):
+Outputs, in OUT_DIR:
   label_set.csv, label_set.xlsx
       row, id, datasource, title, abstract (exactly as harvested), keywords,
       box_or_point (the numbers), our_note_on_box (added by us, not from the
@@ -101,8 +102,8 @@ import dataone_settings as settings  # noqa: E402
 
 GROUPS = settings.GROUPS
 MATCH = settings.MATCH
-# The label set folder, outside the repository (RESULTS_DIR/LABEL_SET_FIRST_DIR
-# in dataone_settings.py), or --out. None while RESULTS_DIR is not filled in.
+# The label set folder, in the repository (LABEL_SETS_DIR/LABEL_SET_FIRST_DIR
+# in dataone_settings.py), or --out.
 OUT_DIR = settings.LABEL_SET_FIRST
 SEED = 20261119
 VIEW = "https://search.dataone.org/view/"
@@ -566,8 +567,6 @@ def main():
     args = parser.parse_args()
     global OUT_DIR
     OUT_DIR = args.out or OUT_DIR
-    if not OUT_DIR:
-        settings.require_results(None, "The label set folder", "--out")
     if args.readme_only:
         write_readme()
         print(f"wrote README.txt -> {OUT_DIR}")

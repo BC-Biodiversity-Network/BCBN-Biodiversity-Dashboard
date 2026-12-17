@@ -11,9 +11,10 @@ Input:
     dataone_lunaris_match.parquet in the harvest folder (HARVEST_NAME in
     dataone_settings.py). Written by mark_versions.py (D2),
     build_dataone_groups.py (D5) and match_lunaris.py (D6).
-  - The first label set's label_set.csv, outside the repository
-    (RESULTS_DIR/LABEL_SET_FIRST_DIR in dataone_settings.py, or
-    --label-set). Written by build_label_set.py.
+  - The first label set's label_set.csv, in
+    pipeline/dataone/label_sets/ (LABEL_SETS_DIR/LABEL_SET_FIRST_DIR in
+    dataone_settings.py; in git), or --label-set. Written by
+    build_label_set.py.
 Output: in data/dataone/filter2_input/.
   - The test and full run folders (FILTER2_TEST_RUN_NAME and
     FILTER2_FULL_RUN_NAME in dataone_settings.py, now dataone_test200/
@@ -43,9 +44,8 @@ Rules:
      record; unless the records written and the no-text records add up
      to the selection; and if the label set is missing, empty or holds
      an id twice. The counts are printed.
-  9. The folder and file names come from dataone_settings.py; the label
-     set needs RESULTS_DIR filled in (or --label-set), else it stops
-     with a message.
+  9. The folder and file names come from dataone_settings.py; if the
+     label set is not there it stops with a message.
 Details: below.
 
 Write the DataONE records for filter 2 as cluster run folders, in exactly
@@ -94,7 +94,7 @@ text"), so they are recorded, not lost.
 Two runs, in backend/data/dataone/filter2_input/ (git ignores it; checked
 before writing):
   dataone_test200              the label set records, whatever their group
-                               (RESULTS_DIR/
+                               (pipeline/dataone/label_sets/
                                dataone_label_set_2026-11-19/label_set.csv),
                                in label set order, one batch
   dataone_harvest_2026_11_18   every record with to_filter2 true in
@@ -148,7 +148,7 @@ import dataone_settings as settings  # noqa: E402
 
 GROUPS = settings.GROUPS
 MATCH = settings.MATCH
-# The first label set's label_set.csv, outside the repository (RESULTS_DIR and
+# The first label set's label_set.csv, in the repository (LABEL_SETS_DIR and
 # LABEL_SET_FIRST_DIR in dataone_settings.py), or --label-set.
 LABEL_SET = settings.LABEL_SET_FIRST_CSV
 OUT_DIR = settings.FILTER2_INPUT
@@ -229,8 +229,8 @@ def test_ids(path=None):
     Return the label set ids in label set order. Stops if the label set is
     not there (with how to give it), is empty, or holds an id twice.
     """
-    path = settings.require_results(path or LABEL_SET, "The first label set's label_set.csv (the test run)",
-                                    "--label-set")
+    path = settings.require_file(path or LABEL_SET, "The first label set's label_set.csv (the test run)",
+                                 "LABEL_SETS_DIR", "--label-set")
     labels = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     ids = labels["id"].tolist()
     if not ids or len(set(ids)) != len(ids):

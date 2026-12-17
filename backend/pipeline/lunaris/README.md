@@ -126,7 +126,7 @@ flowchart TD
   names["lunaris_catalogue_names.csv"] --> L9
   L9 --> lds["lunaris_datasets.parquet"]
   lds --> L10["L10 export_dataset_source_checks.py"]
-  check["November 2026 source check, in Results"] --> L10
+  check["November 2026 source check table, in Results; hand checks in source_check/"] --> L10
   L10 --> dsc["dataset_source_checks.parquet"]
   lds --> L11a["L11a match_dataset_species.py"]
   card --> L11c
@@ -195,12 +195,12 @@ runs" means a laptop with the repository (section 5).
 | L5 | `build_geonames_lookup.py` | Mac, once | Builds the GeoNames place-name table the geography run looks names up in. Only again when the GeoNames files are replaced. | The GeoNames export files in `data/geonames/`, downloaded by hand | `geonames_lookup.parquet`, `geonames_codes.json`, `geonames_lookup_build.txt` | L6b (copied to Fir) |
 | L6a | `llm/geo_filter_prepare.py` | Mac | Makes the input folder for filter 3's geography run: every needs_llm record, with the fingerprint of its pass 1 prompt. | `rules_2026_10_v2.csv`; `lunaris_full_harvest.parquet`; `bc_boundary_gbif.wkt` | `sample.csv`, `records.jsonl.gz`, `input.json` in `--out` | L6b |
 | L6b | `llm/fir/geo_filter_submit.sh`, which runs `llm/fir/geo_filter.sbatch`, which runs `llm/geo_env_check.py` and `llm/geo_filter_run.py`; `llm/geo_filter_status.py` shows progress | Fir | Pass 1 finds the place names, the GeoNames lookup finds each one's places, pass 2 gives five facts, and code works out the class. | The input folder; `geonames_lookup.parquet`, `geonames_codes.json` and the GeoNames hand lists; `bc_boundary_gbif.wkt` | The run folder: `pass1/`, `pass2/`, `run.json` and logs | L7, L9 |
-| L7 | `build_filter3_final.py` | Mac | Puts the rules and the geography run together: one row per record with its final class, front end group and copy group, and checks for a person to read. | `rules_2026_10_v2.csv`; the L6b run folder; the harvest; the label set and an earlier label run; `bc_boundary_gbif.wkt`; `bc_filter_sources.csv` | `filter3_final/filter3_merged.csv` and the checks | L8a, L8c |
+| L7 | `build_filter3_final.py` | Mac | Puts the rules and the geography run together: one row per record with its final class, front end group and copy group, and checks for a person to read. | `rules_2026_10_v2.csv`; the L6b run folder; the harvest; the checked label set (`label_sets/label_set_2026_10/`) and an earlier label run; `bc_boundary_gbif.wkt`; `bc_filter_sources.csv` | `filter3_final/filter3_merged.csv` and the checks | L8a, L8c |
 | L8a | `compare_filter2_35b.py` | Mac | Compares the two filter 2 runs' keep sets, and makes what filter 3 needs for the records only the 35b run keeps. | Both merged CSVs; `filter2_hand_decisions.csv`; `filter3_merged.csv`; `rules_2026_10_v2.csv`; the harvest; `bc_boundary_gbif.wkt`; the test set labels | `rules_newly_kept_35b.csv`, `fir_input_needs_llm/` and reports | L8b, L8c |
 | L8b | The L6b scripts, on `fir_input_needs_llm` | Fir | The geography run for the records only the 35b run keeps. | That input folder | A second run folder | L8c, L9 |
 | L8c | `build_filter3_union.py` | Mac | Builds filter 3's final table for the union of the two filter 2 runs, with the hand decisions of both filters, after a self-check that rebuilds L7's table value for value. | `filter3_final/filter3_merged.csv`; `rules_newly_kept_35b.csv`; the L8b run folder; both merged CSVs; `filter2_hand_decisions.csv`, `filter3_hand_decisions.csv`; the harvest | `filter3_final_union/filter3_merged.csv` and reports | L9; DataONE D6, D8a and D8d |
 | L9 | `export_lunaris_datasets.py` | Mac | Writes the table of Lunaris datasets the Datasets page shows: one row per copy group in bc_data or pending, with text, links, licences, location and organisms. | The union table; the harvest and its raw XML; both geography runs' `pass1/`; both merged CSVs; `bc_boundary_gbif.wkt`; `lunaris_catalogue_names.csv` | `data/lunaris_export/lunaris_datasets.parquet` | L10, L11a, L11c, `build_api_datasets.py`; DataONE D9 |
-| L10 | `export_dataset_source_checks.py` | Mac | Turns the November 2026 check of the original catalogues into the site's file. | `source_check_table.csv`, `not_checked.csv`, `hand_check_2026-11-02.csv` in `Results/lunaris_source_check_2026-11/`; `lunaris_datasets.parquet` | `data/api/dataset_source_checks.parquet` | The website's API |
+| L10 | `export_dataset_source_checks.py` | Mac | Turns the November 2026 check of the original catalogues into the site's file. | `source_check_table.csv`, `not_checked.csv` in `Results/lunaris_source_check_2026-11/` (written by `source_check/source_check_compare.py`); `source_check/hand_check_2026-11-02.csv`; `lunaris_datasets.parquet` | `data/api/dataset_source_checks.parquet` | The website's API |
 | L11a | `match_dataset_species.py` | Mac | **Monthly.** Matches the organism names of the shown datasets to the species on the site. | `lunaris_datasets.parquet`; `species_card_gbif.parquet` (GBIF step 6); `bcsee_status_by_gbif_species.parquet` (BCSEE step 10); `dataset_species_names_manual.csv` | `data/lunaris_species_match/dataset_species_matches.parquet`; `sample30.csv` in `--report-dir` | L11b, L11c |
 | L11b | `check_dataset_species_names.py` | Mac (asks GBIF's species API unless `--offline`) | Checks the rows of the hand-checked name list by fixed rules and writes each row's status back; rows decided by hand (`decided_by` `hand`) are left as they are. Needs `--checked-by "<your name>"`. Only when rows were added; then L11a again. | The hand list; the match table; the species card and BCSEE files; its cache of GBIF answers | `dataset_species_names_manual.csv` (written over); the cache | L11a, L11c |
 | L11c | `export_dataset_species_links.py` | Mac | **Monthly.** Writes the links between datasets and species, after checking the match table is up to date. | The match table; the hand list; `lunaris_datasets.parquet`; `species_card_gbif.parquet` | `data/lunaris_export/dataset_species_links.parquet` | `build_api_datasets.py` |
@@ -279,12 +279,21 @@ reads its three Lunaris paths, and `build_api_datasets.py` the Lunaris
 harvest date, from the same file. The scripts that run on Fir do not read
 it: their folders are given on the command line by the submit scripts.
 
-**Files outside the repository.** The checked label set (L7), the source
-check (L10) and the BC species list (`build_lunaris_taxa.py`) are not in
-the repository. They are found under `RESULTS_DIR` (empty in
-`lunaris_settings.py`; give it with `--set RESULTS_DIR=<folder>` or the
-environment variable `BCBN_RESULTS_DIR`). A step that needs one stops with
-a message naming the file and how to give it.
+**Hand-made files in the repository.** The checked label set L7 scores
+against (`label_sets/label_set_2026_10/label_set_final_2026-10-26.csv`,
+`LABELS_FINAL`) and Lucia's source check hand checks L10 reads
+(`source_check/hand_check_2026-11-02.csv`, `SOURCE_CHECK_HAND_FILE`) were
+copied into the repository from the Results folder on 2026-12-17. Another
+copy can be given with `--set LABELS_FINAL=<path>` or
+`--set SOURCE_CHECK_HAND_FILE=<path>`.
+
+**Files outside the repository.** The source check's table and
+`not_checked.csv` (L10; the table is 3.7 MB) and the BC species list
+(`build_lunaris_taxa.py`, 3.4 MB) are not in the repository. They are
+found under `RESULTS_DIR` (empty in `lunaris_settings.py`; give it with
+`--set RESULTS_DIR=<folder>` or the environment variable
+`BCBN_RESULTS_DIR`). A step that needs one stops with a message naming
+the file and how to give it.
 
 **What is still written into the code.** These are facts of past hand
 checks, not names of a harvest:
@@ -331,13 +340,15 @@ again on 2026-10-22, after the rule "box covers BC" was limited to boxes
 near BC's bounding rectangle (`BC_RECTANGLE_MARGIN = 1.0` in
 `bc_filter_rules.py`): bc 1,496, not_bc 4,513, needs_llm 12,431.
 
-**The source check is not in the repository (L10).** The November 2026
-check of the original catalogues was done with three scripts that are not
-in the repo: `source_check_fetch.py`, `source_check_compare.py` and
-`source_check_common.py`, in the folder `lunaris_source_check_2026-11/` of
-the Results folder (`SOURCE_CHECK_DIR` under `RESULTS_DIR`), with its
-`README.txt`, plus Lucia's hand checks. L10 only turns that
-check into the site's file. A new harvest needs the check run again.
+**The source check (before L10).** The November 2026 check of the
+original catalogues was done with three scripts, now in `source_check/`
+(`source_check_fetch.py`, `source_check_compare.py`,
+`source_check_common.py`, with the check's README and Lucia's hand checks;
+copied from the Results folder on 2026-12-17). Its results (the table,
+`not_checked.csv` and the 107 MB of raw answers) are still in
+`lunaris_source_check_2026-11/` of the Results folder (`SOURCE_CHECK_DIR`
+under `RESULTS_DIR`). L10 only turns that check into the site's file. A
+new harvest needs the check run again: see `source_check/README.md`.
 
 **The BC boundary.** Several steps read `bc_boundary_gbif.wkt` (written
 by `pipeline/gbif/make_gbif_boundary.py`). Their `--bc-boundary` default

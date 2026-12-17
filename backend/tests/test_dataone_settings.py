@@ -80,7 +80,54 @@ def test_set_on_the_command_line_moves_every_path_built_from_it():
     assert out[0].endswith("data/dataone/harvest_2027_03_01")
     assert out[1].endswith("data/dataone/harvest_2027_03_01/dataone_lunaris_match.parquet")
     assert out[2].endswith("filter2_input/dataone_harvest_2027_03_01")
-    assert out[3] == "/tmp/results/dataone_label_set_2026-11-19/lucia_labels_final_and_comparison.csv"
+    # The label sets are in the repository: RESULTS_DIR does not move them.
+    assert out[3] == str(BACKEND / "pipeline/dataone/label_sets/dataone_label_set_2026-11-19/"
+                                   "lucia_labels_final_and_comparison.csv")
+
+
+LABEL_SETS = BACKEND / "pipeline" / "dataone" / "label_sets"
+
+
+def test_the_label_sets_are_in_the_repository_by_default():
+    assert settings.LABEL_SET_FIRST_CSV == str(LABEL_SETS / "dataone_label_set_2026-11-19" / "label_set.csv")
+    assert [(name, path, column) for name, path, column in settings.LABELS] == [
+        ("first label set", str(LABEL_SETS / "dataone_label_set_2026-11-19" / "lucia_labels_final_and_comparison.csv"),
+         "lucia_bc_class_final"),
+        ("BC set, first 50", str(LABEL_SETS / "dataone_bc_label_set_2026-11-23" / "claude_bc_labels_first50.csv"),
+         "bc_class"),
+        ("BC set, strict 50", str(LABEL_SETS / "dataone_bc_label_set_2026-11-23_strict" /
+                                  "claude_bc_labels_strict50.csv"), "bc_class")]
+    assert pf2.LABEL_SET == settings.LABEL_SET_FIRST_CSV and f3.LABELS == settings.LABELS
+    # Every file a step reads is there, with the id and label columns it reads.
+    for _, path, column in settings.LABELS:
+        assert {"id", column} <= set(pd.read_csv(path, nrows=0, encoding="utf-8-sig").columns), path
+    for folder in ("dataone_label_set_2026-11-19", "dataone_bc_label_set_2026-11-23"):
+        assert "id" in pd.read_csv(LABEL_SETS / folder / "label_set.csv", nrows=0, encoding="utf-8-sig").columns
+    assert (LABEL_SETS / "dataone_label_set_2026-11-19" / "README.txt").is_file()
+    assert len(pf2.test_ids()) == 200
+
+
+def test_the_label_sets_are_not_ignored_by_git():
+    paths = [str(p) for p in LABEL_SETS.rglob("*") if p.is_file()]
+    assert len(paths) == 6
+    done = subprocess.run(["git", "check-ignore", *paths], cwd=BACKEND, capture_output=True, text=True)
+    assert done.stdout == ""
+
+
+def test_set_label_sets_dir_moves_every_label_file_and_results_dir_does_not():
+    code = "import dataone_settings as s; print(s.LABEL_SET_FIRST_CSV); print(s.LABELS[2][1]); print(s.FILTER3_RESULTS)"
+    out = subprocess.run([sys.executable, "-c", code, "--set", "LABEL_SETS_DIR=/tmp/old_results",
+                          "--set", "RESULTS_DIR=/tmp/results"], cwd=DATAONE, capture_output=True, text=True,
+                         check=True, env={**os.environ, "BCBN_RESULTS_DIR": ""}).stdout.split("\n")
+    assert out[:3] == ["/tmp/old_results/dataone_label_set_2026-11-19/label_set.csv",
+                       "/tmp/old_results/dataone_bc_label_set_2026-11-23_strict/claude_bc_labels_strict50.csv",
+                       "/tmp/results/dataone_filter3_final_2026-11-24"]
+
+
+def test_a_missing_label_file_stops_with_the_setting_that_moves_it(tmp_path):
+    with pytest.raises(SystemExit, match="is not at .*missing.csv; give its folder with --set LABEL_SETS_DIR=<folder>, "
+                                         "or the file with --label-set"):
+        settings.require_file(str(tmp_path / "missing.csv"), "The first label set", "LABEL_SETS_DIR", "--label-set")
 
 
 def test_a_file_outside_the_repository_that_is_not_given_stops_with_how_to_give_it(tmp_path):

@@ -12,8 +12,8 @@ Input:
   - The records' fields and boxes, through filter3_records.py.
   - data/dataone/filter2_results/filter2_union.parquet, for how many
     records filter 2 keeps. Written by build_filter2_union.py (D7c).
-  - The three label files, outside the repository (RESULTS_DIR and the
-    LABEL settings in dataone_settings.py).
+  - The three label files, in pipeline/dataone/label_sets/ (the LABEL
+    settings in dataone_settings.py; in git).
   - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
     setting BC_BOUNDARY) and bc_places.csv (pipeline/lunaris).
 Output: in data/dataone/filter3_input/.
@@ -36,8 +36,7 @@ Rules:
      keeps (read from filter2_union.parquet), so it is not left over
      from an older filter 2 result; the number going to the model is
      printed.
-  5. Stops, saying how to give them, if the label files are not there
-     (RESULTS_DIR not filled in).
+  5. Stops, saying how to give them, if the label files are not there.
 Details: below.
 
 Step 2 of DataONE filter 3: make the input folders for the geography LLM
@@ -152,7 +151,8 @@ def label_test_ids(rules):
     """
     ids, counts, seen = [], {}, set()
     for name, path, _ in LABELS:
-        path = settings.require_results(path, f"The label file of the {name} (for the label test folder)")
+        path = settings.require_file(path, f"The label file of the {name} (for the label test folder)",
+                                     "LABEL_SETS_DIR")
         labels = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
         if "row" in labels.columns:
             labels = labels.sort_values("row", key=lambda c: c.astype(int))

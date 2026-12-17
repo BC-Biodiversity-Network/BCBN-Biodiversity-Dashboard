@@ -13,14 +13,15 @@ Input:
   - dataone_groups.parquet (D5), the versions file (D2) and
     originals_boxes.parquet (D3) in the harvest folder (HARVEST_NAME in
     dataone_settings.py).
-  - The first label set, outside the repository (RESULTS_DIR and
-    LABEL_SET_FIRST_DIR in dataone_settings.py), and with --strict the
-    first 50 too (LABEL_SET_BC_DIR), to leave them out; it stops,
+  - The first label set's label_set.csv and README.txt, in
+    pipeline/dataone/label_sets/ (LABEL_SETS_DIR and LABEL_SET_FIRST_DIR
+    in dataone_settings.py; in git), and with --strict the first 50's
+    label_set.csv too (LABEL_SET_BC_DIR), to leave them out; it stops,
     saying how to give them, if they are not there.
   - BC's outline (the setting BC_BOUNDARY,
     frontend/src/geo/bc_boundary_gbif.wkt) and bc_places.csv
     (pipeline/lunaris).
-Output: in RESULTS_DIR/LABEL_SET_BC_DIR (now
+Output: in LABEL_SETS_DIR/LABEL_SET_BC_DIR (now
   dataone_bc_label_set_2026-11-23), or LABEL_SET_BC_STRICT_DIR with
   --strict, or --out (stops if it holds files, unless --replace).
   - label_set.csv, label_set.xlsx and README.txt. Filled in by hand; the
@@ -39,7 +40,7 @@ Details: below.
 
 Draw 50 more DataONE records for labelling where the data were collected
 (bc_class), to test filter 3. The first label set
-(dataone_label_set_2026-11-19 in Lucia's Results folder) has only 10 BC
+(dataone_label_set_2026-11-19 in pipeline/dataone/label_sets) has only 10 BC
 records among its 60 biodiversity ones, too few to measure how often
 filter 3 misses BC data. This set leans towards records likely to be in
 or near BC.
@@ -93,7 +94,7 @@ column (every record here was kept by filter 2), plus:
   stratum
   bc_class, notes          empty, for Lucia
 
-Outputs, in RESULTS_DIR/dataone_bc_label_set_2026-11-23/, or
+Outputs, in pipeline/dataone/label_sets/dataone_bc_label_set_2026-11-23/, or
 dataone_bc_label_set_2026-11-23_strict/ with --strict (the script stops if
 the folder holds files, unless --replace; --out writes elsewhere, to check
 a draw without touching either folder):
@@ -130,9 +131,9 @@ from classify_multibox_records import BC_BOUNDARY, INDEX_EDGES  # noqa: E402
 import dataone_settings as settings  # noqa: E402
 
 UNION = settings.FILTER2_UNION
-# The label set folders, outside the repository (RESULTS_DIR and the
-# LABEL_SET_ settings in dataone_settings.py). None while RESULTS_DIR is not
-# filled in. FIRST_SET is read (its ids are left out, its README copied).
+# The label set folders, in the repository (LABEL_SETS_DIR and the
+# LABEL_SET_ settings in dataone_settings.py). FIRST_SET is read (its ids
+# are left out, its README copied).
 FIRST_SET = settings.LABEL_SET_FIRST
 OUT_DIR = settings.LABEL_SET_BC
 SEED = 20261123
@@ -439,12 +440,13 @@ def main():
     parser.add_argument("--replace", action="store_true", help="write over the files in the output folder")
     settings.add_set_option(parser)
     args = parser.parse_args()
-    settings.require_results(FIRST_SET, "The first label set (its ids are left out, its README copied)")
+    for name in ("label_set.csv", "README.txt"):
+        settings.require_file(os.path.join(FIRST_SET, name),
+                              "The first label set (its ids are left out, its README copied)", "LABEL_SETS_DIR")
     if args.strict:
-        settings.require_results(OUT_DIR, "The first BC label set of 50 (its ids are left out)")
+        settings.require_file(os.path.join(OUT_DIR, "label_set.csv"),
+                              "The first BC label set of 50 (its ids are left out)", "LABEL_SETS_DIR")
     out_dir = args.out or (STRICT_OUT_DIR if args.strict else OUT_DIR)
-    if not out_dir:
-        settings.require_results(None, "The folder to write the label set to", "--out")
     seed = STRICT_SEED if args.strict else SEED
     check_out_dir(out_dir, args.replace)
     if args.strict:

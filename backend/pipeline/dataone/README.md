@@ -101,7 +101,7 @@ flowchart TD
   D6 --> match["dataone_lunaris_match.parquet"]
   groups --> D7a["D7a prepare_filter2_input.py"]
   match --> D7a
-  label1["first label set, in Results"] --> D7a
+  label1["first label set, in label_sets/"] --> D7a
   D7a --> in2["filter 2 run folders"]
   in2 --> D7b["D7b Lunaris L3b scripts on Fir, 4b and 35b"]
   D7b --> runs2["two merged runs, copied back"]
@@ -116,7 +116,7 @@ flowchart TD
   lunion --> D8a
   D8a --> rules3["filter3_rules.parquet"]
   rules3 --> D8b["D8b prepare_filter3_input.py"]
-  labels["three label sets, in Results"] --> D8b
+  labels["three label sets, in label_sets/"] --> D8b
   D8b --> in3["dataone_needs_llm input folder"]
   in3 --> D8c["D8c Lunaris L6b scripts on Fir"]
   D8c --> run3["geography run folder, copied back"]
@@ -189,7 +189,7 @@ laptop with the repository (section 5).
 | D4 | `classify_multibox_records.py` | Mac | Groups each multi-box record by how its boxes lie against BC, and counts the five groups of all latest records again. | The versions file; `originals_boxes.parquet`, `originals/parse_log.csv`; `bc_boundary_gbif.wkt` | `dataone_multibox_groups.parquet` | D5, D7c, D8, D9 |
 | D5 | `build_dataone_groups.py` | Mac | Writes every latest record's group by its boxes against BC, and whether it goes on to filter 2 (every group but entirely_outside). | The versions file; `dataone_multibox_groups.parquet`; `bc_boundary_gbif.wkt` | `dataone_groups.parquet` | D6, D7a, D7c, the label sets |
 | D6 | `match_lunaris.py` | Mac | Matches every record going to filter 2 against the Lunaris harvest, so the same dataset can reuse the Lunaris filter 2 decision. | `dataone_groups.parquet`, the versions file; **Lunaris** `lunaris_full_harvest.parquet` (L1) and the filter 3 union table (L8c) | `dataone_lunaris_match.parquet` | D7a, D7c, D8a, D8d, D9 |
-| D7a | `prepare_filter2_input.py` | Mac | Writes the filter 2 run folders in exactly the Lunaris format: a 200-record test run and the full run. | The versions file, `dataone_groups.parquet`, `dataone_lunaris_match.parquet`; the first label set in Results | `data/dataone/filter2_input/dataone_test200/`, `dataone_harvest_2026_11_18/`, `no_text_records.csv` | D7b, D7c |
+| D7a | `prepare_filter2_input.py` | Mac | Writes the filter 2 run folders in exactly the Lunaris format: a 200-record test run and the full run. | The versions file, `dataone_groups.parquet`, `dataone_lunaris_match.parquet`; the first label set in `label_sets/` | `data/dataone/filter2_input/dataone_test200/`, `dataone_harvest_2026_11_18/`, `no_text_records.csv` | D7b, D7c |
 | D7b | **The Lunaris L3b scripts** (`submit.sh`, `llm_array.sbatch`, `run_batch.py`) on these folders; `new_model_run.py` makes the 35b folders; `merge_results.py` (L3c) merges | Fir | Asks both filter 2 models (prompt v6, variant v6_dataone) about every record. | The run folders, copied to Fir | Run folders with merged CSVs, copied back to `data/dataone/filter2_runs/` | D7c, D9 |
 | D7c | `build_filter2_union.py` | Mac | Builds filter 2's keep set: kept if either model's answer gives yes, the Lunaris decision for records that reuse it, then the hand decisions. | The two full runs (and the cut reruns, if there) and the two test runs; the harvest files; `no_text_records.csv`; `filter2_hand_decisions.csv`; the Lunaris harvest | `data/dataone/filter2_results/filter2_union.parquet`, `failed_both.csv`, `lunaris_low_similarity_check.csv` | D8a, D8d, D9, `prepare_cut_rerun.py`, `build_bc_label_set.py` |
 | D8a | `build_filter3_rules.py` | Mac | Filter 3, step 1: for every kept record, the Lunaris filter 3 class (a reused record), the Lunaris BC rules, or the geography model (llm). | `filter2_union.parquet`; `dataone_lunaris_match.parquet`; **Lunaris** union table (L8c); the records through `filter3_records.py`; `bc_boundary_gbif.wkt`; the three label sets (report only) | `data/dataone/filter3/filter3_rules.parquet` | D8b, D8d |
@@ -376,18 +376,23 @@ the code now work the count out from the data and print it.
 | `HARVEST_REQUEST_LIMIT` (200), `DOCUMENT_REQUEST_LIMIT` (5,400), `DOCUMENT_MAX_404` (20) | The request rules of D1 and D3. |
 | `LAST_GROUP_COUNTS` | The group counts of the 2026-11-18 report, printed by D5 beside the new ones; stops nothing. |
 | `NODE_LIST_DATE` | The saved node list's date (`dataone_node_list.py`). |
-| `RESULTS_DIR` and the label set names | The files outside the repository (below). |
+| `LABEL_SETS_DIR` and the label set names | The label sets, in `label_sets/` (below). |
+| `RESULTS_DIR` | The folder outside the repository that D8d writes its counts, scores and disagreements to. |
 
 ### Other traps
 
-- **The label sets are needed.** D7a, D8a, D8b and D8d read the label
-  sets (`lucia_labels_final_and_comparison.csv`,
-  `claude_bc_labels_first50.csv`, `claude_bc_labels_strict50.csv`), which
-  are not in the repository. They are found under `RESULTS_DIR` (empty in
-  `dataone_settings.py`; give it with `--set RESULTS_DIR=<folder>` or the
-  environment variable `BCBN_RESULTS_DIR`); a step that needs one stops
-  with a message naming the file. Whether a new harvest needs new label
-  sets is not decided in the code.
+- **The label sets are needed.** D7a reads the first label set's
+  `label_set.csv`; D8a, D8b and D8d read the labels
+  (`lucia_labels_final_and_comparison.csv`,
+  `claude_bc_labels_first50.csv`, `claude_bc_labels_strict50.csv`). They
+  are in the repository, in `label_sets/` (`LABEL_SETS_DIR` in
+  `dataone_settings.py`), copied from Lucia's Results folder on
+  2026-12-17 without the `.xlsx` copies made for labelling; another copy
+  can be given with `--set LABEL_SETS_DIR=<folder>`. A step that needs
+  one stops with a message naming the file. D8d's counts and scores go to
+  `RESULTS_DIR` (empty in `dataone_settings.py`; give it with
+  `--set RESULTS_DIR=<folder>`, `BCBN_RESULTS_DIR` or `--results`).
+  Whether a new harvest needs new label sets is not decided in the code.
 - **The BC boundary.** Every DataONE step's default is the copy in the
   repository, `frontend/src/geo/bc_boundary_gbif.wkt` (`BC_BOUNDARY`).
 - **DataONE's filter order is the simple one.** Both filter 2 models run

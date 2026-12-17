@@ -11,12 +11,12 @@ Input:
     not_checked.csv in the source check folder (SOURCE_CHECK_DIR in
     RESULTS_DIR, lunaris_settings.py; now lunaris_source_check_2026-11
     in the Results folder, outside the repository), from the November
-    2026 source check. That check was done with three scripts that are
-    NOT in this repo: source_check_fetch.py, source_check_compare.py and
-    source_check_common.py, in that same folder, with its README.txt.
-  - --hand: the hand checks in the same folder (SOURCE_CHECK_HAND_FILE,
-    now hand_check_2026-11-02.csv): Lucia's hand checks, part of the same
-    source check.
+    2026 source check. Written by source_check_compare.py in
+    pipeline/lunaris/source_check/ (with source_check_fetch.py and
+    source_check_common.py; see the README.md there).
+  - --hand: Lucia's hand checks, part of the same source check
+    (SOURCE_CHECK_HAND_FILE, now
+    pipeline/lunaris/source_check/hand_check_2026-11-02.csv, in git).
   - --datasets: lunaris_datasets.parquet in EXPORT_DIR. Written by
     export_lunaris_datasets.py (L9).
 Output:
@@ -42,7 +42,7 @@ Rules:
   8. Zenodo's licence id is replaced by the name and link of Zenodo's
      own DataCite record when that names the same licence.
   9. Stops with a message naming the file when a source check file is
-     not there (RESULTS_DIR empty or the file missing). A new source
+     not there (RESULTS_DIR empty, or a file missing). A new source
      check changes the SOURCE_CHECK_ settings or gives them with --set
      NAME=value.
 Details: below.
@@ -118,8 +118,9 @@ import pyarrow.parquet as pq
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lunaris_settings as settings  # noqa: E402
 
-# The source check's files (outside the repository, in RESULTS_DIR) and the
-# day of the check, from lunaris_settings.py.
+# The source check's files (the table and not_checked.csv outside the
+# repository, in RESULTS_DIR; the hand checks in git) and the day of the
+# check, from lunaris_settings.py.
 DEFAULT_TABLE = settings.SOURCE_CHECK_TABLE
 DEFAULT_NOT_CHECKED = settings.SOURCE_CHECK_NOT_CHECKED
 DEFAULT_HAND = settings.SOURCE_CHECK_HAND
@@ -381,8 +382,7 @@ def main():
     args.table = settings.require_results(args.table, "The source check table (source_check_table.csv)", "--table")
     args.not_checked = settings.require_results(args.not_checked, "The source check's not_checked.csv",
                                                 "--not-checked")
-    args.hand = settings.require_results(args.hand, f"The hand checks ({settings.SOURCE_CHECK_HAND_FILE})",
-                                         "--hand")
+    args.hand = settings.require_file(args.hand, "The hand checks", "SOURCE_CHECK_HAND_FILE", "--hand")
     if os.path.exists(args.out):
         raise SystemExit(f"ERROR: {args.out} already exists; move it aside first")
 

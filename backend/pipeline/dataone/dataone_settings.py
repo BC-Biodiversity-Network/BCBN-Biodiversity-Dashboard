@@ -17,10 +17,12 @@ Rules:
      --set.
   2. Paths in the repository are relative to backend/ (or the repository
      root for the BC boundary), never to a person's home folder.
-  3. Files that live outside the repository (the label sets and the
-     Results folders) are under RESULTS_DIR, which is empty until a
-     person fills it in; a step that needs one of them stops with a
-     message saying which file and how to give it.
+  3. The label sets are in the repository, in LABEL_SETS_DIR
+     (pipeline/dataone/label_sets). The folders of results written for
+     people to read (D8d's counts and scores) are outside it, under
+     RESULTS_DIR, which is empty until a person fills it in; a step that
+     needs one of them stops with a message saying which file and how to
+     give it.
   4. --set accepts the names below and those of
      pipeline/lunaris/lunaris_settings.py (read by this file), and stops
      on any other.
@@ -119,12 +121,12 @@ NODE_LIST_DATE = "2026-11-30"
 # takes --bc-boundary).
 BC_BOUNDARY = "frontend/src/geo/bc_boundary_gbif.wkt"
 
-# The folder outside the repository that holds the hand-made label sets and
-# the folders of results written for people to read (on Lucia's computer,
-# the Results folder next to the repository). Empty here on purpose: a
-# person fills it in with --set RESULTS_DIR=... or the environment variable
-# BCBN_RESULTS_DIR. Every name below is a folder or file in it.
-RESULTS_DIR = ""
+# The folder of the label sets, relative to backend/ (in git; copied on
+# 2026-12-17 from Lucia's Results folder: the files the steps read, not
+# the .xlsx copies made for labelling). Every label set name below until
+# LABELS_BC_STRICT_FILE is a folder or file in it. To use another copy,
+# for example the originals: --set LABEL_SETS_DIR=<folder>.
+LABEL_SETS_DIR = "pipeline/dataone/label_sets"
 
 # The first label set (200 records, 2026-11-19). Written by
 # build_label_set.py; label_set.csv is read by prepare_filter2_input.py
@@ -135,12 +137,20 @@ LABEL_SET_FIRST_DIR = "dataone_label_set_2026-11-19"
 LABELS_FIRST_FILE = "lucia_labels_final_and_comparison.csv"
 
 # The two BC label sets of 50 (2026-11-23). Written by build_bc_label_set.py
-# (the second with --strict); the labels filled in (the _FILE names) are
-# read by D8a, D8b and D8d.
+# (the second with --strict; the strict draw also reads the first set's
+# label_set.csv, to leave its records out); the labels filled in (the
+# _FILE names) are read by D8a, D8b and D8d.
 LABEL_SET_BC_DIR = "dataone_bc_label_set_2026-11-23"
 LABELS_BC_FILE = "claude_bc_labels_first50.csv"
 LABEL_SET_BC_STRICT_DIR = "dataone_bc_label_set_2026-11-23_strict"
 LABELS_BC_STRICT_FILE = "claude_bc_labels_strict50.csv"
+
+# The folder outside the repository that holds the folders of results
+# written for people to read (on Lucia's computer, the Results folder next
+# to the repository). Empty here on purpose: a person fills it in with
+# --set RESULTS_DIR=... or the environment variable BCBN_RESULTS_DIR. Every
+# name below until FILTER3_EARLIER_SCORES is a folder or file in it.
+RESULTS_DIR = ""
 
 # The folder build_filter3_final.py (D8d) writes its counts, scores and
 # disagreements to (its --results), and the 2026-11-23 scores it prints
@@ -301,6 +311,20 @@ def results_path(*parts):
     return os.path.join(os.path.expanduser(RESULTS_DIR), *parts)
 
 
+def require_file(path, what, setting, option=None):
+    """
+    Return path if it is there; otherwise stop with a message that names
+    the file (what), where it was looked for, and how to give another:
+    the setting (--set SETTING=<folder>) or the script's own option.
+    """
+    if os.path.exists(path):
+        return path
+    how = f"give its folder with {SET_OPTION} {setting}=<folder>"
+    if option:
+        how += f", or the file with {option}"
+    raise SettingsError(f"STOPPED: {what} is needed and it is not at {path}; {how}.")
+
+
 def require_results(path, what, option=None):
     """
     Return path if it is there; otherwise stop with a message that names
@@ -317,14 +341,17 @@ def require_results(path, what, option=None):
     raise SettingsError(f"STOPPED: {what} is needed and {where}. {how}.")
 
 
-LABEL_SET_FIRST_CSV = results_path(LABEL_SET_FIRST_DIR, "label_set.csv")
-LABEL_SET_FIRST = results_path(LABEL_SET_FIRST_DIR)
-LABEL_SET_BC = results_path(LABEL_SET_BC_DIR)
-LABEL_SET_BC_STRICT = results_path(LABEL_SET_BC_STRICT_DIR)
+# The label sets, in the repository (LABEL_SETS_DIR).
+LABEL_SETS = in_backend(LABEL_SETS_DIR)
+LABEL_SET_FIRST = os.path.join(LABEL_SETS, LABEL_SET_FIRST_DIR)
+LABEL_SET_FIRST_CSV = os.path.join(LABEL_SET_FIRST, "label_set.csv")
+LABEL_SET_BC = os.path.join(LABEL_SETS, LABEL_SET_BC_DIR)
+LABEL_SET_BC_STRICT = os.path.join(LABEL_SETS, LABEL_SET_BC_STRICT_DIR)
 # The three filled-in label files filter 3 is scored on: (name, path, label column).
-LABELS = [("first label set", results_path(LABEL_SET_FIRST_DIR, LABELS_FIRST_FILE), "lucia_bc_class_final"),
-          ("BC set, first 50", results_path(LABEL_SET_BC_DIR, LABELS_BC_FILE), "bc_class"),
-          ("BC set, strict 50", results_path(LABEL_SET_BC_STRICT_DIR, LABELS_BC_STRICT_FILE), "bc_class")]
+LABELS = [("first label set", os.path.join(LABEL_SET_FIRST, LABELS_FIRST_FILE), "lucia_bc_class_final"),
+          ("BC set, first 50", os.path.join(LABEL_SET_BC, LABELS_BC_FILE), "bc_class"),
+          ("BC set, strict 50", os.path.join(LABEL_SET_BC_STRICT, LABELS_BC_STRICT_FILE), "bc_class")]
+# Under RESULTS_DIR (None while it is empty).
 FILTER3_RESULTS = results_path(FILTER3_RESULTS_DIR)
 FILTER3_EARLIER_SCORES_PATH = results_path(FILTER3_EARLIER_SCORES)
 HEADERS = {"User-Agent": USER_AGENT}

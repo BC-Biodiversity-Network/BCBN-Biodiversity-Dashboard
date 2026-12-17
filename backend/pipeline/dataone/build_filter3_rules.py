@@ -19,9 +19,9 @@ Input:
   - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
     setting BC_BOUNDARY) and bc_places.csv and bc_filter_sources.csv
     (pipeline/lunaris).
-  - The three label files, outside the repository (RESULTS_DIR and the
-    LABEL settings in dataone_settings.py), for the report only. Written
-    by hand from build_label_set.py and build_bc_label_set.py.
+  - The three label files, in pipeline/dataone/label_sets/ (the LABEL
+    settings in dataone_settings.py; in git), for the report only.
+    Written by hand from build_label_set.py and build_bc_label_set.py.
 Output:
   - data/dataone/filter3/filter3_rules.parquet: one row per kept record.
     Read by prepare_filter3_input.py (D8b) and build_filter3_final.py
@@ -40,8 +40,7 @@ Rules:
      keeps (read from filter2_union.parquet, not written into the code).
   6. Stops if the output exists (unless --replace) or git does not
      ignore it.
-  7. When the label files are not there (RESULTS_DIR not filled in),
-     the label comparison is left out of the report, with a note; the
+  7. When a label file is not there, the label comparison is left out of the report, with a note; the
      table is written all the same.
   8. Every folder and file name comes from dataone_settings.py.
 Details: below.
@@ -123,9 +122,8 @@ MATCH = settings.MATCH
 LUNARIS_FILTER3 = settings.LUNARIS_FILTER3_PATH
 OUT_DIR = settings.FILTER3
 OUT = settings.FILTER3_RULES
-# The three filled-in label files, outside the repository (RESULTS_DIR in
-# dataone_settings.py): (name, path, label column). A path is None while
-# RESULTS_DIR is not filled in.
+# The three filled-in label files, in the repository (LABEL_SETS_DIR in
+# dataone_settings.py): (name, path, label column).
 LABELS = settings.LABELS
 
 # Groups that go to the LLM whatever the rules say (decision a).
@@ -293,11 +291,11 @@ def read_labels(labels=None):
     """
     Return every label as one table: set, id, label (empty and "unsure"
     labels left out). Stops with a message saying how to give the label
-    files when one is not there (see dataone_settings.require_results).
+    files when one is not there (see dataone_settings.require_file).
     """
     parts = []
     for name, path, column in labels or LABELS:
-        path = settings.require_results(path, f"The label file of the {name}")
+        path = settings.require_file(path, f"The label file of the {name}", "LABEL_SETS_DIR")
         labels = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig", usecols=["id", column])
         labels = labels.rename(columns={column: "label"})
         parts.append(labels[~labels["label"].isin(["", "unsure"])].assign(set=name))
@@ -340,8 +338,8 @@ def report(table, labels):
     print(f"\n   to the LLM in all: {int((table['route'] == 'llm').sum()):,}")
 
     if labels is None:
-        print("\n4. LABELLED RECORDS: not compared, the label files are not there (fill in RESULTS_DIR in "
-              "dataone_settings.py, or give --set RESULTS_DIR=...)")
+        print("\n4. LABELLED RECORDS: not compared, the label files are not there (see LABEL_SETS_DIR in "
+              "dataone_settings.py, or give --set LABEL_SETS_DIR=...)")
         return None
     compared = label_comparison(table, labels)
     print(f"\n4. LABELLED RECORDS DECIDED BY RULE OR LUNARIS: {len(compared)}")

@@ -20,10 +20,13 @@ Rules:
      --set.
   2. Paths in the repository are relative to backend/ (or the repository
      root for the BC boundary), never to a person's home folder.
-  3. Files that live outside the repository (the label set, the source
-     check, the BC species summary) are under RESULTS_DIR, which is
-     empty until a person fills it in; a step that needs one of them
-     stops with a message saying which file and how to give it.
+  3. The hand-made files the steps read (the checked label set, the
+     source check's hand checks) are in the repository, next to the code
+     that reads them. Files that still live outside the repository (the
+     November 2026 source check's table and not_checked.csv, the BC
+     species summary) are under RESULTS_DIR, which is empty until a
+     person fills it in; a step that needs one of them stops with a
+     message saying which file and how to give it.
   4. --set accepts the names below and those of
      pipeline/dataone/dataone_settings.py (a DataONE script reads both
      files), and stops on any other.
@@ -129,8 +132,8 @@ FILTER2_COMPARE_DIR = "data/lunaris_llm_runs/filter2_35b_compare"
 FILTER3_UNION_DIR = "data/lunaris_bc_filter/filter3_final_union"
 
 # The 200-record label sample of filter 3, relative to backend/. Written by
-# build_label_sample.py; filled in by hand (the checked labels are in
-# RESULTS_DIR, LABELS_FINAL below).
+# build_label_sample.py; filled in by hand (the checked labels are
+# LABELS_FINAL below).
 LABEL_SAMPLE_DIR = "data/lunaris_bc_filter/label_set_2026_10"
 
 # The export folder, relative to backend/. Written by
@@ -146,29 +149,39 @@ EXPORT_DIR = "data/lunaris_export"
 # The default of every Lunaris script's --bc-boundary.
 BC_BOUNDARY = "frontend/src/geo/bc_boundary_gbif.wkt"
 
-# The folder outside the repository that holds the hand-checked label set,
-# the November 2026 source check and the BC species summary (on Lucia's
-# computer, the Results folder next to the repository). Empty here on
-# purpose: a person fills it in with --set RESULTS_DIR=... or the
-# environment variable BCBN_RESULTS_DIR. Every name below is a folder or
-# file in it.
+# The checked labels of the 200-record label sample (final_label), made by
+# hand from build_label_sample.py's files, relative to backend/ (in git;
+# copied on 2026-12-17 from label_set_2026_10/ in Lucia's Results folder).
+# Read by build_filter3_final.py (L7, the accuracy check).
+LABELS_FINAL = "pipeline/lunaris/label_sets/label_set_2026_10/label_set_final_2026-10-26.csv"
+
+# Lucia's hand checks of the November 2026 source check (the datasets the
+# API check could not reach or read, checked by hand on 2 and 3 November
+# 2026), relative to backend/ (in git, next to the source check scripts;
+# copied on 2026-12-17 from lunaris_source_check_2026-11/ in the Results
+# folder). Read by source_check/source_check_compare.py and
+# export_dataset_source_checks.py (L10).
+SOURCE_CHECK_HAND_FILE = "pipeline/lunaris/source_check/hand_check_2026-11-02.csv"
+
+# The folder outside the repository that holds what is still not in git:
+# the November 2026 source check's folder (its table is 3.7 MB, its raw
+# answers 107 MB) and the BC species summary (3.4 MB) (on Lucia's computer,
+# the Results folder next to the repository). Empty here on purpose: a
+# person fills it in with --set RESULTS_DIR=... or the environment variable
+# BCBN_RESULTS_DIR. Every name below until SOURCE_CHECK_HAND_DATE is a
+# folder or file in it.
 RESULTS_DIR = ""
 
-# The checked labels of the 200-record label sample (final_label), made by
-# hand from build_label_sample.py's files. Read by build_filter3_final.py
-# (L7, the accuracy check).
-LABELS_FINAL = "label_set_2026_10/label_set_final_2026-10-26.csv"
-
-# The November 2026 check of the original catalogues, made with scripts
-# that are not in this repository (source_check_fetch.py,
-# source_check_compare.py and source_check_common.py, in that folder)
-# and Lucia's hand checks. Read by export_dataset_source_checks.py (L10):
-# source_check_table.csv and not_checked.csv in SOURCE_CHECK_DIR, and the
-# hand checks in SOURCE_CHECK_HAND_FILE. SOURCE_CHECK_DATE is the day of
-# the check, and SOURCE_CHECK_HAND_DATE the day of the FRDR, Water Hub and
-# PANGAEA hand checks, written into each row L10 writes.
+# The folder of one run of the source check (the check of the original
+# catalogues), in RESULTS_DIR. Written by the scripts in
+# pipeline/lunaris/source_check/: source_check_fetch.py caches the raw
+# answers in its raw_cache/, and source_check_compare.py writes
+# source_check_table.csv, not_checked.csv and the lists and report there.
+# Read by export_dataset_source_checks.py (L10): source_check_table.csv and
+# not_checked.csv. SOURCE_CHECK_DATE is the day of the check, and
+# SOURCE_CHECK_HAND_DATE the day of the FRDR, Water Hub and PANGAEA hand
+# checks, written into each row L10 writes.
 SOURCE_CHECK_DIR = "lunaris_source_check_2026-11"
-SOURCE_CHECK_HAND_FILE = "hand_check_2026-11-02.csv"
 SOURCE_CHECK_DATE = "2026-11-02"
 SOURCE_CHECK_HAND_DATE = "2026-11-03"
 
@@ -305,6 +318,20 @@ def results_path(*parts):
     return os.path.join(os.path.expanduser(RESULTS_DIR), *parts)
 
 
+def require_file(path, what, setting, option=None):
+    """
+    Return path if it is there; otherwise stop with a message that names
+    the file (what), where it was looked for, and how to give another:
+    the setting (--set SETTING=<path>) or the script's own option.
+    """
+    if os.path.exists(path):
+        return path
+    how = f"give it with {SET_OPTION} {setting}=<path>"
+    if option:
+        how += f" or {option}"
+    raise SettingsError(f"STOPPED: {what} is needed and it is not at {path}; {how}.")
+
+
 def require_results(path, what, option=None):
     """
     Return path if it is there; otherwise stop with a message that names
@@ -321,9 +348,12 @@ def require_results(path, what, option=None):
     raise SettingsError(f"STOPPED: {what} is needed and {where}. {how}.")
 
 
-LABELS_FINAL_PATH = results_path(LABELS_FINAL)
+# In the repository.
+LABELS_FINAL_PATH = in_backend(LABELS_FINAL)
+SOURCE_CHECK_HAND = in_backend(SOURCE_CHECK_HAND_FILE)
+# Under RESULTS_DIR (None while it is empty).
 SOURCE_CHECK = results_path(SOURCE_CHECK_DIR)
+SOURCE_CHECK_CACHE = results_path(SOURCE_CHECK_DIR, "raw_cache")
 SOURCE_CHECK_TABLE = results_path(SOURCE_CHECK_DIR, "source_check_table.csv")
 SOURCE_CHECK_NOT_CHECKED = results_path(SOURCE_CHECK_DIR, "not_checked.csv")
-SOURCE_CHECK_HAND = results_path(SOURCE_CHECK_DIR, SOURCE_CHECK_HAND_FILE)
 BC_SPECIES_SUMMARY_PATH = results_path(BC_SPECIES_SUMMARY)

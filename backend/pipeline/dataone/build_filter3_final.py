@@ -23,8 +23,9 @@ Input:
   - The Lunaris union table (L8c) and the Lunaris harvest (L1), named in
     dataone_settings.py.
   - filter3_hand_decisions.csv next to this script. Hand-kept, in git.
-  - The three label files, and the 2026-11-23 scores if there, outside
-    the repository (RESULTS_DIR, the LABEL settings and
+  - The three label files, in pipeline/dataone/label_sets/ (the LABEL
+    settings in dataone_settings.py; in git), and the 2026-11-23 scores
+    if there, outside the repository (RESULTS_DIR and
     FILTER3_EARLIER_SCORES in dataone_settings.py).
 Output:
   - data/dataone/filter3/filter3_final.parquet. Read by
@@ -52,7 +53,8 @@ Rules:
      Lunaris copy's (6 on the 2026-11-18 harvest) is printed, with each
      record; it stops nothing.
   8. Stops before any work, saying how to give them, if the results
-     folder (--results or RESULTS_DIR) or a label file is not given.
+     folder (--results or RESULTS_DIR) is not given or a label file is
+     not there.
   9. Every folder and file name comes from dataone_settings.py.
 Details: below.
 
@@ -563,7 +565,7 @@ def read_labels():
     """
     rows, counts = [], {}
     for name, path, column in LABELS:
-        path = settings.require_results(path, f"The label file of the {name} (for the scores)")
+        path = settings.require_file(path, f"The label file of the {name} (for the scores)", "LABEL_SETS_DIR")
         table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
         labelled = table[table[column].str.strip() != ""]
         unsure = labelled[column].str.strip() == "unsure"
@@ -714,12 +716,12 @@ def main():
     parser.add_argument("--results", default=RESULTS, help="where the counts, scores and disagreements CSVs go")
     settings.add_set_option(parser)
     args = parser.parse_args()
-    # The results folder and the label files are outside the repository: stop
-    # at once, before any work, if they are not given.
+    # The results folder is outside the repository and the label files are in
+    # it: stop at once, before any work, if one is not given or not there.
     if not args.results:
         settings.require_results(None, "The folder for the counts, scores and disagreements", "--results")
     for name, path, _ in LABELS:
-        settings.require_results(path, f"The label file of the {name} (for the scores)")
+        settings.require_file(path, f"The label file of the {name} (for the scores)", "LABEL_SETS_DIR")
     check_ignored(OUT)
     if os.path.exists(OUT) and not args.replace:
         stop(f"{os.path.relpath(OUT, BACKEND)} is already there; add --replace to write over it")

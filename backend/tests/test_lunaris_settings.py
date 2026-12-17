@@ -2,7 +2,8 @@
   harvest but stop a broken one, and no personal paths are left in the code.
 Tests: backend/pipeline/lunaris/lunaris_settings.py and the scripts that use it
   (build_bc_filter_rules.py, build_filter3_union.py, build_label_sample.py,
-  export_dataset_source_checks.py)
+  export_dataset_source_checks.py, source_check/source_check_fetch.py and
+  source_check_compare.py)
 Test data: small fake harvests in a temporary folder; the pipeline's code, read
   as text.
 Run with: .venv/bin/python -m pytest backend/tests -q (from the repo root);
@@ -126,7 +127,8 @@ def test_set_on_the_command_line_moves_every_path_built_from_it():
                        "data/lunaris/harvest_2027_03_01/lunaris_raw_xml.parquet",
                        "data/union_2027/filter3_merged.csv"]
     assert out[4] == "/tmp/results/lunaris_source_check_2026-11/source_check_table.csv"
-    assert out[5] == "/tmp/results/label_set_2026_10/label_set_final_2026-10-26.csv"
+    # The checked labels are in the repository: RESULTS_DIR does not move them.
+    assert out[5] == str(BACKEND / "pipeline/lunaris/label_sets/label_set_2026_10/label_set_final_2026-10-26.csv")
 
 
 def test_an_unknown_set_name_stops_a_script_at_once():
@@ -169,6 +171,107 @@ def test_the_source_check_export_stops_before_reading_anything_when_results_is_n
     assert not (tmp_path / "out.parquet").exists()
 
 
+# --- The hand-made files in the repository (copied from Results on 2026-12-17) -------
+
+def test_the_checked_labels_and_the_hand_checks_are_in_the_repository_by_default():
+    labels = BACKEND / "pipeline/lunaris/label_sets/label_set_2026_10/label_set_final_2026-10-26.csv"
+    hand = BACKEND / "pipeline/lunaris/source_check/hand_check_2026-11-02.csv"
+    assert (settings.LABELS_FINAL_PATH, settings.SOURCE_CHECK_HAND) == (str(labels), str(hand))
+    assert labels.is_file() and hand.is_file()
+    import build_filter3_final as l7
+    assert (l7.DEFAULT_LABELS, sc.DEFAULT_HAND) == (str(labels), str(hand))
+    # The files L7 and L10 read from them: the columns they use.
+    assert {"label_id", "record_id", "final_label"} <= set(labels.read_text(encoding="utf-8-sig").split("\n")[0].split(","))
+    assert hand.read_text(encoding="utf-8").startswith("catalogue,record_id,title,link_checked,")
+
+
+def test_the_repository_files_are_not_ignored_by_git():
+    paths = [settings.LABELS_FINAL_PATH, settings.SOURCE_CHECK_HAND] + [str(p) for p in (LUNARIS / "source_check").glob("*")
+                                                                         if p.suffix in (".py", ".md", ".csv", ".txt")]
+    done = subprocess.run(["git", "check-ignore", *paths], cwd=BACKEND, capture_output=True, text=True)
+    assert done.stdout == ""
+
+
+def test_set_moves_the_repository_files_and_results_dir_does_not():
+    code = "import lunaris_settings as s; print(s.LABELS_FINAL_PATH); print(s.SOURCE_CHECK_HAND); print(s.SOURCE_CHECK_CACHE)"
+    done = run_python(code, "--set", "LABELS_FINAL=/tmp/labels.csv", "--set", "SOURCE_CHECK_HAND_FILE=/tmp/hand.csv",
+                      "--set", "RESULTS_DIR=/tmp/results", "--set", "SOURCE_CHECK_DIR=check_2027-04")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split("\n")[:3] == ["/tmp/labels.csv", "/tmp/hand.csv", "/tmp/results/check_2027-04/raw_cache"]
+    done = run_python(code, "--set", "RESULTS_DIR=/tmp/results")
+    assert done.stdout.split("\n")[:2] == [str(BACKEND / settings.LABELS_FINAL), str(BACKEND / settings.SOURCE_CHECK_HAND_FILE)]
+
+
+def test_a_missing_repository_file_stops_with_the_setting_that_moves_it(tmp_path):
+    with pytest.raises(SystemExit, match="is not at .*missing.csv; give it with --set LABELS_FINAL=<path> or --labels"):
+        settings.require_file(str(tmp_path / "missing.csv"), "The checked label set", "LABELS_FINAL", "--labels")
+    present = tmp_path / "there.csv"
+    present.write_text("id\n", encoding="utf-8")
+    assert settings.require_file(str(present), "The checked label set", "LABELS_FINAL") == str(present)
+
+
+def test_l7_stops_on_a_missing_label_file_before_reading_anything(tmp_path):
+    done = subprocess.run([sys.executable, "pipeline/lunaris/build_filter3_final.py", "--out", str(tmp_path / "out"),
+                           "--labels", str(tmp_path / "missing.csv")], cwd=BACKEND, capture_output=True, text=True)
+    assert done.returncode != 0 and "The checked label set (final_label) is needed and it is not at" in done.stderr
+    assert not (tmp_path / "out").exists()
+
+
+# --- The source check scripts -------------------------------------------------------
+
+SOURCE_CHECK = LUNARIS / "source_check"
+
+
+@pytest.mark.parametrize("name", ["source_check_fetch.py", "source_check_compare.py"])
+def test_the_source_check_scripts_give_help_and_take_set(name):
+    done = subprocess.run([sys.executable, str(SOURCE_CHECK / name), "--help"], cwd=BACKEND, capture_output=True,
+                          text=True)
+    assert done.returncode == 0, done.stderr
+    assert "--cache" in done.stdout and "--set NAME=VALUE" in done.stdout
+
+
+def test_the_source_check_reads_the_datasets_and_contact_from_the_settings():
+    done = run_python("import source_check_common as c; print(c.DATASETS); print(c.USER_AGENT)", cwd=SOURCE_CHECK)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split("\n")[:2] == [str(BACKEND / "data/lunaris_export/lunaris_datasets.parquet"), CONTACT]
+
+
+def test_every_source_check_file_has_the_pipeline_header():
+    for path in SOURCE_CHECK.glob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for heading in ("What it does:", "When to run:", "Where it runs:", "Input:", "Output:", "Rules:"):
+            assert f"\n{heading}" in text or text.startswith(f'"""\n{heading}'), (path.name, heading)
+
+
+@pytest.mark.parametrize("name", ["source_check_fetch.py", "source_check_compare.py"])
+def test_the_source_check_stops_when_results_dir_is_empty_and_no_folder_is_given(name):
+    done = subprocess.run([sys.executable, str(SOURCE_CHECK / name)], cwd=BACKEND, capture_output=True, text=True,
+                          env={**os.environ, "BCBN_RESULTS_DIR": ""})
+    assert done.returncode != 0 and "RESULTS_DIR is empty" in done.stderr and "--cache" in done.stderr
+
+
+def test_the_compare_stops_before_writing_over_an_earlier_table(tmp_path):
+    (tmp_path / "cache").mkdir()
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "source_check_table.csv").write_text("id\nkept\n", encoding="utf-8")
+    done = subprocess.run([sys.executable, str(SOURCE_CHECK / "source_check_compare.py"), "--cache",
+                           str(tmp_path / "cache"), "--out", str(tmp_path / "out")], cwd=BACKEND,
+                          capture_output=True, text=True)
+    assert done.returncode != 0 and "already holds source_check_table.csv" in done.stderr
+    assert (tmp_path / "out" / "source_check_table.csv").read_text(encoding="utf-8") == "id\nkept\n"
+
+
+def test_no_source_check_request_goes_to_the_water_hub_or_the_hand_checked_catalogues():
+    sys.path.insert(0, str(SOURCE_CHECK))
+    import source_check_common as common
+    rows = [{"source": "polardata.ca", "link": "https://www.polardata.ca/x", "id": "p", "platform": "Polar Data Catalogue"},
+            {"source": common.CANWIN, "link": "https://canwin-datahub.ad.umanitoba.ca/data/dataset/lake-blitz",
+             "id": f"oai:{common.CANWIN}:lake-blitz", "platform": "CanWIN"},
+            {"source": "frdr-dfdr.ca-x", "link": "https://doi.org/10.20383/101", "id": "f", "platform": "FRDR"}]
+    hosts = {common.host_of(url) for row in rows for _, url in common.jobs_for(row).values()}
+    assert hosts == {"canwin-datahub.ad.umanitoba.ca", "doi.org", "api.datacite.org"}
+
+
 def test_the_source_check_dates_are_settings():
     code = "import export_dataset_source_checks as sc; print(sc.CHECKED_ON, sc.FRDR_CHECKED_ON, sorted(set(sc.HAND_CHECKED_ON.values())))"
     done = run_python(code, "--set", "SOURCE_CHECK_DATE=2027-04-01", "--set", "SOURCE_CHECK_HAND_DATE=2027-04-03")
@@ -185,7 +288,8 @@ def header(path):
 
 def test_every_mac_script_with_options_accepts_set():
     missing = []
-    for path in sorted(list(LUNARIS.glob("*.py")) + list((LUNARIS / "llm").glob("*.py"))):
+    for path in sorted(list(LUNARIS.glob("*.py")) + list((LUNARIS / "llm").glob("*.py"))
+                       + list((LUNARIS / "source_check").glob("*.py"))):
         text, where = header(path)
         if "parse_args()" in text and where.startswith("the Mac") and "add_set_option(parser)" not in text:
             missing.append(path.name)

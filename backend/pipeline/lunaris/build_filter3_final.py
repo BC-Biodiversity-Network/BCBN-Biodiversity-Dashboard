@@ -14,9 +14,9 @@ Input: the defaults come from lunaris_settings.py (names in brackets).
     (L6b) and copied back.
   - --harvest (HARVEST_DIR): lunaris_full_harvest.parquet. Written by
     lunaris_harvest_only.py (L1).
-  - --labels: the checked label set, outside the repository
-    (RESULTS_DIR/LABELS_FINAL; it stops, saying how to give it, if
-    missing) and --label-run (GEO_LABEL_RUN): the earlier 150-record Fir
+  - --labels: the checked label set (LABELS_FINAL, now
+    pipeline/lunaris/label_sets/label_set_2026_10/, in git; it stops,
+    saying how to give it, if missing) and --label-run (GEO_LABEL_RUN): the earlier 150-record Fir
     run, for the accuracy check. Written by hand and by
     geo_filter_run.py.
   - --bc-boundary (default frontend/src/geo/bc_boundary_gbif.wkt, the
@@ -55,8 +55,7 @@ Rules:
      folder.
   8. Samples in the checks use the seed 20261027.
   9. Every default input and the output folder come from
-     lunaris_settings.py; the checked labels need RESULTS_DIR filled in
-     (or --labels).
+     lunaris_settings.py.
 Details: below.
 
 The last step of the Lunaris BC filter (filter 3): put the step 1 rule
@@ -147,8 +146,7 @@ from geo_pass2_classes import CLASSES  # noqa: E402
 import lunaris_settings as settings  # noqa: E402
 
 # The inputs and the output folder, from lunaris_settings.py. The checked
-# labels are outside the repository (RESULTS_DIR and LABELS_FINAL); None
-# while RESULTS_DIR is not filled in.
+# labels are in the repository (LABELS_FINAL).
 DEFAULT_RULES = settings.RULES
 DEFAULT_RUN = settings.GEO_RUN
 DEFAULT_HARVEST = settings.HARVEST
@@ -738,7 +736,7 @@ def main():
     parser.add_argument("--previous", help="an earlier filter3_merged.csv, to report what changed")
     settings.add_set_option(parser)
     args = parser.parse_args()
-    args.labels = settings.require_results(args.labels, "The checked label set (final_label)", "--labels")
+    args.labels = settings.require_file(args.labels, "The checked label set (final_label)", "LABELS_FINAL", "--labels")
     if os.path.abspath(args.out).startswith(os.path.abspath(args.run)):
         raise SystemExit("ERROR: --out must not be inside the run folder; the run folder is only read")
 

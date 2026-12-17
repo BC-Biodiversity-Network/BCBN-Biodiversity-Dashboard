@@ -11,7 +11,7 @@ with a doubled space and a misspelling, which is the shape of the problem.
 
 The province also marks these records in ways nobody types by hand:
 
-  the contact address     cdcdata@gov.bc.ca is the address listed for
+  the contact address     [email removed] is the address listed for
                           Conservation Data Centre data
   the database table      the CDC's own database is called BIOTICS, and its
                           tables in the provincial warehouse are all named
@@ -291,7 +291,7 @@ def main():
     print("  The three structural marks are much harder to omit than a phrase")
     print("  in a description, but harder is not impossible, and only the")
     print("  Conservation Data Centre itself can confirm the list is whole.")
-    print("  That is a question for cdcdata@gov.bc.ca, not for a script.")
+    print("  That is a question for [email removed], not for a script.")
     return 0
 
 

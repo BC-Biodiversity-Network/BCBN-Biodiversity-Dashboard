@@ -55,7 +55,11 @@ REQUEST_LOG = os.path.join(OUT_DIR, "requests_log.csv")
 LOG_COLUMNS = ["when", "pid", "status", "content_type", "bytes", "seconds", "url"]
 
 OBJECT = "https://cn.dataone.org/cn/v2/object/"
-HEADERS = {"User-Agent": "BCBN-Dashboard (BC Biodiversity Network, UBC; songyanf@student.ubc.ca)"}
+# The User-Agent of every request: the project contact, from dataone_settings.py.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pipeline", "dataone"))
+import dataone_settings  # noqa: E402
+
+HEADERS = {"User-Agent": dataone_settings.USER_AGENT}
 REQUEST_LIMIT = 5
 MIN_GAP = 1.05      # seconds between the starts of two requests
 TIMEOUT = 120       # seconds to wait for one document

@@ -65,8 +65,11 @@ import lunaris_keywords  # noqa: E402
 
 SOLR = "https://cn.dataone.org/cn/v2/query/solr/"
 OBJECT = "https://cn.dataone.org/cn/v2/object/"
-HEADERS = {"User-Agent": "BCBN-Dashboard (BC Biodiversity Network, UBC; "
-                         "songyanf@student.ubc.ca)"}
+# The User-Agent of every request: the project contact, from dataone_settings.py.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pipeline", "dataone"))
+import dataone_settings  # noqa: E402
+
+HEADERS = {"User-Agent": dataone_settings.USER_AGENT}
 
 MIN_GAP = 1.05          # seconds between two requests, a little over one
 MAX_REQUESTS = 490      # hard stop, under the ~500 Lucia allowed

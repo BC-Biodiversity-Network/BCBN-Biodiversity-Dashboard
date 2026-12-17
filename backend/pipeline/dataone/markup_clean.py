@@ -64,7 +64,7 @@ The order for each value (Lucia's rules, 2026-11-30):
 What each step may get wrong:
   - remove_tags only knows the tag names in HTML_TAGS; text that really
     writes a tag ("the <p> tag") would lose it. "p < 0.05" and an address in
-    angle brackets ("<name@lbl.gov>") are not tags.
+    angle brackets ("<name@example.org>") are not tags.
   - drop_language_tag would also cut a value that really ends in a short
     handle ("...@fr").
   - clean_markdown would also change a line that starts with "# " for

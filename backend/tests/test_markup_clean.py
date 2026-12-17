@@ -90,8 +90,8 @@ def test_a_link_tag_keeps_its_address():
 
 
 def test_angle_brackets_that_are_not_tags_stay():
-    assert cleaned("p < 0.05 and <10% and (Val Hendrix <vchendrix@lbl.gov>)") == \
-        "p < 0.05 and <10% and (Val Hendrix <vchendrix@lbl.gov>)"
+    assert cleaned("p < 0.05 and <10% and (Val Hendrix <vchendrix@example.org>)") == \
+        "p < 0.05 and <10% and (Val Hendrix <vchendrix@example.org>)"
 
 
 def test_a_tag_written_as_entities_is_removed_after_decoding():
@@ -107,7 +107,7 @@ def test_a_language_tag_at_the_end_is_removed():
 
 
 def test_email_addresses_and_other_at_signs_are_left_alone():
-    for text in ("contact a.b@lbl.gov", "sample @en route", "written to user@en.example.org", "trailing @en",
+    for text in ("contact a.b@example.org", "sample @en route", "written to user@en.example.org", "trailing @en",
                  "code @abcd"):
         assert cleaned(text) == text
 

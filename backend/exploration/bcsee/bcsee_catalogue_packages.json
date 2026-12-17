@@ -49,7 +49,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Conservation Data Centre",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -58,7 +58,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "Katrina.Stipec@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Katrina Stipec",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -242,14 +242,14 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
    },
    {
     "displayed": [],
-    "email": "Jacqueline.Clare@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Jacqueline Clare",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "businessExpert"
@@ -806,14 +806,14 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
    },
    {
     "displayed": [],
-    "email": "Jacqueline.Clare@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Jacqueline Clare",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "businessExpert"
@@ -1327,7 +1327,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -1336,7 +1336,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "katrina.stipec@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Katrina Stipec",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -1971,7 +1971,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -1980,7 +1980,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "katrina.stipec@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Katrina Stipec",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -2538,7 +2538,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -2785,7 +2785,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -2993,7 +2993,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -3002,7 +3002,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "katrina.stipec@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Katrina Stipec",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -4551,7 +4551,7 @@
   "metadata_modified": "2026-09-24T12:49:23.891786",
   "metadata_visibility": "Public",
   "name": "species-and-ecosystems-at-risk-masked-secured-proprietary-occurrences-cdc",
-  "notes": "The B.C. Conservation Data Centre's spatial layer that identifies a generalised  area that masks the precise locations of secured  occurrences of species and ecosystems at risk.  This layer only represents those locations secured due to proprietary reasons.  ‘Proprietary’ can include cases where the private landowner or the data submitter has requested that the data not be released publicly.   Generally these element occurrences will not be released beyond CDC use unless a Data and Information Sharing Agreement is in place with the private landowner/submitter. For more information please contact the CDC at cdcdata@gov.bc.ca.",
+  "notes": "The B.C. Conservation Data Centre's spatial layer that identifies a generalised  area that masks the precise locations of secured  occurrences of species and ecosystems at risk.  This layer only represents those locations secured due to proprietary reasons.  ‘Proprietary’ can include cases where the private landowner or the data submitter has requested that the data not be released publicly.   Generally these element occurrences will not be released beyond CDC use unless a Data and Information Sharing Agreement is in place with the private landowner/submitter. For more information please contact the CDC at [email removed].",
   "num_resources": 1,
   "num_tags": 11,
   "organization": {
@@ -4589,7 +4589,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Katrina Stipec",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -4649,7 +4649,7 @@
       "data_type": "NUMBER"
      },
      {
-      "column_comments": "ADVISORY is a comment that provides advice, caveats, etc. on the use or interpretation of this record, e.g., Warning: There are one or more secured occurrences in this/these area(s):  Please contact cdcdata@gov.bc.ca and provide your project details.",
+      "column_comments": "ADVISORY is a comment that provides advice, caveats, etc. on the use or interpretation of this record, e.g., Warning: There are one or more secured occurrences in this/these area(s):  Please contact [email removed] and provide your project details.",
       "column_name": "ADVISORY",
       "data_precision": "255",
       "data_type": "VARCHAR2"
@@ -4806,7 +4806,7 @@
   "metadata_modified": "2026-09-24T12:49:28.538227",
   "metadata_visibility": "Public",
   "name": "species-and-ecosystems-at-risk-masked-secured-publicly-available-occurrences-cdc",
-  "notes": "The B.C. Conservation Data Centre spatial layer that displays a generalised area that masks the precise locations of secured occurrences of species and ecosystems at risk.  These are masked for public viewing and download. The occurrences may be secured due to the species or ecosystems being susceptible to persecution or harm, or for proprietary reasons.  For information or to obtain details about Masked Occurrence Records, please contact the CDC at cdcdata@gov.bc.ca and provide projects details including precise location information and activities expected to occur on site or other reasons for requiring the information. Release of details of secured occurrences is subject to the signing of a Confidentiality and Non-reproduction Agreement and a demonstrated \"need-to-know\".",
+  "notes": "The B.C. Conservation Data Centre spatial layer that displays a generalised area that masks the precise locations of secured occurrences of species and ecosystems at risk.  These are masked for public viewing and download. The occurrences may be secured due to the species or ecosystems being susceptible to persecution or harm, or for proprietary reasons.  For information or to obtain details about Masked Occurrence Records, please contact the CDC at [email removed] and provide projects details including precise location information and activities expected to occur on site or other reasons for requiring the information. Release of details of secured occurrences is subject to the signing of a Confidentiality and Non-reproduction Agreement and a demonstrated \"need-to-know\".",
   "num_resources": 3,
   "num_tags": 11,
   "organization": {
@@ -4844,7 +4844,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Katrina Stipec",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -4907,7 +4907,7 @@
       "short_name": "OMS_ASP_ID"
      },
      {
-      "column_comments": "ADVISORY is a comment that provides advice, caveats, etc. on the use or interpretation of this record, e.g., Warning: There are one or more secured occurrences in this/these area(s):  Please contact cdcdata@gov.bc.ca and provide your project details.",
+      "column_comments": "ADVISORY is a comment that provides advice, caveats, etc. on the use or interpretation of this record, e.g., Warning: There are one or more secured occurrences in this/these area(s):  Please contact [email removed] and provide your project details.",
       "column_name": "ADVISORY",
       "data_precision": "255",
       "data_type": "VARCHAR2",
@@ -5011,7 +5011,7 @@
       "short_name": "OMS_ASP_ID"
      },
      {
-      "column_comments": "ADVISORY is a comment that provides advice, caveats, etc. on the use or interpretation of this record, e.g., Warning: There are one or more secured occurrences in this/these area(s):  Please contact cdcdata@gov.bc.ca and provide your project details.",
+      "column_comments": "ADVISORY is a comment that provides advice, caveats, etc. on the use or interpretation of this record, e.g., Warning: There are one or more secured occurrences in this/these area(s):  Please contact [email removed] and provide your project details.",
       "column_name": "ADVISORY",
       "data_precision": "255",
       "data_type": "VARCHAR2",
@@ -5115,7 +5115,7 @@
       "short_name": "OMS_ASP_ID"
      },
      {
-      "column_comments": "ADVISORY is a comment that provides advice, caveats, etc. on the use or interpretation of this record, e.g., Warning: There are one or more secured occurrences in this/these area(s):  Please contact cdcdata@gov.bc.ca and provide your project details.",
+      "column_comments": "ADVISORY is a comment that provides advice, caveats, etc. on the use or interpretation of this record, e.g., Warning: There are one or more secured occurrences in this/these area(s):  Please contact [email removed] and provide your project details.",
       "column_name": "ADVISORY",
       "data_precision": "255",
       "data_type": "VARCHAR2",
@@ -5314,7 +5314,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -5639,7 +5639,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "Gina.Zak@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Gina Zak",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -5811,7 +5811,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -6345,7 +6345,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "CDC Data Requests",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "pointOfContact"
@@ -6931,7 +6931,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "andy.teucher@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Andy Teucher",
     "org": "6969d274-d120-4a6a-9730-fcd4e33d4c81",
     "role": "distributor"
@@ -6940,7 +6940,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "envreportbc@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Environmental Reporting BC",
     "org": "6969d274-d120-4a6a-9730-fcd4e33d4c81",
     "role": "pointOfContact"
@@ -7110,7 +7110,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "cdcdata@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Katrina Stipec",
     "org": "66263ee0-816d-4bb4-858b-41e1b6377e08",
     "role": "businessExpert"
@@ -7416,7 +7416,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "wildlife@victoria1.gov.bc.ca",
+    "email": "[email removed]",
     "name": "Biodiversity Information Requests Mailbox",
     "org": "6969d274-d120-4a6a-9730-fcd4e33d4c81",
     "role": "pointOfContact"
@@ -7425,7 +7425,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "Dave.McEwan@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Dave McEwan",
     "org": "6969d274-d120-4a6a-9730-fcd4e33d4c81",
     "role": "pointOfContact"
@@ -7654,7 +7654,7 @@
   "metadata_modified": "2024-01-16T17:07:39.381214",
   "metadata_visibility": "Public",
   "name": "old-growth-web-viewer-south-coast-sbot",
-  "notes": "Published by the Ministry of Water, Lands, and Resource Stewardship - Regional Operations - South Coast\nLicensed under Access Only\n\nThe Stewardship Baseline Objectives Tool (SBOT) is a visualization and assessment tool to clarify and communicate baseline information and stewardship objectives for priority resource values. Currently, the tool is developed for the South Coast Region. The intent of the tool is to assess the current, past and future state of stewardship objectives to support operational, tactical and strategic management decisions for these priority resource values.\n\nThe Old Growth Forest SBOT provides provincially available data and information to understand the condition of old and mature forests in the South Coast Region. Assessment results are based on GIS-desktop analysis and may not be fully field-verified. Results provide a course estimate of the status of old forests in the region, and at various levels of assessment.\n\nThe tool is being developed to help support regional operation decisions, cumulative effects assessment, and strategic decisions related to the management of old forest and other old and mature forests dependent species. \n\nFor specific advice to support decisions, interpret results, or for any questions or feedback related to the information provided here, please send an email to sbot@gov.bc.ca.\n\n## Data used in the Old Growth SBOT:  \nBEC Zones - https://catalogue.data.gov.bc.ca/dataset/f358a53b-ffde-4830-a325-a5a03ff672c3  \nForest Cover - https://catalogue.data.gov.bc.ca/dataset/b6181452-ec12-47e8-af07-be1c6d926bdd\nForest Tenure Harvesting Authority Polygons - https://catalogue.data.gov.bc.ca/dataset/cff7b8f7-6897-444f-8c53-4bb93c7e9f8b  \nLandscape Units - https://catalogue.data.gov.bc.ca/dataset/11277e35-d8be-47e4-bb1f-c38e393179c6  \nNatural Resource (NR) Districts - https://catalogue.data.gov.bc.ca/dataset/0bc73892-e41f-41d0-8d8e-828c16139337  \nOld Growth Management Areas (Legal) - https://catalogue.data.gov.bc.ca/dataset/1b30f3bd-0ad0-4128-916b-66c6dd91dea4  \nOld Growth Management Areas (Non Legal) - https://catalogue.data.gov.bc.ca/dataset/f063bff2-d8dd-4cc3-b3a4-00165aba58e1  \nResource Report - TBA\nSpecies and Ecosystems at Risk - Publicly Available Occurrences - CDC - https://catalogue.data.gov.bc.ca/dataset/0e035e55-f257-458f-9a96-80c01c69d389  \nVRI - Forest Vegetation Composite Polygons and Rank 1 Layer - https://catalogue.data.gov.bc.ca/dataset/2ebb35d8-c82f-4a17-9c96-612ac3532d55",
+  "notes": "Published by the Ministry of Water, Lands, and Resource Stewardship - Regional Operations - South Coast\nLicensed under Access Only\n\nThe Stewardship Baseline Objectives Tool (SBOT) is a visualization and assessment tool to clarify and communicate baseline information and stewardship objectives for priority resource values. Currently, the tool is developed for the South Coast Region. The intent of the tool is to assess the current, past and future state of stewardship objectives to support operational, tactical and strategic management decisions for these priority resource values.\n\nThe Old Growth Forest SBOT provides provincially available data and information to understand the condition of old and mature forests in the South Coast Region. Assessment results are based on GIS-desktop analysis and may not be fully field-verified. Results provide a course estimate of the status of old forests in the region, and at various levels of assessment.\n\nThe tool is being developed to help support regional operation decisions, cumulative effects assessment, and strategic decisions related to the management of old forest and other old and mature forests dependent species. \n\nFor specific advice to support decisions, interpret results, or for any questions or feedback related to the information provided here, please send an email to [email removed].\n\n## Data used in the Old Growth SBOT:  \nBEC Zones - https://catalogue.data.gov.bc.ca/dataset/f358a53b-ffde-4830-a325-a5a03ff672c3  \nForest Cover - https://catalogue.data.gov.bc.ca/dataset/b6181452-ec12-47e8-af07-be1c6d926bdd\nForest Tenure Harvesting Authority Polygons - https://catalogue.data.gov.bc.ca/dataset/cff7b8f7-6897-444f-8c53-4bb93c7e9f8b  \nLandscape Units - https://catalogue.data.gov.bc.ca/dataset/11277e35-d8be-47e4-bb1f-c38e393179c6  \nNatural Resource (NR) Districts - https://catalogue.data.gov.bc.ca/dataset/0bc73892-e41f-41d0-8d8e-828c16139337  \nOld Growth Management Areas (Legal) - https://catalogue.data.gov.bc.ca/dataset/1b30f3bd-0ad0-4128-916b-66c6dd91dea4  \nOld Growth Management Areas (Non Legal) - https://catalogue.data.gov.bc.ca/dataset/f063bff2-d8dd-4cc3-b3a4-00165aba58e1  \nResource Report - TBA\nSpecies and Ecosystems at Risk - Publicly Available Occurrences - CDC - https://catalogue.data.gov.bc.ca/dataset/0e035e55-f257-458f-9a96-80c01c69d389  \nVRI - Forest Vegetation Composite Polygons and Rank 1 Layer - https://catalogue.data.gov.bc.ca/dataset/2ebb35d8-c82f-4a17-9c96-612ac3532d55",
   "num_resources": 3,
   "num_tags": 11,
   "organization": {
@@ -7688,7 +7688,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "sbot@gov.bc.ca",
+    "email": "[email removed]",
     "name": "SBOT Requests",
     "org": "ac0d247a-edb7-4d72-9d3d-6181d2a0b696",
     "role": "pointOfContact"
@@ -7697,7 +7697,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "Ian.Blackburn@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Ian Blackburn",
     "org": "ac0d247a-edb7-4d72-9d3d-6181d2a0b696",
     "role": "businessExpert"
@@ -7949,7 +7949,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "wildlife@victoria1.gov.bc.ca",
+    "email": "[email removed]",
     "name": "Biodiversity Information Requests Mailbox",
     "org": "6969d274-d120-4a6a-9730-fcd4e33d4c81",
     "role": "pointOfContact"
@@ -7958,7 +7958,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "Dave.McEwan@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Dave McEwan",
     "org": "6969d274-d120-4a6a-9730-fcd4e33d4c81",
     "role": "pointOfContact"
@@ -8303,7 +8303,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "Robert.Fiddler@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Rob Fiddler",
     "org": "f88f6935-107e-4e4e-82d8-f57f73f8fc40",
     "role": "businessExpert"
@@ -9306,7 +9306,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "Robert.Fiddler@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Rob Fiddler",
     "org": "f88f6935-107e-4e4e-82d8-f57f73f8fc40",
     "role": "businessExpert"
@@ -10355,7 +10355,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "Colin.Mahony@gov.bc.ca",
+    "email": "[email removed]",
     "name": "Colin Mahony",
     "org": "88617fdf-940b-478b-9e9c-8cec6abe323c",
     "role": "pointOfContact"
@@ -10364,7 +10364,7 @@
     "displayed": [
      "displayed"
     ],
-    "email": "ffec@gov.bc.ca",
+    "email": "[email removed]",
     "name": "FFEC Inbox",
     "org": "88617fdf-940b-478b-9e9c-8cec6abe323c",
     "role": "dataSteward"

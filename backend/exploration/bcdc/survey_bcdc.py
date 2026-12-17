@@ -495,7 +495,7 @@ def main():
     print("  province holds and does not publish there is invisible to this")
     print("  and to anything else that reads the catalogue. The Conservation")
     print("  Data Centre's secured occurrence layers are the case in point:")
-    print("  they are requested from cdcdata@gov.bc.ca, by a person, in an")
+    print("  they are requested from [email removed], by a person, in an")
     print("  email. No amount of crawling finds them.")
     return 0
 

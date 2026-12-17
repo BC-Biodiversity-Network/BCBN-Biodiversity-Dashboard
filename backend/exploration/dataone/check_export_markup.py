@@ -19,7 +19,7 @@ The kinds of markup, each with its rule (KINDS below):
                  <a href="...">, <span style=...>, ...).
                  May miss: tags with a name not in the list. Does not catch
                  "p < 0.05", "<10%" or an address in angle brackets
-                 ("<name@lbl.gov>"), because the name after "<" must be an
+                 ("<name@example.org>"), because the name after "<" must be an
                  HTML element followed by ">", a space or "/". Could wrongly
                  catch text that really writes such a tag ("the <p> tag").
   html_entity    a character reference that HTML would turn into a

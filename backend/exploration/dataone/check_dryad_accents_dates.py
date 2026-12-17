@@ -111,7 +111,11 @@ ANSWERS = os.path.join(OUT, "solr_answers")
 LOG = os.path.join(OUT, "requests_log.csv")
 
 SOLR = "https://cn.dataone.org/cn/v2/query/solr/"
-HEADERS = {"User-Agent": "BCBN-Dashboard (BC Biodiversity Network, UBC; songyanf@student.ubc.ca)"}
+# The User-Agent of every request: the project contact, from dataone_settings.py.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pipeline", "dataone"))
+import dataone_settings  # noqa: E402
+
+HEADERS = {"User-Agent": dataone_settings.USER_AGENT}
 REQUEST_LIMIT = 5
 MIN_GAP = 1.05
 TIMEOUT = 120

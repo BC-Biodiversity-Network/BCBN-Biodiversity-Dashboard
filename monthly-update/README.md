@@ -127,3 +127,5 @@ Part 3, on your laptop, in the repository's top folder:
   [Part 1](1-lab-server-gbif-bcsee.md#5-not-settled-yet-to-confirm),
   [Part 2](2-laptop-dataset-links.md#4-not-settled-yet-to-confirm) and
   [Part 3](3-deploy.md#4-not-settled-yet-to-confirm).
+- Lists to go through by hand when there is time, none urgent:
+  [review-later/](../review-later/README.md).

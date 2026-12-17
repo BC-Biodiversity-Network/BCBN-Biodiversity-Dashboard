@@ -1,0 +1,39 @@
+name_as_written,name_norm,expanded_name,full_genus,genus_seen_in,example_dataset,datasets,specieskey,species_name
+S. nuchalis,s nuchalis,sphyrapicus nuchalis,Sphyrapicus,Sphyrapicus nuchalis; Sphyrapicus ruber; Sphyrapicus varius,oai:borealisdata.ca-dataverse-lethbridge:858606_854807,7,4Z2NX,Sphyrapicus nuchalis
+O. kisutch,o kisutch,oncorhynchus kisutch,Oncorhynchus,Oncorhynchus nerka,oai:canwin-datahub.ad.umanitoba.ca:9106a7a2-ade9-4679-875f-f0574d507be6,5,49JF8,Oncorhynchus kisutch
+O. tshawytscha,o tshawytscha,oncorhynchus tshawytscha,Oncorhynchus,Oncorhynchus clarkii; Oncorhynchus kisutch,oai:canwin-datahub.ad.umanitoba.ca:95edf34a-c881-475a-869f-0aef5ebed210,5,49JFR,Oncorhynchus tshawytscha
+O. keta,o keta,oncorhynchus keta,Oncorhynchus,Oncorhynchus gorbuscha,oai:catalogue.cioos.ca:ca-cioos_24f1c230-6c37-470c-907d-25b9b022f5c2,4,49JF6,Oncorhynchus keta
+O. nerka,o nerka,oncorhynchus nerka,Oncorhynchus,Oncorhynchus gorbuscha,oai:catalogue.cioos.ca:ca-cioos_24f1c230-6c37-470c-907d-25b9b022f5c2,4,49JFH,Oncorhynchus nerka
+P. balsamifera,p balsamifera,populus balsamifera,Populus,Populus trichocarpa,oai:borealisdata.ca-dataverse-ubc:152539_150149,4,4LVJS,Populus balsamifera
+R. rattus,r rattus,rattus rattus,Rattus,Rattus norvegicus,oai:borealisdata.ca-dataverse-ubc:153307_150149,4,4RM6W,Rattus rattus
+S. ruber,s ruber,sphyrapicus ruber,Sphyrapicus,Sphyrapicus nuchalis; Sphyrapicus ruber; Sphyrapicus varius,oai:borealisdata.ca-dataverse-lethbridge:858606_854807,4,4Z2NY,Sphyrapicus ruber
+S. varius,s varius,sphyrapicus varius,Sphyrapicus,Sphyrapicus sapsuckers,oai:borealisdata.ca-dataverse-ubc:152588_150149,4,4Z2P2,Sphyrapicus varius
+O. mykiss,o mykiss,oncorhynchus mykiss,Oncorhynchus,Oncorhynchus clarki,oai:borealisdata.ca-dataverse-ubc:151242_150149,3,49JFF,Oncorhynchus mykiss
+D. carota,d carota,daucus carota,Daucus,Daucus carota,oai:borealisdata.ca-dataverse-ubc:333011_150149,2,6CFRZ,Daucus carota
+H. nudus,h nudus,hemigrapsus nudus,Hemigrapsus,Hemigrapsus oregonensis,oai:borealisdata.ca-dataverse-ubc:154184_150149,2,3KP84,Hemigrapsus nudus
+O. gorbuscha,o gorbuscha,oncorhynchus gorbuscha,Oncorhynchus,Oncorhynchus nerka,oai:canwin-datahub.ad.umanitoba.ca:9106a7a2-ade9-4679-875f-f0574d507be6,2,74N5S,Oncorhynchus gorbuscha
+P. engelmannii,p engelmannii,picea engelmannii,Picea,Picea engelmannii; Picea glauca,oai:borealisdata.ca-dataverse-ubc:152224_150149,2,4HQ2J,Picea engelmannii
+P. trichocarpa,p trichocarpa,populus trichocarpa,Populus,Populus balsamifera,oai:borealisdata.ca-dataverse-ubc:152237_150149,2,4LVR5,Populus trichocarpa
+S. coronata,s coronata,setophaga coronata,Setophaga,Setophaga auduboni; Setophaga coronata,oai:borealisdata.ca-dataverse-ubc:152522_150149,2,4X3BM,Setophaga coronata
+V. macrocarpon,v macrocarpon,vaccinium macrocarpon,Vaccinium,Vaccinium macrocarpon; Vaccinium oxycoccos; Vaccinium uliginosum; Vaccinium vitis-idaea,oai:borealisdata.ca-dataverse-ubc:1005781_150149,2,B43YB,Vaccinium macrocarpon
+V. oxycoccos,v oxycoccos,vaccinium oxycoccos,Vaccinium,Vaccinium macrocarpon; Vaccinium oxycoccos; Vaccinium uliginosum; Vaccinium vitis-idaea,oai:borealisdata.ca-dataverse-ubc:1005781_150149,2,7F6VG,Vaccinium oxycoccos
+V. uliginosum,v uliginosum,vaccinium uliginosum,Vaccinium,Vaccinium macrocarpon; Vaccinium oxycoccos; Vaccinium uliginosum; Vaccinium vitis-idaea,oai:borealisdata.ca-dataverse-ubc:1005781_150149,2,7F93C,Vaccinium uliginosum
+V. vitis-idaea,v vitis idaea,vaccinium vitis idaea,Vaccinium,Vaccinium macrocarpon; Vaccinium oxycoccos; Vaccinium uliginosum; Vaccinium vitis-idaea,oai:borealisdata.ca-dataverse-ubc:1005781_150149,2,7F8TT,Vaccinium vitis-idaea
+A. carolinensis,a carolinensis,anas carolinensis,Anas,Anas acuta; Anas americana; Anas carolinensis; Anas discors; Anas platyrhynchos; Anas rubripes; Anas spp.; Anas strepera,oai:datadryad.org:doi:10.5061/dryad.7gp59,1,DGN9,Anas carolinensis
+A. platyrhynchos,a platyrhynchos,anas platyrhynchos,Anas,Anas acuta; Anas americana; Anas carolinensis; Anas discors; Anas platyrhynchos; Anas rubripes; Anas spp.; Anas strepera,oai:datadryad.org:doi:10.5061/dryad.7gp59,1,DGP6,Anas platyrhynchos
+C. fumiferana,c fumiferana,choristoneura fumiferana,Choristoneura,Choristoneura fumiferana; Choristoneura occidentalis biennis,oai:datadryad.org:doi:10.5061/dryad.9c50s,1,5YD8Z,Choristoneura fumiferana
+C. pusilla,c pusilla,calidris pusilla,Calidris,Calidris mauri,oai:datadryad.org:doi:10.5061/dryad.kd51c5b51,1,PK4G,Calidris pusilla
+D. suzukii,d suzukii,drosophila suzukii,Drosophila,Drosophila suzukii,oai:borealisdata.ca-dataverse-ubc:197980_73888_73887_197979,1,8BXJH,Drosophila (Sophophora) suzukii
+G. angulata,g angulata,gonidea angulata,Gonidea,Gonidea angulata,oai:canwin-datahub.ad.umanitoba.ca:2559aac3-fd5a-4d6d-bcf5-8cf6b9629e2f,1,3GVSV,Gonidea angulata
+M. californianus,m californianus,mytilus californianus,Mytilus,Mytilus californianus,oai:catalogue.cioos.ca:ca-cioos_d683512f-5e47-4b1d-baac-c653fb761806,1,45GKH,Mytilus californianus
+M. galloprovincialis,m galloprovincialis,mytilus galloprovincialis,Mytilus,Mytilus trossulus,oai:pangaea.de:10.1594/pangaea.967652,1,45GN2,Mytilus galloprovincialis
+M. sinensis,m sinensis,miscanthus sinensis,Miscanthus,Miscanthus sacchariflorus,oai:borealisdata.ca-dataverse-guelph:492_16_41153_41158,1,43MQZ,Miscanthus sinensis
+O. canadensis,o canadensis,ovis canadensis,Ovis,Ovis canadensis; Ovis dalli,oai:datadryad.org:doi:10.5061/dryad.c87rm,1,4B9VG,Ovis canadensis
+P. glauca,p glauca,picea glauca,Picea,Picea glauca; Picea sitchensis,oai:borealisdata.ca-dataverse-ubc:152255_150149,1,4HQ2V,Picea glauca
+P. ochraceus,p ochraceus,pisaster ochraceus,Pisaster,pisaster-ochraceus,oai:catalogue.cioos.ca:ca-cioos_154e88e6-2300-4ca0-b3f8-ee822d32a9a4,1,4J8HY,Pisaster ochraceus
+R. cingulata,r cingulata,rhagoletis cingulata,Rhagoletis,Rhagoletis indifferens; Rhagoletis pomonella,oai:datadryad.org:doi:10.5061/dryad.74v07n6,1,4RZ55,Rhagoletis cingulata
+R. pomonella,r pomonella,rhagoletis pomonella,Rhagoletis,Rhagoletis indifferens; Rhagoletis pomonella,oai:datadryad.org:doi:10.5061/dryad.74v07n6,1,4RZ69,Rhagoletis pomonella
+S. malma,s malma,salvelinus malma,Salvelinus,Salvelinus alpinus,oai:datadryad.org:doi:10.5061/dryad.bvq83bkks,1,79FQR,Salvelinus malma
+S. purpuratus,s purpuratus,strongylocentrotus purpuratus,Strongylocentrotus,Strongylocentrotus droebachiensis,oai:canwin-datahub.ad.umanitoba.ca:80db810a-742d-4867-9d32-77e1302ab02f,1,534ML,Strongylocentrotus purpuratus
+U. americanus,u americanus,ursus americanus,Ursus,Ursus americanus; Ursus arctos,oai:borealisdata.ca-dataverse-ubc:972122_73901,1,7F2KC,Ursus americanus
+Z. japonica,z japonica,zostera japonica,Zostera,Zostera marina,oai:canwin-datahub.ad.umanitoba.ca:730850cc-54b6-4a15-b1d2-700c3b0403de,1,5D8HR,Zostera japonica

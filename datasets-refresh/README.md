@@ -229,6 +229,8 @@ checks cover (`export_dataset_source_checks.py`, L10).
 - The source check: [backend/pipeline/lunaris/source_check/README.md](../backend/pipeline/lunaris/source_check/README.md).
 - After the refresh: [monthly Part 2](../monthly-update/2-laptop-dataset-links.md)
   and [Part 3](../monthly-update/3-deploy.md).
+- Lists to go through by hand when there is time, none urgent:
+  [review-later/](../review-later/README.md).
 
 ## Not settled yet (TO CONFIRM)
 

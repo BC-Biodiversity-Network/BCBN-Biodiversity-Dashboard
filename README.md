@@ -29,6 +29,7 @@ Start with the two guides at the top of the table.
 | [backend/pipeline/lunaris/llm/scope_criteria.md](backend/pipeline/lunaris/llm/scope_criteria.md) | The rules for what counts as biodiversity data, which `decide()` in `score_trial.py` applies. |
 | [backend/pipeline/dataone/README.md](backend/pipeline/dataone/README.md) | The DataONE dataset steps, D1 to D10. |
 | [datasets-refresh/README.md](datasets-refresh/README.md) | The step-by-step guide to a datasets refresh: new harvests of Lunaris and DataONE, both LLM filters on Fir, the hand checks, the source check, the export and the links. Not monthly. |
+| [review-later/README.md](review-later/README.md) | Every list a person still has to go through by hand when there is time. None of it is urgent. |
 | [backend/exploration/README.md](backend/exploration/README.md) | What each exploration script was for. No update step runs or reads them. |
 | [backend/exploration/llm/test_set_to_label_guide.md](backend/exploration/llm/test_set_to_label_guide.md) | How the labelling sheet of the first LLM test set was filled in. Kept as a record. |
 | [deploy/README.md](deploy/README.md) | Putting `main` on the live site with `deploy.sh`, setting up a new computer, and rolling back. |

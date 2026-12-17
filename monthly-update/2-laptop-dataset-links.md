@@ -1,6 +1,6 @@
 # Part 2. Dataset links on your laptop
 
-This is Part 2 of the [monthly update](README.md): the dataset links, made by `backend/pipeline/monthly_dataset_links.py` on your laptop. Previous part: [Part 1, GBIF and BC status data on the lab server](1-lab-server-gbif-bcsee.md). Next part: [Part 3, deploy](3-deploy.md). `<date>` is the date of the Part 1 run, as in [Part 1, 3.8](1-lab-server-gbif-bcsee.md#38-copy-the-site-files-to-your-laptop); lines that start with "TO CONFIRM:" are explained at the [top of Part 1](1-lab-server-gbif-bcsee.md).
+This is Part 2 of the [monthly update](README.md): the dataset links, made by `backend/pipeline/monthly_dataset_links.py` on your laptop. Previous part: [Part 1, GBIF and BC status data on the lab server](1-lab-server-gbif-bcsee.md). Next part: [Part 3, deploy](3-deploy.md). `<run folder>` is the name of the Part 1 run folder, as in [Part 1, 3.8](1-lab-server-gbif-bcsee.md#38-copy-the-site-files-to-your-laptop); how placeholders in `<...>` are replaced is in [How to read the commands](1-lab-server-gbif-bcsee.md#how-to-read-the-commands), and lines that start with "TO CONFIRM:" are explained at the [top of Part 1](1-lab-server-gbif-bcsee.md).
 
 ## 1. What this does and where it runs
 
@@ -53,31 +53,31 @@ In [Part 1, 3.8](1-lab-server-gbif-bcsee.md#38-copy-the-site-files-to-your-lapto
 code repository, and checked them. This guide calls it SITE. In [Part 1, 3.8](1-lab-server-gbif-bcsee.md#38-copy-the-site-files-to-your-laptop) it is:
 
 ```
-~/bcbn_site_files/site_files_<date>
+~/bcbn_site_files/site_files_<run folder>
 ```
 
-Example, for the run of December 17, 2026:
+Example, for the run of December 17, 2026 (run folder `2026-12-17_2`):
 
 ```
-~/bcbn_site_files/site_files_2026-12-17
+~/bcbn_site_files/site_files_2026-12-17_2
 ```
 
 What it does: `ls -1` lists what is in the folder, one name per line.
 
 ```
-ls -1 ~/bcbn_site_files/site_files_<date> ~/bcbn_site_files/site_files_<date>/frontend_public_data
+ls -1 ~/bcbn_site_files/site_files_<run folder> ~/bcbn_site_files/site_files_<run folder>/frontend_public_data
 ```
 
 Example:
 
 ```
-ls -1 ~/bcbn_site_files/site_files_2026-12-17 ~/bcbn_site_files/site_files_2026-12-17/frontend_public_data
+ls -1 ~/bcbn_site_files/site_files_2026-12-17_2 ~/bcbn_site_files/site_files_2026-12-17_2/frontend_public_data
 ```
 
 Good result:
 
 ```
-/Users/<you>/bcbn_site_files/site_files_2026-12-17:
+/Users/<you>/bcbn_site_files/site_files_2026-12-17_2:
 MANIFEST.txt
 bcsee_status_by_gbif_species.parquet
 download_info.json
@@ -85,7 +85,7 @@ frontend_public_data
 species_card_gbif.parquet
 species_hex.parquet
 
-/Users/<you>/bcbn_site_files/site_files_2026-12-17/frontend_public_data:
+/Users/<you>/bcbn_site_files/site_files_2026-12-17_2/frontend_public_data:
 bc_hex_r4.csv.gz
 bc_hex_r5.csv.gz
 bc_hex_r6.csv.gz
@@ -116,13 +116,13 @@ What it does: prints the run folder and every command, with the real
 folders. It runs nothing and writes nothing.
 
 ```
-../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_<date> --dry-run
+../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_<run folder> --dry-run
 ```
 
 Example:
 
 ```
-../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_2026-12-17 --dry-run
+../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_2026-12-17_2 --dry-run
 ```
 
 Good result (the start; the folder names are yours):
@@ -131,7 +131,7 @@ Good result (the start; the folder names are yours):
 Dry run: nothing is run and nothing is written.
 
 Run folder:  ~/Desktop/BCBN/BCBN-Dashboard/backend/data/monthly_links/2026-12-17 (would be made)
-Site files:  ~/bcbn_site_files/site_files_2026-12-17
+Site files:  ~/bcbn_site_files/site_files_2026-12-17_2
 Hand list:   ~/Desktop/BCBN/BCBN-Dashboard/backend/pipeline/lunaris/dataset_species_names_manual.csv (copied to ~/Desktop/BCBN/BCBN-Dashboard/backend/data/monthly_links/2026-12-17/inputs/dataset_species_names_manual.csv)
 Name check:  no (--with-name-check not given)
 Install:     no (--install not given)
@@ -157,13 +157,13 @@ What it does: runs steps 1 to 7 and writes the report. It changes nothing
 outside RUN.
 
 ```
-../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_<date>
+../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_<run folder>
 ```
 
 Example:
 
 ```
-../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_2026-12-17
+../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_2026-12-17_2
 ```
 
 It prints what each step prints. Good result: the last lines say
@@ -256,13 +256,13 @@ never on the list in git.
 What it does: runs the whole run again with the name check in step 2.
 
 ```
-../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_<date> --with-name-check "<your name>"
+../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_<run folder> --with-name-check "<your name>"
 ```
 
 Example:
 
 ```
-../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_2026-12-17 --with-name-check "Lucia"
+../.venv/bin/python pipeline/monthly_dataset_links.py --site-files ~/bcbn_site_files/site_files_2026-12-17_2 --with-name-check "Lucia"
 ```
 
 Good result: `Ended well`, as in 2.4, in a new run folder (`_2` at the

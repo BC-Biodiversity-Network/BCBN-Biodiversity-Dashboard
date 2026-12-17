@@ -2057,16 +2057,16 @@ def section_site_files(run, lines):
         lines.append(f"- {name} ({size_text(os.path.getsize(folder / name))}, step "
                      f"{STEP_BY_NAME[maker].number} {maker})")
     lines.append("")
-    lines.append("How to copy them: no copy route from mank03 to the Mac (through "
-                 "files.zoology.ubc.ca and flex) is written down in this repository "
-                 "(deploy/README.md and pipeline/gbif/README.md do not describe one). Copy the "
-                 f"whole folder {folder} to the Mac the way you usually do.")
+    lines.append("How to copy them to your laptop: section 3.8 of Part 1 of the monthly update "
+                 "guide, monthly-update/1-lab-server-gbif-bcsee.md (two scp copies through "
+                 "files.zoology.ubc.ca, then a check against MANIFEST.txt). Copy the whole "
+                 f"folder {folder}.")
     lines.append("")
     lines.append("Then, on the Mac, do not copy them into backend/data/api by hand: run "
                  "pipeline/monthly_dataset_links.py --site-files <the copied folder> (Part 2 of "
-                 "monthly-update/2-laptop-dataset-links.md). It rebuilds the dataset links against these species "
-                 "cards, checks the API would start, compares with the current files, and installs "
-                 "them (with a backup) only when given --install.")
+                 "monthly-update/2-laptop-dataset-links.md). It rebuilds the dataset links "
+                 "against these species cards, checks the API would start, compares with the "
+                 "current files, and installs them (with a backup) only when given --install.")
     lines.append("")
     lines.append("- The four CSV files are committed from the Mac after the install (Part 2).")
     lines.append("- The website's other data files (" + ", ".join(SITE_FILES_FROM_ELSEWHERE)
@@ -2154,6 +2154,8 @@ def parse_args(argv):
                         help="Print the run folder and every command, in order; run nothing and "
                         "write nothing.")
     args = parser.parse_args(argv)
+    # The options as given, to repeat them in a message (no_previous_message).
+    args.given = list(sys.argv[1:] if argv is None else argv)
     if args.key and args.zip:
         parser.error("give --key or --zip, not both")
     chosen = [bool(args.previous_run), bool(args.previous_flat), args.no_previous]
@@ -2202,6 +2204,48 @@ def choose_previous(args, data_root, run_dir):
     return None
 
 
+def option_text(token):
+    """Return one word of a command line as people paste it: a path written
+    with ~ (shell_path), anything else quoted only where needed."""
+    name, sep, value = token.partition("=")
+    if sep and name.startswith("--"):
+        return f"{name}={option_text(value)}"
+    if token.startswith("/"):
+        return shell_path(token)
+    return shlex.quote(token)
+
+
+def dry_run_line(args, extra):
+    """Return the ready-to-paste dry run with the options given this time
+    (but --dry-run) and the extra ones."""
+    given = [option_text(t) for t in (getattr(args, "given", None) or []) if t != "--dry-run"]
+    script = SCRIPT_PATH.relative_to(BACKEND_DIR)
+    return (f"cd {shell_path(BACKEND_DIR)} && python {script} "
+            + " ".join(given + list(extra) + ["--dry-run"]))
+
+
+def no_previous_message(args, data_root):
+    """The message when no previous run is found: the three choices, each
+    with its dry run ready to paste."""
+    lines = [
+        f"No previous run found: no folder in {data_root / 'monthly'} has a report that says it "
+        f"ended well. Choose one of these:",
+        "  1. Normally: give last month's run folder with --previous-run <folder>. It may belong "
+        "to another person; you must be able to read it. Replace <previous run folder>, "
+        "together with the angle brackets, with that folder's full path, and paste:",
+        "       " + dry_run_line(args, ["--previous-run", "<previous run folder>"]),
+        f"  2. Only for the very first run, on the old October 2026 layout: "
+        f"--previous-flat {data_root}. Paste:",
+        "       " + dry_run_line(args, ["--previous-flat", shell_path(data_root)]),
+        "  3. --no-previous runs without the comparison with last month and without the "
+        "Catalogue of Life check. Not recommended. Paste:",
+        "       " + dry_run_line(args, ["--no-previous"]),
+        "Each line is a dry run: it runs nothing. When its plan looks right, start the real run "
+        "with the same options (section 3.4 of monthly-update/1-lab-server-gbif-bcsee.md).",
+    ]
+    return shown("\n".join(lines))
+
+
 def new_run(args):
     """Set up a new run's info (nothing is written yet)."""
     data_root = Path(os.path.expanduser(args.data_root or "~/bcbn/data")).resolve()
@@ -2218,15 +2262,7 @@ def new_run(args):
 
     previous = choose_previous(args, data_root, run_dir)
     if previous is None:
-        raise SystemExit(
-            shown(f"No previous run found: no folder in {data_root / 'monthly'} has a report "
-                  f"that says it ended well. Choose one of these:\n"
-                  f"  1. Normally: give last month's run folder with --previous-run <folder>. "
-                  f"It may belong to another person; you must be able to read it.\n"
-                  f"  2. Only for the very first run, on the old October 2026 layout: "
-                  f"--previous-flat {data_root}\n"
-                  f"  3. --no-previous runs without the comparison with last month and "
-                  f"without the Catalogue of Life check. Not recommended."))
+        raise SystemExit(no_previous_message(args, data_root))
     if previous.get("path") and not Path(previous["path"]).is_dir():
         raise SystemExit(f"The previous run's folder does not exist: {previous['path']}")
     info["previous"] = previous
@@ -2427,7 +2463,6 @@ def run_steps(run, first):
             log.close(0)
             run.mark(step, "skipped", seconds=seconds, reason=result["skipped"])
             run.write_done(step, seconds, skipped=result["skipped"])
-            run.say(f"skipped: {result['skipped']}")
         else:
             run.mark(step, "passed", seconds=seconds, key_numbers=result.get("key_numbers"),
                      command=result.get("command"))

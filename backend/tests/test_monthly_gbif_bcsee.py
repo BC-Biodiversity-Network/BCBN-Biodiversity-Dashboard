@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -460,7 +461,9 @@ def test_full_run_order_options_and_report(setup, capsys):
     assert "WARNING: dataset d9 has several publishers" in report
     assert "A smaller zip alone is not a problem" in report
     assert "duplicate_species_lookup_cache.jsonl" in report  # copied from the previous run
-    assert "no copy route from mank03 to the Mac" in report
+    assert "section 3.8 of Part 1 of the monthly update guide" in report
+    assert "monthly-update/1-lab-server-gbif-bcsee.md" in report
+    assert "no copy route" not in report
     assert "—" not in report
     # The previous run's cache and merge list were copied in before 4b and 5.
     assert "4 keys already in the cache" in (run_dir / "logs" / "06_duplicate_lookup.log").read_text()
@@ -990,6 +993,31 @@ def test_no_previous_run_message_lists_the_choices_in_order(setup):
     assert "may belong to another person; you must be able to read it" in message
     assert "Only for the very first run, on the old October 2026 layout" in message
     assert "without the Catalogue of Life check. Not recommended." in message
+    # Under each choice, a ready-to-paste dry run that keeps the options given.
+    start = f"cd {mg.shell_path(BACKEND)} && python pipeline/monthly_gbif_bcsee.py " \
+            f"--zip {mg.shell_path(setup.new_zip)} --data-root {mg.shell_path(setup.root)} "
+    lines = message.splitlines()
+    assert lines[2].strip() == start + "--previous-run <previous run folder> --dry-run"
+    assert lines[4].strip() == start + f"--previous-flat {mg.shell_path(setup.root)} --dry-run"
+    assert lines[6].strip() == start + "--no-previous --dry-run"
+
+
+def test_no_previous_run_message_gives_dry_run_once(setup):
+    """Given with --dry-run, the lines still end with one --dry-run; a line
+    pasted from the message finds the previous run."""
+    with pytest.raises(SystemExit) as stop:
+        mg.main(["--dry-run", "--zip", str(setup.new_zip), "--data-root", str(setup.root)])
+    line = str(stop.value).splitlines()[4].strip()
+    assert line.count("--dry-run") == 1 and line.endswith("--dry-run")
+    argv = shlex.split(line.split(" && ", 1)[1])[2:]
+    assert mg.main([os.path.expanduser(a) for a in argv]) == 0
+
+
+def test_a_skipped_step_is_printed_once(setup, capsys):
+    assert mg.main(setup.zip_args()) == 0
+    out = capsys.readouterr().out
+    assert out.count("skipped: the zip was given with --zip") == 1
+    assert out.count("skipped: the names of release 315557 are already there") == 1
 
 
 # ---------------------------------------------------------------------------

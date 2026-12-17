@@ -361,25 +361,100 @@ def test_the_old_extra_key_row_cannot_come_back_after_the_merge(tmp_path):
 REAL_API = BACKEND / "data" / "api"
 
 
+def coopers_hawk_problems(card_path, status_path):
+    """Return what is wrong with Cooper's Hawk in a species card file and a
+    BCSEE status file (an empty list when all is right). What stays true
+    whatever the month and the Catalogue of Life release: VP2T6 has no card
+    and no BCSEE row of its own; CVW5J has a card; CVW5J has BCSEE Yellow
+    exactly once; and if CVW5J lists merged keys, VP2T6 is among them under
+    its old name, Accipiter cooperii. (October 2026, release 315557: VP2T6
+    merged into CVW5J by hand. December 2026, release 316691: VP2T6 is gone
+    and GBIF files the records under CVW5J itself, so CVW5J merges nothing.)"""
+    con = duckdb.connect()
+    card = f"read_parquet('{card_path}')"
+    status = f"read_parquet('{status_path}')"
+    problems = []
+    if con.execute(f"SELECT count(*) FROM {card} WHERE specieskey = 'VP2T6'").fetchone()[0]:
+        problems.append("VP2T6 has a card of its own")
+    row = con.execute(f"SELECT merged_keys, [(m.key, m.name) FOR m IN merged_names] FROM {card} "
+                      f"WHERE specieskey = 'CVW5J'").fetchone()
+    if row is None:
+        problems.append("CVW5J has no card")
+    elif row[0] and ("VP2T6", "Accipiter cooperii") not in [tuple(m) for m in row[1] or []]:
+        problems.append(f"CVW5J merges {row[0]} but not VP2T6 under the name Accipiter cooperii")
+    if con.execute(f"SELECT count(*) FROM {status} WHERE gbif_species_key = 'VP2T6'").fetchone()[0]:
+        problems.append("VP2T6 has a BCSEE row of its own")
+    found = con.execute(f"SELECT statuses, [e.status FOR e IN entries] FROM {status} "
+                        f"WHERE gbif_species_key = 'CVW5J'").fetchone()
+    if found is None:
+        problems.append("CVW5J has no BCSEE row")
+    else:
+        statuses, entries = found
+        if (statuses or []).count("Yellow") != 1 or (entries or []).count("Yellow") != 1:
+            problems.append(f"CVW5J does not have Yellow exactly once: statuses {statuses}, "
+                            f"entries {entries}")
+    con.close()
+    return problems
+
+
 @pytest.mark.skipif(not (REAL_API / "species_card_gbif.parquet").exists(),
                     reason="the real data is not in backend/data/api")
 def test_real_data_has_one_coopers_hawk_with_yellow_once():
-    """In the real data, VP2T6 has no card and no BCSEE row of its own; CVW5J
-    lists it as merged, under its old name, and has Yellow exactly once."""
+    """In the real data, whatever the month, Cooper's Hawk is one species
+    with Yellow once (coopers_hawk_problems says what that means)."""
+    assert coopers_hawk_problems(REAL_API / "species_card_gbif.parquet",
+                                 REAL_API / "bcsee_status_by_gbif_species.parquet") == []
+
+
+def write_coopers_month(folder, merged_keys, merged_names, cards=("CVW5J",)):
+    """A tiny card file and BCSEE status file holding Cooper's Hawk as a month
+    has it: the cards in `cards`, CVW5J with the merged keys and names given
+    (SQL), and Yellow once on CVW5J."""
+    folder.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
-    card = f"read_parquet('{REAL_API / 'species_card_gbif.parquet'}')"
-    status = f"read_parquet('{REAL_API / 'bcsee_status_by_gbif_species.parquet'}')"
-    assert con.execute(f"SELECT count(*) FROM {card} WHERE specieskey = 'VP2T6'").fetchone()[0] == 0
-    keys, names = con.execute(
-        f"SELECT merged_keys, [m.name FOR m IN merged_names] FROM {card} "
-        f"WHERE specieskey = 'CVW5J'").fetchone()
-    assert keys == ["VP2T6"] and names == ["Accipiter cooperii"]
-    assert con.execute(f"SELECT count(*) FROM {status} "
-                       f"WHERE gbif_species_key = 'VP2T6'").fetchone()[0] == 0
-    statuses, entries = con.execute(
-        f"SELECT statuses, [e.status FOR e IN entries] FROM {status} "
-        f"WHERE gbif_species_key = 'CVW5J'").fetchone()
-    assert statuses == ["Yellow"] and entries == ["Yellow"]
+    rows = ", ".join(f"('{key}')" for key in cards)
+    con.execute(f"""COPY (SELECT specieskey,
+                          CASE WHEN specieskey = 'CVW5J' THEN {merged_keys} END AS merged_keys,
+                          CASE WHEN specieskey = 'CVW5J' THEN {merged_names} END AS merged_names
+                          FROM (VALUES {rows}) AS t(specieskey))
+                    TO '{folder / "card.parquet"}' (FORMAT PARQUET)""")
+    con.execute(f"""COPY (SELECT 'CVW5J' AS gbif_species_key, ['Yellow'] AS statuses,
+                          [{{'status': 'Yellow', 'element_code': 'ABNKC12040'}}] AS entries)
+                    TO '{folder / "status.parquet"}' (FORMAT PARQUET)""")
+    con.close()
+    return folder / "card.parquet", folder / "status.parquet"
+
+
+NAMES = "STRUCT(key VARCHAR, name VARCHAR, authorship VARCHAR)[]"
+
+
+def test_coopers_hawk_as_in_october_2026_passes(tmp_path):
+    """October 2026 (release 315557): CVW5J merges VP2T6, under its old
+    name."""
+    card, status = write_coopers_month(
+        tmp_path, "['VP2T6']",
+        f"[{{'key': 'VP2T6', 'name': 'Accipiter cooperii', 'authorship': '(Bonaparte, 1828)'}}]::{NAMES}")
+    assert coopers_hawk_problems(card, status) == []
+
+
+def test_coopers_hawk_as_in_december_2026_passes(tmp_path):
+    """December 2026 (release 316691): VP2T6 is gone and CVW5J merges
+    nothing."""
+    card, status = write_coopers_month(tmp_path, "NULL::VARCHAR[]", f"NULL::{NAMES}")
+    assert coopers_hawk_problems(card, status) == []
+
+
+def test_coopers_hawk_problems_are_found(tmp_path):
+    """A card for VP2T6, merged keys without VP2T6, or no card for CVW5J are
+    each named."""
+    no_vp2t6 = f"[{{'key': 'X1', 'name': 'Other', 'authorship': ''}}]::{NAMES}"
+    card, status = write_coopers_month(tmp_path / "a", "['X1']", no_vp2t6, cards=("CVW5J", "VP2T6"))
+    assert coopers_hawk_problems(card, status) == [
+        "VP2T6 has a card of its own",
+        "CVW5J merges ['X1'] but not VP2T6 under the name Accipiter cooperii"]
+    card, status = write_coopers_month(tmp_path / "b", "NULL::VARCHAR[]", f"NULL::{NAMES}",
+                                       cards=("OTHER",))
+    assert coopers_hawk_problems(card, status) == ["CVW5J has no card"]
 
 
 # ---------------------------------------------------------------------------

@@ -212,7 +212,13 @@ def test_the_page_and_the_csv_agree_on_every_real_dataset(tmp_path):
     csv = [shown_licences(own, checked, set_aside) for _, own, checked, set_aside in cases]
     differ = [case[0] for case, mine, theirs in zip(cases, csv, page) if mine != theirs]
     assert differ == []
-    assert len(cases) >= 7018 and sum(case[3] for case in cases) == 9
+    # Every dataset datasets_info.json counts is checked (7,018 in November
+    # and December 2026), and every dataset on the hand-decided list is
+    # among them (9 in 2026), whatever the month.
+    with open(REAL_DATA / "datasets_info.json", encoding="utf-8") as handle:
+        counted = sum(c["datasets"] for c in json.load(handle)["catalogues"].values())
+    assert len(cases) == counted > 0
+    assert sum(case[3] for case in cases) == len(read_hand_decisions(REAL_LIST))
 
 
 @pytest.mark.skipif(not HAS_REAL_DATA, reason="needs the real data")

@@ -5,8 +5,8 @@ What it does: Holds the place lookup trial's model prompt (version P1):
 When to run: Never run on its own; used by place_pick_prepare.py,
   place_pick_run.py and place_pick_checks.py. Not part of the update: part of
   the place lookup trial, tried from 2026-11-03, stopped when it failed its
-  checks, and not used on the site (main README: "The place lookup (tried, not
-  used)"); kept for the record.
+  checks, and not used on the site (backend/pipeline/lunaris/README.md: "The
+  place lookup (tried, not used)"); kept for the record.
 Where it runs: either.
 Input: none (the stage 1 item comes from the caller).
 Output: none; it returns prompts and checked answers.

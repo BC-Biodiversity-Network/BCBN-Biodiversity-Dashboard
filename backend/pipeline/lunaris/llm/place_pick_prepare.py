@@ -3,7 +3,8 @@ What it does: Builds the input folder for the place lookup trial's model
   step: every record's prompts, each with its fingerprint.
 When to run: Not part of the update: stage 2 of the place lookup trial, tried
   from 2026-11-03, stopped when it failed its checks, and not used on the site
-  (main README: "The place lookup (tried, not used)"); kept for the record.
+  (backend/pipeline/lunaris/README.md: "The place lookup (tried, not used)"); kept
+  for the record.
 Where it runs: the Mac; the folder is then copied to Fir.
 Input:
   - --items: model_items.jsonl. Written by place_lookup_rules.py.

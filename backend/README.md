@@ -8,6 +8,8 @@ the only folders inside with guides of their own are `pipeline/gbif/`,
 section 6. To run the back end on your own computer, see section 3. To
 change a setting, see section 4.
 
+**Detailed notes on the API** (each endpoint, its rules and measurements) are in [api/README.md](api/README.md).
+
 ## 1. What the back end is
 
 The back end has two parts:

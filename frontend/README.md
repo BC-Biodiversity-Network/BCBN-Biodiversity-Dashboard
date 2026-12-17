@@ -8,6 +8,8 @@ website visitors see. Keep it as the one guide; the folders inside
 website on your own computer, see section 3. To find the code for
 something you see on the site, see section 5.
 
+**Detailed notes on each feature** (how it works, its rules, what was measured or decided) are in [NOTES.md](NOTES.md).
+
 ## 1. What the front end is
 
 The front end is the website itself: the home page, the species map, the
@@ -28,7 +30,7 @@ first opens, with nothing chosen: those come from four files in
 | `src/geo/` | BC's boundary, as sent to GBIF. Read `src/geo/README.md` before touching it. |
 | `tests/` | Automatic checks of the code (see below). |
 | `public/` | Files copied to the website exactly as they are, so **anything put here is public**. It holds the site's tab icon (`favicon.svg`) and `public/data/`. |
-| `public/data/` | The four overview hexagon files, `bc_hex_r4.csv.gz` to `bc_hex_r7.csv.gz` (one per hexagon size). They are made on the server when the data is updated each month, by `backend/pipeline/gbif/build_hex_aggregates.py`, then copied here and kept in git (see "Running the front end" in the main `README.md`). **Do not edit them by hand.** |
+| `public/data/` | The four overview hexagon files, `bc_hex_r4.csv.gz` to `bc_hex_r7.csv.gz` (one per hexagon size). They are made on the server when the data is updated each month, by `backend/pipeline/gbif/build_hex_aggregates.py`, then copied here and kept in git (see "[Running the front end](NOTES.md#running-the-front-end)" in `NOTES.md`). **Do not edit them by hand.** |
 | `dist/` | The finished website, made by `npm run build`. Made on your computer; not in git. |
 | `node_modules/` | The outside packages the website uses, put there by `npm ci`. Made on your computer; not in git. |
 

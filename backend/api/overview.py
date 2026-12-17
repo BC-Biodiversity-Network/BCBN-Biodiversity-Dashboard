@@ -29,8 +29,8 @@ The cells come back as three lists of the same length (cells, occurrences,
 distinct_species), which is much smaller than one object per cell.
 
 Every request reads the whole of species_hex (it is sorted by species, not
-by hexagon), which takes about 0.1 to 0.2 seconds on a laptop. See the
-README for the measurements.
+by hexagon), which takes about 0.1 to 0.2 seconds on a laptop. See
+backend/api/README.md for the measurements.
 
 Plain SQL only, so this runs on the cluster's DuckDB 0.10.3.
 """

@@ -3,8 +3,9 @@ What it does: Decides whether one picked GeoNames place may be drawn on
   the map as a point (the rules for streams, lakes, parks and size).
 When to run: Never run on its own; used by place_pick_checks.py. Not part of
   the update: part of the place lookup trial, tried from 2026-11-03, stopped
-  when it failed its checks, and not used on the site (main README: "The place
-  lookup (tried, not used)"); kept for the record.
+  when it failed its checks, and not used on the site
+  (backend/pipeline/lunaris/README.md: "The place lookup (tried, not used)"); kept
+  for the record.
 Where it runs: the Mac.
 Input:
   - data/geonames/cgn_bc_csv_eng.csv: the Canadian names file for BC,

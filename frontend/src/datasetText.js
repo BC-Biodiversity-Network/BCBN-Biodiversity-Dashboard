@@ -511,7 +511,8 @@ function boxesNotListedNote(count, extent) {
 //           left out), shown as text under "Places listed in the record"
 // The map draws only the record's own boxes and points. Place names found
 // in the text, and anything from BCBN's place lookup, are never shown: the
-// lookup did not pass its checks (see the README). A DataONE record with
+// lookup did not pass its checks (see "The place lookup (tried, not used)"
+// in backend/pipeline/lunaris/README.md). A DataONE record with
 // several boxes lists only those that touch BC; the others are counted
 // (boxes_not_listed) and their extent given in a note (boxesNotListedNote).
 export function describeLocation(dataset) {

@@ -4,7 +4,8 @@ What it does: Stage 3 of the place lookup trial: checks the model's
   drawn; writes the list for the hand check.
 When to run: Not part of the update: stage 3 of the place lookup trial, tried
   from 2026-11-03, stopped when it failed its checks, and not used on the site
-  (main README: "The place lookup (tried, not used)"); kept for the record.
+  (backend/pipeline/lunaris/README.md: "The place lookup (tried, not used)"); kept
+  for the record.
 Where it runs: the Mac.
 Input:
   - --input: items.jsonl.gz. Written by place_pick_prepare.py.

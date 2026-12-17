@@ -5,7 +5,8 @@ What it does: Stage 1 of the place lookup trial: for every place name
   candidate lists the model will see.
 When to run: Not part of the update: stage 1 of the place lookup trial, tried
   from 2026-11-03, stopped when it failed its checks, and not used on the site
-  (main README: "The place lookup (tried, not used)"); kept for the record. Its
+  (backend/pipeline/lunaris/README.md: "The place lookup (tried, not used)"); kept
+  for the record. Its
   in_map_scope and is_large are used by record_text_coordinates.py and
   place_drawing_rules.py.
 Where it runs: the Mac.

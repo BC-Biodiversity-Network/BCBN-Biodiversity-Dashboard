@@ -4,8 +4,8 @@ What it does: Statistics only: looks for a group of the place lookup's
   unsure.
 When to run: Not part of the update: a statistics-only look at the place lookup
   trial, tried from 2026-11-03, stopped when it failed its checks, and not used
-  on the site (main README: "The place lookup (tried, not used)"); kept for the
-  record.
+  on the site (backend/pipeline/lunaris/README.md: "The place lookup (tried, not
+  used)"); kept for the record.
 Where it runs: the Mac.
 Input:
   (The default paths come from lunaris_settings.py: EXPORT_DIR; --set

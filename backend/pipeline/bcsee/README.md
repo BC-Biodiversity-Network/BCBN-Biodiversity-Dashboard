@@ -73,10 +73,10 @@ in the page footer and in the Sources section of every species card.
 ## 2. How the steps connect
 
 Each arrow goes from a file to the script that reads it, or from a script
-to the file it writes. All files except the hand-kept ones are in
-`--data-dir` on the server; `bcsee_raw/` is a folder inside it. The
-species key merge comes from GBIF step 5: see
-[../gbif/README.md](../gbif/README.md).
+to the file it writes. All files except the hand-kept ones and the two
+from the GBIF steps are in `--data-dir` on the server; `bcsee_raw/` is a
+folder inside it. The species key merge comes from GBIF step 5 and the
+species cards from GBIF step 6: see [../gbif/README.md](../gbif/README.md).
 
 ```mermaid
 flowchart TD
@@ -91,7 +91,8 @@ flowchart TD
   status --> s10
   answers --> s10
   merge["species_key_merge.csv from gbif step 5"] --> s10
-  overrides["bcsee_gbif_overrides.csv, coming to git"] -->|"read from the data folder"| s10
+  overrides["bcsee_gbif_overrides.csv"] --> s10
+  card["species_card_gbif.parquet from gbif step 6"] -->|"override keys checked against it"| s10
   extra["bcsee_extra_keys.csv"] --> s10
   cand["bcsee_extra_key_candidates.csv"] -.->|"rows copied by hand after review"| extra
   s10 --> keyans["bcsee_raw/gbif_key_answers.jsonl"]
@@ -108,16 +109,16 @@ flowchart TD
   class xlsx,status,answers,match,keyans,outcsv file
   class overrides,extra,cand hand
   class out web
-  class merge other
+  class merge,card other
 ```
 
 | Colour | Means |
 |---|---|
 | Blue box | A script, run every month. (All three steps here run every month.) |
 | Green box | The file the website uses. |
-| Yellow box | A file kept by hand, in git (section 4); `bcsee_gbif_overrides.csv` is not in git yet. |
+| Yellow box | A file kept by hand, in git, next to the scripts (section 4). |
 | White box | A file the scripts make, kept on the server, not in git. |
-| Grey dashed box | Made in another folder: GBIF step 5, see [../gbif/README.md](../gbif/README.md). |
+| Grey dashed box | Made in another folder: GBIF steps 5 and 6, see [../gbif/README.md](../gbif/README.md). |
 | Dotted arrow | Read only in the case written on it. |
 
 ## 3. The scripts
@@ -126,7 +127,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 8 | `pull_bcsee.py` | Downloads the province's full BCSEE list ("Summary Export All") and saves it as one clean table of every species and community with its status. | `SummaryExportAll.xlsx` from the province's website, or, without `--refresh`, the copy already in `bcsee_raw/` | `bcsee_raw/SummaryExportAll.xlsx`, `bcsee_status.parquet` | Steps 9 and 10; `../gbif/check_sensitive_records.py` |
 | 9 | `match_bcsee_gbif.py` | Asks GBIF's name matching service which GBIF species each BCSEE name is, and saves a lookup from BCSEE code (`element_code`) to GBIF species key. | `bcsee_status.parquet`; GBIF's saved answers (not with `--refresh`); GBIF's website | `bcsee_gbif_match.parquet`, `bcsee_raw/gbif_match_answers_v2.jsonl` | Step 10 (both) |
-| 10 | `build_bcsee_status_display.py` | Gathers the BC statuses of each GBIF species into one row, for the species pages. | `bcsee_gbif_match.parquet`, `bcsee_status.parquet`, the saved GBIF answers of steps 9 and 10; `species_key_merge.csv` (`--key-merge`, from GBIF step 5); `bcsee_gbif_overrides.csv` (from `--data-dir`, if there); `bcsee_extra_keys.csv` (next to the script); GBIF's website, only for names not saved yet | `bcsee_status_by_gbif_species.parquet`, `bcsee_status_by_gbif_species.csv`, `bcsee_raw/gbif_key_answers.jsonl` | The website (the parquet); `../gbif/check_sensitive_records.py` and `../lunaris/match_dataset_species.py`; people (the CSV) |
+| 10 | `build_bcsee_status_display.py` | Gathers the BC statuses of each GBIF species into one row, for the species pages. | `bcsee_gbif_match.parquet`, `bcsee_status.parquet`, the saved GBIF answers of steps 9 and 10; `species_key_merge.csv` (`--key-merge`, from GBIF step 5); `species_card_gbif.parquet` (`--species-card`, from GBIF step 6, only to check the override keys); `bcsee_gbif_overrides.csv` and `bcsee_extra_keys.csv` (next to the script); GBIF's website, only for names not saved yet | `bcsee_status_by_gbif_species.parquet`, `bcsee_status_by_gbif_species.csv`, `bcsee_raw/gbif_key_answers.jsonl` | The website (the parquet); `../gbif/check_sensitive_records.py` and `../lunaris/match_dataset_species.py`; people (the CSV) |
 
 ### The script that is not a monthly step
 
@@ -171,11 +172,15 @@ keys the records carry.
 
 ```
 python pipeline/bcsee/build_bcsee_status_display.py --data-dir ~/bcbn/data \
-    --key-merge ~/bcbn/data/gbif_tables/species_key_merge.csv --col-release 315557
+    --key-merge ~/bcbn/data/gbif_tables/species_key_merge.csv \
+    --species-card ~/bcbn/data/gbif_tables/species_merged/species_card_gbif.parquet \
+    --col-release 315557
 ```
 
 - **Hand-checked overrides first.** The keys in `bcsee_gbif_overrides.csv`
-  (section 4) are applied before anything else.
+  (section 4, next to the script) are applied before anything else. The
+  run stops if the file is missing; `--overrides` reads another file, and
+  `--no-overrides` runs without it on purpose, with a warning.
 - **The species key merge (`--key-merge`, off by default).** Right after
   the overrides, every entry on an old key of GBIF step 5's merge moves to
   its kept key, so the statuses join to the species cards. Each row and
@@ -217,10 +222,7 @@ python pipeline/bcsee/build_bcsee_status_display.py --data-dir ~/bcbn/data \
 | Who may add a row | No script writes or reads this file. |
 | How it is used | A pair takes effect only once its first four columns are copied into `bcsee_extra_keys.csv`, with a reason and who checked it. Step 10's checks then apply. |
 
-### `bcsee_gbif_overrides.csv` (coming)
-
-Not in git yet: it sits untracked in this folder and will be committed with
-the monthly update script.
+### `bcsee_gbif_overrides.csv`
 
 | | |
 |---|---|
@@ -228,9 +230,8 @@ the monthly update script.
 | Columns | `element_code`, `gbif_species_key`, `source`, `note`. Step 10 reads only the first two; `source` and `note` say why. |
 | What it holds now | 35 rows: 28 from `provisional_duplicates_review` and 7 from `close_spelling_review`. |
 | Who may add a row | A person who has checked the match by hand. There is no `checked_by` column, so say in `note` what was checked. |
-| How a row is checked | Step 10 stops if the file lacks `element_code` or `gbif_species_key`, names an `element_code` twice or one not in the match, or leaves a key blank. It does **not** check that the key is the right species: that is the person's check. |
-
-**Step 10 reads it from `--data-dir`, not from this folder** (section 5).
+| How a row is checked | Step 10 stops if the file is missing (unless `--no-overrides`), lacks `element_code` or `gbif_species_key`, names an `element_code` twice or one not in the match, or leaves a key blank. It also stops, listing every row, if a key, after the species key merge, is not a `specieskey` of `species_card_gbif.parquet` (`--species-card`, GBIF step 6): the website joins statuses to the cards on that key, and a key that is not there most likely changed with a new Catalogue of Life release, so the row must be checked again. It does **not** check that the key is the right species: that is the person's check. |
+| Where step 10 reads it | Next to the script (`--overrides` to read another file). Earlier runs read it from `--data-dir`; a copy still there is not read, and the run prints a note, saying clearly if its content differs from the file used. |
 
 ## 5. Things to know
 
@@ -245,14 +246,14 @@ the monthly update script.
   still stamp the day of the run (`pulled_on`, `matched_on`), and the
   species card's citation shows `pulled_on` as the date BCSEE was
   "accessed". Run both with `--refresh` every month.
-- **Step 10 reads `bcsee_gbif_overrides.csv` from `--data-dir`, and goes
-  on without it if it is missing.** It prints one line ("no
-  bcsee_gbif_overrides.csv, using the matched keys as they are") and does
-  not stop. The copy in this folder takes effect only when it is in
-  `--data-dir`. Check that line in the run's output.
-- **`--data-dir` defaults to a folder in one account on the server**
-  (`/home/songyanf/bcbn/data`) in all three steps. Give it on any other
-  account or computer.
+- **Step 10 needs `bcsee_gbif_overrides.csv` next to the script.** It
+  stops if the file is missing, rather than drop the hand-checked keys.
+  Run with `--no-overrides` only on purpose: the run then prints a
+  warning, and the 35 hand-checked keys are not applied. A copy left in
+  `--data-dir` from earlier runs is not read (the run prints a note).
+- **`--data-dir` is required in step 10.** Steps 8 and 9 still default to
+  a folder in one account on the server (`/home/songyanf/bcbn/data`); give
+  it on any other account or computer.
 - **The match and the species merge must use the same Catalogue of Life
   release.** Both use 315557 now, but nothing records which release the
   match used, so this is not checked yet. Rerun `match_bcsee_gbif.py` and

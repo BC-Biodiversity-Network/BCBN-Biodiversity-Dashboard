@@ -16,8 +16,10 @@ Output: both in --outdir.
     build_hex_aggregates.py (step 7) and by the site's API (loaded by
     backend/api/db.py).
   - species_card_gbif.parquet: one row per species. Read by the site's
-    API (loaded by backend/api/db.py), check_sensitive_records.py and
-    pipeline/lunaris/match_dataset_species.py.
+    API (loaded by backend/api/db.py), check_sensitive_records.py,
+    pipeline/lunaris/match_dataset_species.py and
+    pipeline/bcsee/build_bcsee_status_display.py (step 10, its keys
+    only).
 Rules:
   1. Stops if an input file or a needed column is missing.
   2. Stops if --col-release and download_info.json name different

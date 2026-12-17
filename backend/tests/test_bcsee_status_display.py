@@ -3,6 +3,8 @@ entries are kept, how they are ordered and grouped, and the Catalogue of
 Life release check before any GBIF name is looked up. Nothing here talks
 to GBIF or writes outside the test's own folder."""
 
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -484,3 +486,196 @@ def test_written_parquet_with_no_federal_value_at_all(tmp_path):
         f"SELECT typeof(entries[1]), entries[1].cosewic FROM '{path}'").fetchone()
     assert "cosewic VARCHAR" in entry_type
     assert cosewic is None
+
+
+# bcsee_gbif_overrides.csv: read from next to the script, required unless
+# --no-overrides, its keys checked against the species cards.
+
+OVERRIDE_HEADER = "element_code,gbif_species_key,source,note\n"
+
+
+def write_overrides(path, *rows):
+    """Write an overrides file with the given (element_code, key) rows."""
+    path.write_text(OVERRIDE_HEADER + "".join(f"{c},{k},test,checked\n" for c, k in rows))
+    return path
+
+
+def write_run_folder(folder, card_keys=("K1", "K2")):
+    """write_inputs() plus what main() also needs: GBIF's saved names for
+    K1 and K2, and a species_card_gbif.parquet with card_keys. Returns the
+    species card's path."""
+    write_inputs(folder)
+    # main() also reads BCSEE's names and the two dates of the pull.
+    status_path = folder / "bcsee_status.parquet"
+    con = duckdb.connect()
+    status = con.execute(f"SELECT * FROM '{status_path}'").df()
+    status["scientific_name"] = [f"Name {i}" for i in range(len(status))]
+    status["source_generated"] = "2026-05-05"
+    status["pulled_on"] = "2026-09-26"
+    con.register("frame", bcsee.plain_text_columns(status))
+    con.execute(f"COPY frame TO '{status_path}' (FORMAT PARQUET)")
+    con.close()
+    raw = folder / "bcsee_raw"
+    raw.mkdir()
+    lines = []
+    for key, name in (("K1", "Abies grandis"), ("K2", "Abies amabilis")):
+        answer = {"usage": {"key": key, "canonicalName": name, "name": name,
+                            "rank": "SPECIES", "status": "ACCEPTED"},
+                  "classification": [{"rank": "KINGDOM", "name": "Plantae"}]}
+        lines.append(json.dumps({"key": key, "answer": answer}))
+    (raw / "gbif_match_answers_v2.jsonl").write_text("\n".join(lines) + "\n")
+    card = folder / "species_card_gbif.parquet"
+    con = duckdb.connect()
+    con.register("frame", pd.DataFrame({"specieskey": list(card_keys)}).astype(object))
+    con.execute(f"COPY frame TO '{card}' (FORMAT PARQUET)")
+    con.close()
+    return card
+
+
+def run_main(monkeypatch, *args):
+    """Run main() with these command-line options."""
+    monkeypatch.setattr(sys, "argv", ["build_bcsee_status_display.py", *args])
+    return bcsee.main()
+
+
+def test_overrides_file_is_the_one_next_to_the_script():
+    """The default overrides file is bcsee_gbif_overrides.csv next to the
+    script, and the real one reads with every row."""
+    script_dir = Path(bcsee.__file__).resolve().parent
+    assert bcsee.OVERRIDES_FILE == script_dir / "bcsee_gbif_overrides.csv"
+    real = pd.read_csv(bcsee.OVERRIDES_FILE, dtype=str, keep_default_na=False)
+    overrides = bcsee.read_overrides(bcsee.OVERRIDES_FILE, set(real["element_code"]))
+    assert len(overrides) == len(real) > 0
+
+
+def test_main_reads_the_overrides_from_next_to_the_script_not_data_dir(
+        tmp_path, monkeypatch, capsys):
+    """With no --overrides, main() applies the file at OVERRIDES_FILE (here a
+    stand-in), not the copy in --data-dir: E1 (Yellow) moves to K2."""
+    data = tmp_path / "data"
+    data.mkdir()
+    card = write_run_folder(data)
+    script_copy = write_overrides(tmp_path / "bcsee_gbif_overrides.csv", ("E1", "K2"))
+    monkeypatch.setattr(bcsee, "OVERRIDES_FILE", script_copy)
+    write_overrides(data / "bcsee_gbif_overrides.csv", ("E2", "K2"))
+    assert run_main(monkeypatch, "--data-dir", str(data), "--species-card", str(card)) == 0
+    out = capsys.readouterr().out
+    assert f"1 overrides read from {script_copy}" in out
+    table = duckdb.execute(
+        f"SELECT gbif_species_key, element_codes FROM '{data / bcsee.OUTPUT_NAME}.parquet' "
+        f"ORDER BY 1").fetchall()
+    assert table[1] == ("K2", ["E1"])
+    assert "E2" in table[0][1]
+
+
+def test_missing_overrides_file_stops(tmp_path, monkeypatch):
+    """A missing file stops the run, saying what it is, where it was looked
+    for and how to give another path or go without it."""
+    missing = tmp_path / "bcsee_gbif_overrides.csv"
+    with pytest.raises(FileNotFoundError) as stop:
+        bcsee.read_overrides(missing, {"E1"})
+    message = str(stop.value)
+    assert str(missing) in message
+    assert "hand" in message and "--overrides" in message and "--no-overrides" in message
+
+    data = tmp_path / "data"
+    data.mkdir()
+    card = write_run_folder(data)
+    monkeypatch.setattr(bcsee, "OVERRIDES_FILE", missing)
+    with pytest.raises(FileNotFoundError):
+        run_main(monkeypatch, "--data-dir", str(data), "--species-card", str(card))
+    assert not (data / f"{bcsee.OUTPUT_NAME}.parquet").exists()
+
+
+def test_no_overrides_runs_with_a_warning(tmp_path, monkeypatch, capsys):
+    """--no-overrides runs without the file (and without --species-card),
+    printing a warning; every entry keeps its matched key."""
+    write_run_folder(tmp_path)
+    monkeypatch.setattr(bcsee, "OVERRIDES_FILE", tmp_path / "nowhere.csv")
+    assert run_main(monkeypatch, "--data-dir", str(tmp_path), "--no-overrides") == 0
+    assert "WARNING: --no-overrides" in capsys.readouterr().out
+    keys = duckdb.execute(
+        f"SELECT gbif_species_key FROM '{tmp_path / bcsee.OUTPUT_NAME}.parquet'").fetchall()
+    assert keys == [("K1",)]
+
+
+def test_species_card_is_needed_unless_no_overrides(tmp_path, monkeypatch):
+    """Without --species-card the override keys cannot be checked, so the
+    run refuses to start unless --no-overrides is given."""
+    write_run_folder(tmp_path)
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, "--data-dir", str(tmp_path))
+
+
+def test_data_dir_is_required(monkeypatch):
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, "--no-overrides")
+
+
+def test_override_key_not_a_species_key_stops_with_a_list():
+    """Every override whose key is not a species card key stops the run,
+    all listed; a key that the merge moves onto a card key passes."""
+    card = {"K1", "K2"}
+    bcsee.check_override_keys({"E1": "K1", "E2": "OLD"}, card, [("OLD", "K2", "manual")])
+    with pytest.raises(ValueError) as stop:
+        bcsee.check_override_keys({"E1": "K9", "E2": "OLD", "E3": "K1"}, card,
+                                  [("OLD", "K7", "manual")])
+    message = str(stop.value)
+    assert "2 key(s)" in message
+    assert "E1: K9" in message and "E2: OLD (kept key K7 after the merge)" in message
+    assert "E3" not in message
+    # Without the merge, an old key has no card of its own.
+    with pytest.raises(ValueError, match="E2: OLD"):
+        bcsee.check_override_keys({"E2": "OLD"}, card, [])
+
+
+def test_main_stops_on_an_override_key_without_a_card(tmp_path, monkeypatch):
+    """The check runs in main(), before anything is written."""
+    card = write_run_folder(tmp_path, card_keys=("K1",))
+    overrides = write_overrides(tmp_path / "overrides.csv", ("E1", "K2"))
+    with pytest.raises(ValueError, match="E1: K2"):
+        run_main(monkeypatch, "--data-dir", str(tmp_path), "--species-card", str(card),
+                 "--overrides", str(overrides))
+    assert not (tmp_path / f"{bcsee.OUTPUT_NAME}.parquet").exists()
+
+
+@pytest.mark.parametrize("rows, words", [
+    ((("E1", "K2"), ("E1", "K1")), "element_codes listed twice: ['E1']"),
+    ((("E99", "K2"),), "element_codes not in the match table: ['E99']"),
+    ((("E1", ""),), "element_codes with a blank key: ['E1']"),
+])
+def test_existing_override_checks_still_stop(tmp_path, rows, words):
+    path = write_overrides(tmp_path / "bcsee_gbif_overrides.csv", *rows)
+    with pytest.raises(ValueError, match=re.escape(words)):
+        bcsee.read_overrides(path, {"E1", "E2"})
+
+
+def test_data_dir_copy_that_differs_gives_a_note(tmp_path, capsys):
+    """A copy left in --data-dir is not read; a note says so, and says
+    clearly when its content differs, listing the differences. It never
+    stops the run."""
+    data = tmp_path / "data"
+    data.mkdir()
+    used = write_overrides(tmp_path / "bcsee_gbif_overrides.csv", ("E1", "K2"), ("E2", "K2"))
+    write_overrides(data / "bcsee_gbif_overrides.csv", ("E1", "K3"), ("E3", "K2"))
+    bcsee.note_data_dir_copy(data, used)
+    out = capsys.readouterr().out
+    assert "is no longer read" in out
+    assert "DIFFERS" in out
+    assert "E1: K3 in the --data-dir copy, K2 in the file used" in out
+    assert "only in the --data-dir copy (not applied): ['E3']" in out
+    assert "only in the file used: ['E2']" in out
+
+
+def test_data_dir_copy_that_is_the_same_gives_only_the_note(tmp_path, capsys):
+    data = tmp_path / "data"
+    data.mkdir()
+    used = write_overrides(tmp_path / "bcsee_gbif_overrides.csv", ("E1", "K2"))
+    write_overrides(data / "bcsee_gbif_overrides.csv", ("E1", "K2"))
+    bcsee.note_data_dir_copy(data, used)
+    out = capsys.readouterr().out
+    assert "is no longer read" in out and "the same as" in out and "DIFFERS" not in out
+    # No note when the file used is the data-dir copy itself, or there is none.
+    bcsee.note_data_dir_copy(data, data / "bcsee_gbif_overrides.csv")
+    bcsee.note_data_dir_copy(tmp_path / "empty", used)
+    assert capsys.readouterr().out == ""

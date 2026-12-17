@@ -2,8 +2,8 @@
 What it does: Gathers the BC conservation statuses of each GBIF species
   into one row, for the species pages to show.
 When to run: Every month, step 10 of the monthly update, with
-  --key-merge (and --col-release, needed when GBIF names must be
-  looked up).
+  --key-merge and --species-card (and --col-release, needed when GBIF
+  names must be looked up).
 Input:
   - bcsee_gbif_match.parquet in --data-dir. Written by
     match_bcsee_gbif.py (step 9).
@@ -14,8 +14,12 @@ Input:
     (written by this script): GBIF's names.
   - species_key_merge.csv (--key-merge, optional). Written by
     make_species_key_merge.py (step 5).
-  - bcsee_gbif_overrides.csv in --data-dir, if there: keys checked by
-    hand. Hand-kept in --data-dir, not in git.
+  - bcsee_gbif_overrides.csv (--overrides, default next to this
+    script): keys checked by hand. Hand-kept, in git; required unless
+    --no-overrides is given. A copy left in --data-dir is not read.
+  - species_card_gbif.parquet (--species-card). Written by
+    build_species_tables.py (step 6). Only its specieskey column, to
+    check the override keys.
   - bcsee_extra_keys.csv (--extra-keys, default next to this script):
     BCSEE entries checked by hand to also apply to another key.
     Hand-kept, in git; required, but it may hold only its header.
@@ -38,9 +42,14 @@ Rules:
   3. Keeps Red, Blue, Yellow and Exotic, and Not Reviewed, Unknown,
      Accidental and No Status; leaves out every other value, such as
      Extinct and Other.
-  4. Stops if an override names an element_code twice, names one not in
-     the match, or leaves a key blank; if a used entry is missing from
-     bcsee_status.parquet; or if bcsee_status.parquet mixes two pulls.
+  4. Stops if bcsee_gbif_overrides.csv is missing (unless
+     --no-overrides, which prints a warning); if an override names an
+     element_code twice, names one not in the match, or leaves a key
+     blank; if an override key, after the key merge, is not a specieskey
+     of species_card_gbif.parquet (all listed); if a used entry is
+     missing from bcsee_status.parquet; or if bcsee_status.parquet mixes
+     two pulls. A copy of the overrides left in --data-dir only gets a
+     note, saying clearly if it differs from the file used.
   5. Stops, listing every problem, if a row of bcsee_extra_keys.csv has
      a blank value or is repeated; its entry is not a shown
      species-level entry or its BCSEE name is wrong; its extra key is
@@ -87,15 +96,31 @@ Inputs, all in --data-dir:
                                key merge from make_species_key_merge.py
                                (old_key, kept_key, ...). Read with the same
                                one-step check as build_species_tables.py.
-    bcsee_gbif_overrides.csv   optional, columns element_code and
-                               gbif_species_key. Written by a person after
-                               checking a match by hand. Applied before
-                               anything else: the element_code uses the key
-                               in the file, and is used even if its join_ok
-                               is false.
+    species_card_gbif.parquet  read from the path given with --species-card
+                               (not from --data-dir): the species cards from
+                               build_species_tables.py (step 6), built with
+                               the same species key merge. Only specieskey
+                               is read. The website joins the statuses to the
+                               cards on this key, so every override key,
+                               after the merge, must be one of them; the run
+                               stops and lists the rows if not (most likely
+                               after a Catalogue of Life release change).
+                               Needed unless --no-overrides is given.
 
 Input next to this script (tracked in git, not in --data-dir):
-    bcsee_extra_keys.csv       hand-checked rows saying "this BCSEE entry
+    bcsee_gbif_overrides.csv   columns element_code and gbif_species_key
+                               (source and note say why, and are not read).
+                               Written by a person after checking a match by
+                               hand. Applied before anything else: the
+                               element_code uses the key in the file, and is
+                               used even if its join_ok is false. Required:
+                               the run stops if it is missing. --overrides
+                               reads another file instead; --no-overrides
+                               runs without it on purpose, with a warning.
+                               Earlier runs read it from --data-dir; a copy
+                               still there is not read, and the run prints a
+                               note, saying clearly if it differs.
+    bcsee_extra_keys.csv      hand-checked rows saying "this BCSEE entry
                                also applies to this other key", with columns
                                element_code, extra_gbif_species_key,
                                bcsee_scientific_name,
@@ -238,11 +263,13 @@ Output, one row per GBIF species:
 The script only reads its inputs and writes its two outputs and its own
 answers file, so it is safe to run again at any time.
 
-Usage:
-    python build_bcsee_status_display.py
-    python build_bcsee_status_display.py --data-dir ~/Desktop/BCBN/Results
-    python build_bcsee_status_display.py --data-dir ~/bcbn/data \
-        --key-merge ~/bcbn/data/gbif_tables/species_key_merge.csv --col-release 315557
+Usage, from backend/ (--data-dir is required):
+    python pipeline/bcsee/build_bcsee_status_display.py --data-dir ~/bcbn/data \
+        --key-merge ~/bcbn/data/gbif_tables/species_key_merge.csv \
+        --species-card ~/bcbn/data/gbif_tables/species_merged/species_card_gbif.parquet \
+        --col-release 315557
+    python pipeline/bcsee/build_bcsee_status_display.py --data-dir <data folder> \
+        --no-overrides
 
 --col-release is only needed when some GBIF names are not in the saved
 answers yet. Before looking any up, the run checks that GBIF's Catalogue of
@@ -319,19 +346,35 @@ EXTRA_KEYS_FILE = Path(__file__).resolve().parent / "bcsee_extra_keys.csv"
 EXTRA_KEY_COLUMNS = ["element_code", "extra_gbif_species_key", "bcsee_scientific_name",
                      "extra_gbif_scientific_name", "reason", "checked_by", "checked_date"]
 
+# The hand-checked keys, kept in git next to this script. Earlier runs read
+# a copy in --data-dir instead; that copy is no longer read.
+OVERRIDES_FILE = Path(__file__).resolve().parent / "bcsee_gbif_overrides.csv"
 
-def read_overrides(path, match):
-    """
-    Read the hand-checked keys, if the file exists.
 
-    Returns a mapping from element_code to gbif_species_key, empty if there
-    is no file. Stops with an error if the file is malformed, names an
-    element_code twice or one that is not in the match table, or leaves a
-    key blank, rather than guessing what was meant.
+def read_overrides(path, match_codes):
     """
-    if not path.exists():
-        print(f"  no {path.name}, using the matched keys as they are")
+    Read the hand-checked keys (bcsee_gbif_overrides.csv).
+
+    path is the file to read, or None when the run was told to go without
+    it (--no-overrides): then a warning is printed and the mapping is empty.
+    match_codes is every element_code in bcsee_gbif_match.parquet.
+
+    Returns a mapping from element_code to gbif_species_key. Stops with an
+    error if the file is missing, lacks a column, names an element_code
+    twice or one that is not in the match table, or leaves a key blank,
+    rather than guessing what was meant.
+    """
+    if path is None:
+        print("  WARNING: --no-overrides was given, so the hand-checked keys in "
+              "bcsee_gbif_overrides.csv are NOT applied: every entry keeps GBIF's matched "
+              "key, and entries without join_ok that a person checked are left out.")
         return {}
+    if not path.exists():
+        raise FileNotFoundError(
+            f"{path} not found. bcsee_gbif_overrides.csv holds the GBIF species keys a "
+            f"person chose by hand for some BCSEE entries; it is kept in git next to this "
+            f"script (backend/pipeline/bcsee/). Give another path with --overrides, or "
+            f"run without it on purpose with --no-overrides.")
     overrides = pd.read_csv(path, dtype=str, keep_default_na=False)
     missing = {"element_code", "gbif_species_key"} - set(overrides.columns)
     if missing:
@@ -341,7 +384,7 @@ def read_overrides(path, match):
     twice = overrides["element_code"][overrides["element_code"].duplicated()]
     if len(twice):
         problems.append(f"element_codes listed twice: {sorted(set(twice))}")
-    unknown = set(overrides["element_code"]) - set(match["element_code"])
+    unknown = set(overrides["element_code"]) - set(match_codes)
     if unknown:
         problems.append(f"element_codes not in the match table: {sorted(unknown)}")
     blank = overrides.loc[overrides["gbif_species_key"] == "", "element_code"]
@@ -349,15 +392,111 @@ def read_overrides(path, match):
         problems.append(f"element_codes with a blank key: {sorted(blank)}")
     if problems:
         raise ValueError(f"{path.name}: " + "; ".join(problems))
-    print(f"  {len(overrides):,} overrides read from {path.name}")
+    print(f"  {len(overrides):,} overrides read from {path}")
     return dict(zip(overrides["element_code"], overrides["gbif_species_key"]))
 
 
-def read_entries(data, merge_pairs=None):
+def note_data_dir_copy(data, path):
+    """
+    Print a note if a bcsee_gbif_overrides.csv is still in --data-dir, where
+    earlier runs read it. It is not read there any more. If its content
+    differs from the file being read (path; None with --no-overrides), say
+    so clearly and list the element_codes whose key differs. Never stops.
+    """
+    copy = data / OVERRIDES_FILE.name
+    if not copy.exists() or (path is not None and path.exists() and copy.samefile(path)):
+        return
+    print(f"  NOTE: {copy} is no longer read; the overrides come from --overrides "
+          f"(default: next to this script).")
+    if path is None or not path.exists():
+        return
+    if copy.read_bytes() == path.read_bytes():
+        print(f"  NOTE: it is the same as {path}.")
+        return
+
+    def keys_in(csv_path):
+        """element_code -> gbif_species_key of a file, or None if unreadable."""
+        try:
+            frame = pd.read_csv(csv_path, dtype=str, keep_default_na=False)
+            frame = frame.apply(lambda col: col.str.strip())
+            return dict(zip(frame["element_code"], frame["gbif_species_key"]))
+        except (ValueError, KeyError, OSError):
+            return None
+
+    old, new = keys_in(copy), keys_in(path)
+    print(f"  NOTE: ITS CONTENT DIFFERS from {path}, which is the file used.")
+    if old is None or new is None:
+        print("    (one of the two could not be read as element_code, gbif_species_key)")
+        return
+    only_old = sorted(set(old) - set(new))
+    only_new = sorted(set(new) - set(old))
+    changed = sorted(c for c in set(old) & set(new) if old[c] != new[c])
+    if not (only_old or only_new or changed):
+        print("    The element_codes and keys are the same; only other columns or the "
+              "layout differ.")
+    if only_old:
+        print(f"    only in the --data-dir copy (not applied): {only_old}")
+    if only_new:
+        print(f"    only in the file used: {only_new}")
+    for code in changed:
+        print(f"    {code}: {old[code]} in the --data-dir copy, {new[code]} in the file used")
+
+
+def read_card_keys(path):
+    """Return every specieskey of species_card_gbif.parquet (GBIF step 6),
+    the species that have a species card."""
+    con = duckdb.connect()
+    keys = {k for (k,) in con.execute(
+        f"SELECT specieskey FROM read_parquet('{path}')").fetchall()}
+    con.close()
+    return keys
+
+
+def check_override_keys(overrides, card_keys, merge_pairs):
+    """
+    Stop, listing every row, if an override's key does not end on a species
+    card.
+
+    A BC status is only shown where the website joins it to a species card,
+    on gbif_species_key = species_card_gbif.specieskey, and the card keys
+    are the kept keys of the species key merge. So each override key, after
+    this run's merge (merge_pairs; an old key moves to its kept key), must
+    be a specieskey of species_card_gbif.parquet (card_keys). A key that is
+    not there most likely changed with a new Catalogue of Life release, and
+    the row must be checked again by hand.
+    """
+    kept_for = {old: kept for old, kept, _ in merge_pairs or []}
+    problems = []
+    for code, key in sorted(overrides.items()):
+        final = kept_for.get(key, key)
+        if final not in card_keys:
+            moved = f" (kept key {final} after the merge)" if final != key else ""
+            problems.append(f"    {code}: {key}{moved}")
+    if problems:
+        raise ValueError(
+            f"bcsee_gbif_overrides.csv: {len(problems)} key(s) are not species keys of this "
+            f"run (not a specieskey in species_card_gbif.parquet"
+            f"{', after the species key merge' if kept_for else ''}). After a Catalogue of "
+            f"Life release change, check these rows again by hand:\n" + "\n".join(problems))
+    print(f"  every override key is a species key of this run ({len(overrides):,} checked "
+          f"against species_card_gbif.parquet)")
+
+
+def read_match_codes(data):
+    """Return every element_code in bcsee_gbif_match.parquet."""
+    con = duckdb.connect()
+    codes = {c for (c,) in con.execute(
+        f"SELECT element_code FROM '{data / 'bcsee_gbif_match.parquet'}'").fetchall()}
+    con.close()
+    return codes
+
+
+def read_entries(data, merge_pairs=None, overrides=None):
     """
     Read the BCSEE entries that can be shown, one row per element_code.
 
-    Applies the overrides, then the species key merge (merge_pairs, from
+    Applies the overrides (from read_overrides(), element_code -> key, or
+    None for none), then the species key merge (merge_pairs, from
     read_key_merge, or None for no merge), keeps rows with join_ok or an
     override, adds
     bc_list, english_name, the classification level and the federal status
@@ -379,7 +518,7 @@ def read_entries(data, merge_pairs=None):
         f"FROM '{data / 'bcsee_status.parquet'}'").df()
     con.close()
 
-    overrides = read_overrides(data / "bcsee_gbif_overrides.csv", match)
+    overrides = overrides or {}
     match["overridden"] = match["element_code"].isin(overrides)
     match["key_changed"] = False
     if overrides:
@@ -1102,10 +1241,9 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--data-dir", default="/home/songyanf/bcbn/data",
-                        help="Where the inputs are and where the output goes. "
-                             "Defaults to the server's data folder, like the "
-                             "other pipeline scripts.")
+    parser.add_argument("--data-dir", required=True,
+                        help="Where the inputs are and where the output goes "
+                             "(~/bcbn/data on the server).")
     parser.add_argument("--key-merge", default=None,
                         help="species_key_merge.csv from make_species_key_merge.py. When "
                              "given, entries on an old_key move to its kept_key, the key "
@@ -1119,9 +1257,26 @@ def main():
                         help="The hand-checked list of BCSEE entries that also apply to "
                              "another key. Defaults to bcsee_extra_keys.csv next to "
                              "this script.")
+    overrides_group = parser.add_mutually_exclusive_group()
+    overrides_group.add_argument("--overrides", default=str(OVERRIDES_FILE),
+                                 help="The hand-checked keys (element_code, gbif_species_key). "
+                                      "Defaults to bcsee_gbif_overrides.csv next to this "
+                                      "script. The run stops if the file is missing.")
+    overrides_group.add_argument("--no-overrides", action="store_true",
+                                 help="Run without the hand-checked keys, on purpose. A "
+                                      "warning is printed.")
+    parser.add_argument("--species-card", default=None,
+                        help="species_card_gbif.parquet from build_species_tables.py (GBIF "
+                             "step 6), built with the same species key merge. Every "
+                             "override key must be one of its species keys. Needed unless "
+                             "--no-overrides is given.")
     args = parser.parse_args()
+    if not args.no_overrides and not args.species_card:
+        parser.error("--species-card is needed to check the override keys "
+                     "(or give --no-overrides)")
     data = Path(args.data_dir).expanduser()
     raw = data / "bcsee_raw"
+    overrides_path = None if args.no_overrides else Path(args.overrides).expanduser()
 
     print("=" * 70)
     print("READING")
@@ -1130,7 +1285,12 @@ def main():
     merge_pairs = read_key_merge(Path(args.key_merge).expanduser()) if args.key_merge else []
     if args.key_merge:
         print(f"  key merge list: {args.key_merge} ({len(merge_pairs):,} pairs)")
-    kept = read_entries(data, merge_pairs)
+    overrides = read_overrides(overrides_path, read_match_codes(data))
+    note_data_dir_copy(data, overrides_path)
+    if overrides:
+        card_path = Path(args.species_card).expanduser()
+        check_override_keys(overrides, read_card_keys(card_path), merge_pairs)
+    kept = read_entries(data, merge_pairs, overrides)
     extra = read_extra_keys(Path(args.extra_keys).expanduser())
     check_extra_keys(extra, kept, read_bcsee_names(data), {old for old, _, _ in merge_pairs})
     status_source_date, status_pulled_on = read_status_source(data)

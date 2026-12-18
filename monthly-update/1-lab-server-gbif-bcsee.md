@@ -216,8 +216,8 @@ conda activate bcbn
 ```
 
 **Good result:** the prompt starts with `(bcbn)`.
-**If not:** if it says the environment does not exist, see the TO CONFIRM
-below.
+**If not:** if it says the environment does not exist, build it first: see
+"The very first time" below.
 
 **What it does:** shows which Python is on.
 **Where:** mank03.
@@ -233,11 +233,48 @@ lines above again.
 **Never run `conda init`.** It changes the shell setup of your account, and
 the server is shared.
 
-TO CONFIRM: there is no file in the repository yet to build the `bcbn`
-environment for a new user. Until there is, someone who has it must help
-set it up.
+**The very first time.** Each person builds the `bcbn` environment once,
+in their own account. The file that builds it comes with the code, so a
+new person first does [2.3](#23-get-a-copy-of-the-code) (get the code),
+then comes back here.
 
-Next: [2.3](#23-get-a-copy-of-the-code).
+**What it does:** gets conda ready, then builds the `bcbn` environment from
+the file in the code (Python 3.11 and DuckDB 0.10.3, as on mank03 in
+December 2026).
+**Where:** mank03.
+
+```
+eval "$(conda shell.bash hook)"
+conda env create -f ~/bcbn/BCBN-Biodiversity-Dashboard/backend/environment-mank03.yml
+```
+
+**Good result:** conda lists the packages and ends with lines that tell how
+to activate the environment. It can take several minutes.
+**If not:** if it cannot download the packages, ask the server's admin.
+
+**What it does:** turns on the new environment.
+**Where:** mank03.
+
+```
+conda activate bcbn
+```
+
+**Good result:** the prompt starts with `(bcbn)`.
+**If not:** check the step above ended without an error.
+
+**What it does:** checks DuckDB is there, in the right version.
+**Where:** mank03.
+
+```
+python -c "import duckdb; print(duckdb.__version__)"
+```
+
+**Good result:** `0.10.3`.
+**If not:** if it says `No module named 'duckdb'`, the environment is not
+on: run `conda activate bcbn` again.
+
+Next: [2.3](#23-get-a-copy-of-the-code), or, if you came here from 2.3,
+[2.4](#24-make-the-data-and-log-folders).
 
 ### 2.3 Get a copy of the code
 
@@ -255,17 +292,17 @@ mkdir -p ~/bcbn
 **Where:** mank03.
 
 ```
-git clone git@github.com:BC-Biodiversity-Network/BCBN-Biodiversity-Dashboard.git ~/bcbn/BCBN-Biodiversity-Dashboard
+git clone https://github.com/BC-Biodiversity-Network/BCBN-Biodiversity-Dashboard.git ~/bcbn/BCBN-Biodiversity-Dashboard
 ```
 
 **Good result:** git prints "Cloning into ..." and ends without an error.
-**If not:** if it says "Permission denied (publickey)", your account on
-mank03 has no access to the repository on GitHub yet.
+**If not:** no key or login is needed: the repository is public and mank03
+only reads from it. If git asks for a username or password, check the
+address is the https one above.
 
-TO CONFIRM: how a new user on mank03 gets access to the GitHub repository
-(an SSH key, or another way).
-
-Next: [2.4](#24-make-the-data-and-log-folders).
+Next: if this is your first time and the `bcbn` environment is not built
+yet, go back to "The very first time" in [2.2](#22-turn-on-the-python-environment);
+otherwise [2.4](#24-make-the-data-and-log-folders).
 
 ### 2.4 Make the data and log folders
 
@@ -490,11 +527,11 @@ previous run like this:
 - **`--previous-flat ~/bcbn/data`:** only for the very first run on the old
   October 2026 layout (December 2026), which compared with the October 2026
   files kept loose in `~/bcbn/data`. You should not need it again.
-- **`--no-previous`:** compare with nothing. This is not recommended. You
-  lose two things: the comparison with last month (no lists of species,
-  images or datasets that changed), and the Catalogue of Life check (a new
-  release would not stop the run, so nobody is warned that species keys may
-  have changed).
+- **`--no-previous`:** compare with nothing. This is not recommended,
+  except for a new person's first run (see below). You lose two things:
+  the comparison with last month (no lists of species, images or datasets
+  that changed), and the Catalogue of Life check (a new release would not
+  stop the run, so nobody is warned that species keys may have changed).
 
 If no previous run is found and none of these options is given, the script
 stops at once and lists these three choices, in the same order, each with
@@ -571,7 +608,7 @@ nohup python -u pipeline/monthly_gbif_bcsee.py --zip ~/bcbn/data/gbif_dwca/00061
 the log (3.5).
 **If not:** see section 4.
 
-**No previous run (not recommended).**
+**No previous run (only for a new person's first run).**
 
 **What it does:** the dry run, compared with nothing.
 **Where:** mank03, in `backend`.
@@ -594,10 +631,18 @@ nohup python -u pipeline/monthly_gbif_bcsee.py --no-previous > ~/bcbn/logs/month
 the log (3.5).
 **If not:** see section 4.
 
-TO CONFIRM: where last month's run folder will live so the next person can
-read it. Each person's `~/bcbn/data` is their own, so a new person must
-either be able to read the previous person's folder (and give it with
-`--previous-run`), or the runs must move to a shared folder.
+**A new person's first run.** Run folders stay in each person's own
+`~/bcbn/data/monthly` on mank03. So a person's first run uses
+`--no-previous` (above), unless the previous person's `bcbn` folder was
+copied into their account. Then give that copied run folder with
+`--previous-run <previous run folder>`, for example:
+
+```
+--previous-run ~/bcbn/data/monthly/2026-12-17_2
+```
+
+The `_2` is there only because the December run was started twice that
+day; in a normal month the name is the date alone, like `2027-01-15`.
 
 Next: [3.4](#34-start-the-real-run).
 
@@ -1535,12 +1580,6 @@ Next: back to the section you came from (usually 3.6).
 
 - Whether a new user's files.zoology account reaches flex and mank03, and
   where that user's home folder is (2.1).
-- How to build the `bcbn` conda environment for a new user: there is no
-  environment file in the repository yet (2.2).
-- How a new user on mank03 gets access to the GitHub repository (2.3).
-- Where last month's run folder will live so the next person can read it
-  (with `--previous-run`), or whether the runs move to a shared folder
-  (3.3).
 - Who to contact when a list needs someone who knows the code (3.7).
 
 Next: [Part 2](2-laptop-dataset-links.md).
